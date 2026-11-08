@@ -7,7 +7,7 @@ Die App ersetzt Excel-Listen und WhatsApp-Gruppen bei der Planung eines Events m
 - **Manager** planen Slots, Stationen und Besetzung und sehen jederzeit, wo Helfer fehlen.
 - **Helfer** melden sich selbst an, sehen ihren Tagesplan und bekommen Nachrichten, auch wenn das Handy in der Tasche steckt (installierbare PWA mit Web Push).
 - **No Tracking, keine Werbung**: keine Analytics, keine Drittanbieter-Karten oder -Schriften, Logs ohne personenbezogene IP-Adressen, Daten bleiben in der EU.
-- **Günstig im Betrieb**: ein kleiner Node-Prozess mit SQLite auf Uberspace, E-Mail-Versand über dessen SMTP.
+- **Günstig im Betrieb**: ein kleiner Node-Prozess mit PostgreSQL auf Uberspace, E-Mail-Versand über dessen SMTP.
 
 Beta-Rahmen: Das Datenmodell ist von Anfang an mehrmandantenfähig (Event-ID in jeder Tabelle). Events anlegen dürfen vorerst nur Personen auf einer Allowlist, die der Plattform-Admin pflegt. Ein Limit für aktive Events pro Owner gibt es in der Beta nicht, es kommt erst nach der Beta. Später kann die Allowlist durch eine offene Registrierung mit Rate-Limit ersetzt werden, ohne dass sich das Modell ändert. Die Oberfläche ist zunächst nur auf Deutsch, mit i18n-Struktur für spätere Sprachen.
 
@@ -31,7 +31,7 @@ Ein Event hat nur Start und Ende. Alles andere sind Slots, und die Phase eines S
 - **Slot**: Zeitfenster mit Name, Start und Ende. Manager legen Slots jederzeit an, vor, während und nach dem Event.
 - **Phase als abgeleitetes Label**: Beginnt ein Slot vor dem Eventstart, heißt er *Aufbau*. Endet er nach dem Eventende, heißt er *Abbau*. Liegt er dazwischen, heißt er *Event*. Überlappungen (Aufbau bis in den Eventstart, Abbau ab dem letzten Tag) brauchen keine Pflege von Phasenzeiten. Verschiebt ein Manager Start oder Ende, ändern sich nur die Labels, nichts wird ungültig.
 - **Eingabeprüfung**: Geprüft wird nur, dass das Ende nach dem Start liegt. Eine Höchstlänge oder weitere Plausibilitätsregeln für Slots gibt es nicht; der Manager, der den Slot anlegt, verantwortet ihn.
-- **Zeitzone**: fest Europe/Berlin, in einer einzigen Konstante. Zeiten werden als UTC gespeichert und in Eventzeit angezeigt, damit Zeitzonen später ohne Datenmigration nachrüstbar sind.
+- **Zeitzone**: fest Europe/Berlin, in einer einzigen Konstante. Zeiten werden als UTC in `timestamptz`-Spalten gespeichert (nie als `timestamp` ohne Zeitzone) und in Eventzeit angezeigt, damit Zeitzonen später ohne Datenmigration nachrüstbar sind.
 
 **Event-Status** (gespeichert): `concept`, `ongoing`, `archived`.
 
@@ -68,9 +68,9 @@ Beispiel für die Matrix (Zahl = benötigte Helfer):
 Ein Helfer hat pro Slot genau eine Anmeldung, entweder an einer Station oder als Springer.
 
 - **Springer ist eine eingebaute Station** in jedem Slot: immer vorhanden, ohne Kapazitätsgrenze, von Managern weder anlegbar noch löschbar. Wählt ein Helfer einen Slot und alle Stationen sind voll, wählt er Springer. Die Springer-Liste pro Slot ergibt sich aus den Anmeldungen.
-- **Keine impliziten Springer.** Wer sich nirgends einträgt, ist "nicht eingetragen". Manager sehen diese Liste pro Slot und können daraus jederzeit eine Erinnerung verschicken.
+- **Keine impliziten Springer.** Ein Helfer wählt zuerst einen Slot und trägt sich dann in diesem Slot an genau einer Station oder als Springer ein. Eine Anmeldung ohne Station gibt es nicht, einen "nicht zugewiesenen" Zustand innerhalb eines Slots ebenfalls nicht. "Nicht eingetragen" ist daher kein Zustand einer Anmeldung, sondern die Liste der Event-Mitglieder, die in einem Slot keine Anmeldung haben (auch wer noch nie einen Slot gewählt hat). Manager sehen diese Liste pro Slot und können daraus jederzeit eine Erinnerung verschicken.
 - **Keine Warteliste.** Ist eine Station voll, schlägt die Anmeldung fehl; die App bietet andere Stationen im selben Slot oder Springer an.
-- **Keine Überschneidung**: Ein Helfer kann nie in zwei Slots eingetragen sein, deren Zeiten sich überlappen. Das gilt für Selbstanmeldung und Manager-Zuweisung. Kapazitäts- und Überschneidungsprüfung laufen in derselben Transaktion, damit zwei gleichzeitige Anmeldungen nicht den letzten Platz doppelt vergeben.
+- **Keine Überschneidung**: Ein Helfer kann nie in zwei Slots eingetragen sein, deren Zeiten sich überlappen. Das gilt für Selbstanmeldung und Manager-Zuweisung. Die Oberfläche soll Überschneidungen vorher erkennen, aber maßgeblich ist der Server: Er lehnt die Anmeldung ab und nennt in der Fehlermeldung den kollidierenden Slot (Name, Zeit, Station). Kapazitäts- und Überschneidungsprüfung laufen in derselben Transaktion, damit zwei gleichzeitige Anmeldungen nicht den letzten Platz doppelt vergeben.
 - **Ändern durch Helfer**: Helfer können ihre Anmeldung bis zum Beginn des Slots selbst ändern oder zurückziehen, auch wenn ein Manager sie zugewiesen hat. Ab Slotbeginn ist das gesperrt; der Server prüft das anhand der Startzeit, nicht die App.
 - **Eingriffe durch Manager** sind jederzeit möglich, auch in laufenden und vergangenen Slots: Helfer entfernen, andere eintragen, einen Springer auf eine Station setzen. Die Überschneidungsregel gilt weiter; ist der Helfer woanders eingetragen, muss er dort erst entfernt werden. Das Überschreiten einer Besetzung ist mit Bestätigung möglich. Betroffene Helfer bekommen eine Nachricht.
 - **Unterbesetzung**: Fällt die Besetzung einer Station in einem Slot unter `required`, werden alle Manager einmalig informiert (Station, Slot, wie viele fehlen, wer abgesprungen ist, wie viele Springer in dem Slot verfügbar sind). Weitere Absagen bei schon unterbesetzter Station lösen keine neue Nachricht aus.
@@ -100,10 +100,10 @@ Die Oberfläche ist sauber und funktional, und die Bedienung hat Priorität vor 
 - **Mobile first, Desktop für die Planung**: Entwickelt wird zuerst für das Smartphone. Die großen Planungs- und Verwaltungsfunktionen (Slots, Stationen, Besetzungsmatrix, Manager-Übersichten) müssen auch am Laptop gut aussehen und gut bedienbar sein. Typischer Ablauf: Planung am Laptop, Kontrolle während des Events am Smartphone.
 - **Barrierefreiheit bewusst schlanker**: Screenreader-Unterstützung ist kein Ziel, weil blinde Helfer kaum zu erwarten sind. Kontraste und Schriftgrößen werden eingehalten.
 - **Vorschlag für die Mindestwerte**: Kontrast mindestens 4,5 zu 1 für Text (WCAG AA), Fließtext nicht kleiner als 16 Pixel, Tippflächen mindestens 44 Pixel hoch. Das hilft im Alltag mehr als bei jeder Prüfung: Draußen bei Sonne, mit nassen oder behandschuhten Händen entscheidet das über die Lesbarkeit.
-- **Vorschlag für die Helfer-Startseite**: Sie zeigt "Heute" und den nächsten Slot mit Station und Ort, die Anmeldung zu einem Slot ist ein Fingertipp auf eine Station oder auf "Springer".
+- **Ablauf für Helfer**: Der Helfer meldet sich an der App an, wählt einen Tag und sieht die verfügbaren Slots dieses Tages. Er wählt einen Slot und trägt sich dort an einer Station oder als Springer ein. Die Startseite kann zusätzlich "Heute" und den nächsten eigenen Slot mit Station und Ort zeigen.
 - **Vorschlag für die Besetzungsmatrix**: Am Laptop ist sie eine Tabelle aus Stationen und Slots. Auf dem Smartphone wird daraus eine Liste pro Slot mit der Ist- und Soll-Besetzung je Station, weil eine breite Matrix dort nicht lesbar ist.
-- **Datum und Uhrzeit müssen einfach funktionieren**: Datumseingaben mit und ohne Uhrzeit sind in der App zentral, besonders beim Anlegen von Slots. Alle Zeiten sind 24-Stunden-Zeiten im deutschen Format, AM/PM gibt es nicht.
-- **Vorschlag für die Eingabe**: Der Tag wird aus den Tagen des Events gewählt (mit den Aufbau- und Abbautagen davor und danach), die Uhrzeit wird getippt ("14:30" oder "1430"). Liegt das Ende vor dem Start, wird der Folgetag vorgeschlagen. Schnelltasten für die Dauer (plus 30 Minuten, plus 1 Stunde, plus 4 Stunden), der zuletzt benutzte Tag bleibt beim nächsten Slot voreingestellt, und Slots lassen sich auf andere Tage kopieren. Eine Vorschau zeigt Dauer und Phase (Aufbau, Event, Abbau).
+- **Datum und Uhrzeit müssen einfach funktionieren**: Datumseingaben mit und ohne Uhrzeit sind in der App zentral, besonders beim Anlegen von Slots durch Manager. Alle Zeiten sind 24-Stunden-Zeiten im deutschen Format, AM/PM gibt es nicht.
+- **Slot-Eingabe für Manager (Entwurf, wird noch durchdacht)**: Der Tag wird aus den Tagen des Events gewählt (mit den Aufbau- und Abbautagen davor und danach), die Uhrzeit wird getippt ("14:30" oder "1430"). Liegt das Ende vor dem Start, wird der Folgetag vorgeschlagen. Schnelltasten für die Dauer (plus 30 Minuten, plus 1 Stunde, plus 4 Stunden), der zuletzt benutzte Tag bleibt beim nächsten Slot voreingestellt, und Slots lassen sich auf andere Tage kopieren. Eine Vorschau zeigt Dauer und Phase (Aufbau, Event, Abbau). Das ist keine Eingabe für Helfer.
 
 ## Login und Sitzungen
 
@@ -142,7 +142,7 @@ Jede eventbezogene Tabelle trägt die Event-ID, damit Daten verschiedener Events
 | `slot` | Event, Name, Start, Ende | Ende nach Start; Phase wird abgeleitet, nicht gespeichert |
 | `station` | Event, Name, Ortsbeschreibung (Text), Art (normal oder Springer) | pro Event wird automatisch genau eine Springer-Station angelegt |
 | `station_slot` | Station, Slot, `required` | je Station und Slot eindeutig; `required` Pflicht; entfällt für Springer |
-| `assignment` | Event, Slot, Person, Station | je Person und Slot eindeutig; keine Überschneidung mit anderen Slots der Person; Kapazität gegen `required` in einer Transaktion geprüft |
+| `assignment` | Event, Slot, Person, Station, Zeitbereich (Kopie vom Slot) | je Person und Slot eindeutig; keine Überschneidung (Ausschluss-Constraint, wenn `btree_gist` verfügbar); Kapazität gegen `required` in einer Transaktion mit Zeilensperre auf `station_slot` geprüft |
 | `assignment_log` | Anmeldung, Aktion, Zeitpunkt, Urheber | jede Änderung wird protokolliert |
 | `message` | Event, Absender, Zielart, Station, Slot, Text, Zeitpunkt | Station und Slot optional |
 | `message_recipient` | Nachricht, Person, gelesen am, ausgeblendet | pro Empfänger ein Eintrag |
@@ -155,14 +155,14 @@ Der technische Aufbau steht im eigenen Dokument [Architektur – Helferplanung (
 
 ## Hosting und Stack
 
-Die App läuft als ein Node-Prozess mit SQLite auf Uberspace; das klassische Strato-PHP-Paket scheidet aus, weil dort kein dauerhaft laufender Prozess möglich ist.
+Die App läuft als ein Node-Prozess mit der von Uberspace bereitgestellten PostgreSQL-Datenbank; das klassische Strato-PHP-Paket scheidet aus, weil dort kein dauerhaft laufender Prozess möglich ist.
 
 | Baustein | Entscheidung | Anmerkung |
 | --- | --- | --- |
 | Hosting | Uberspace (laut Angabe 6 €, 9 € oder 12 € pro Monat nach Wunsch) | Node-Prozesse, IPs in Logs anonymisiert; Umzug auf einen VPS (Hetzner, netcup, ca. 4–6 €) später ohne Umbau möglich |
 | Framework | Nuxt (Vue 3, TypeScript) mit Nitro als API-Schicht | Sessions, Rollenprüfung und Routen im selben Projekt |
-| Datenbank | SQLite | genügt für hundert bis wenige hundert Helfer pro Event; vor dem Start prüfen, ob der Treiber auf Uberspace baut oder das in Node eingebaute SQLite genügt |
-| Datenzugriff | Query-Builder (Drizzle oder Kysely) | hält MariaDB oder PostgreSQL als Alternative offen |
+| Datenbank | PostgreSQL (von Uberspace) | echte Nebenläufigkeit für die Kapazitätsprüfung (Zeilensperren) und Zeitbereiche mit Ausschluss-Constraints für Überschneidungen; lokal per Container, Tests mit PGlite oder Testcontainer; Treiber `pg` (node-postgres, wegen Type-Parsern pro Abfrage) und Version vor dem Start gegen Uberspace prüfen; `btree_gist` noch zu prüfen |
+| Datenzugriff | Drizzle ORM mit `drizzle-kit` für SQL-Migrationen | Schema in TypeScript, Migrationen als eingecheckte SQL-Dateien; `FOR UPDATE` und Ausschluss-Constraints notfalls als rohes SQL |
 | PWA | Vite-PWA-Plugin im Modus `injectManifest` | eigener Service Worker mit Push-Handler; offline nur Anzeige des zuletzt geladenen Stands, kein Schreiben ohne Netz |
 | Push | `web-push` mit VAPID-Schlüsseln | Subscription pro Gerät |
 | E-Mail | SMTP von Uberspace, hinter einer eigenen Schnittstelle | Brevo (300 Mails pro Tag im Gratis-Tarif) als Ausweichlösung; Link-Tracking aus |
@@ -172,9 +172,10 @@ Zwei Dinge vor dem Start klären: die Sendelimits des Uberspace-SMTP (nicht veri
 
 ## Offene Punkte und Reihenfolge
 
-Zwei Fragen sind noch nicht entschieden oder nicht verifiziert.
+Drei Fragen sind noch nicht entschieden oder nicht verifiziert.
 
 - [ ] **Sendelimits des Uberspace-SMTP** nachlesen und die Zustellbarkeit der Login-Mails testen. Dazu klären, wie die Hintergrundjobs (Mailwarteschlange, Löschlauf) auf Uberspace laufen: als dauerhafter Worker oder per Cronjob.
+- [ ] **PostgreSQL auf Uberspace**: Version, Zugriff und die Erweiterung `btree_gist` prüfen (Überschneidungs-Constraint), außerdem die RAM- und CPU-Grenzen des Accounts, die sich Node und Datenbank teilen.
 - [ ] **Datenschutz**: Verantwortlichkeit für den Helferpool und die Datenschutzerklärung der Beta mit jemandem klären, der sich mit der DSGVO auskennt.
 
 Vorgeschlagene Reihenfolge der Umsetzung:
@@ -184,6 +185,6 @@ Vorgeschlagene Reihenfolge der Umsetzung:
 3. Manager-Bereich: Event, Slots, Stationen, Besetzungsmatrix
 4. Helfer-Bereich: Slot wählen, anmelden, Springer, Tagesübersicht; Manager-Eingriffe und Änderungsprotokoll
 5. Messaging, Posteingang und Web Push; Benachrichtigung bei Unterbesetzung
-6. Archivieren, Löschlauf und Helferpool; Backup der SQLite-Datei
+6. Archivieren, Löschlauf und Helferpool; Backup der Datenbank (`pg_dump`); die Uberspace-Sicherung läuft nur täglich, daher vor dem Event zusätzlich ein eigener Dump
 
 Später vorgemerkt: Limit aktiver Events pro Owner (nach der Beta), optionale Reserve über der Pflichtbesetzung (max), zusätzlicher Helfer an einer Station, optionaler Knopf "Springer für alle offenen Slots", OpenStreetMap-Links an Stationen, Passkeys, Französisch, Zeitzonen pro Event.
