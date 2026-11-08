@@ -1,7 +1,5 @@
 # Architektur – Helferplanung (Beta)
 
-Nov 8, 2026 · @Dominik
-
 ## Überblick
 
 Die App ist ein modularer Monolith: ein Nuxt-Prozess mit klaren Schichten und Modulgrenzen, ohne getrennte Dienste. Wird später ein Modul ausgelagert, sind die Grenzen schon vorhanden. Fachliche Regeln, Datenmodell, Rollen und Datenschutz stehen im [Konzept](https://claude.ai/artifact/TS5R2qiR3cuY6toS1AfW1x); dieses Dokument beschreibt nur den Aufbau des Codes.

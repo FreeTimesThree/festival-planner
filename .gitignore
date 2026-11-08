@@ -1,0 +1,7 @@
+.vscode
+.idea
+
+dist
+build
+
+.DS_Store
