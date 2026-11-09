@@ -1,4 +1,6 @@
-# Forgejo Actions workflow (not GitHub Actions). Untested until a runner exists.
+# Forgejo Actions workflow (not GitHub Actions).
+# First run: everything up to `pnpm check` passed on codeberg-tiny; the Nitro build
+# lost the container ("context deadline exceeded"), probably a resource limit.
 name: ci
 
 on:
@@ -7,14 +9,14 @@ on:
 
 jobs:
   check:
-    # Label confirmed in the repository's Actions runner list (global runner, active).
-    # If the job runs out of memory or time, try codeberg-small or codeberg-medium.
-    runs-on: codeberg-tiny
+    # Labels confirmed in the repository's Actions runner list (global runners, active).
+    # codeberg-tiny lost the container during the Nuxt/Nitro build, so use codeberg-small;
+    # try codeberg-medium if that is still too small.
+    runs-on: codeberg-small
 
     services:
-      # The service key is the hostname under which the job reaches it.
-      # UNVERIFIED: that this runner reaches services by their key as hostname
-      # (documented for Forgejo in general, not checked for Codeberg's runners).
+      # The service key is the hostname under which the job reaches it
+      # (confirmed on the first run).
       postgres:
         image: postgres:18
         env:
@@ -22,8 +24,7 @@ jobs:
           POSTGRES_PASSWORD: festival
           POSTGRES_DB: festival_ci
         # Superuser, so the test global setup may create/drop databases.
-        # UNVERIFIED: health-check flags in `options` (documented as supported,
-        # not tried on a real runner).
+        # Health-check flags confirmed on the first run.
         options: >-
           --health-cmd "pg_isready -U festival -d festival_ci"
           --health-interval 5s
@@ -35,8 +36,7 @@ jobs:
 
     steps:
       # Fully qualified URLs, as recommended by the Forgejo docs (short form
-      # depends on the instance's DEFAULT_ACTIONS_URL).
-      # UNVERIFIED: the exact major versions below exist on code.forgejo.org.
+      # depends on the instance's DEFAULT_ACTIONS_URL). Versions confirmed on the first run.
       - uses: https://code.forgejo.org/actions/checkout@v4
 
       - uses: https://code.forgejo.org/actions/setup-node@v4
@@ -44,8 +44,7 @@ jobs:
           node-version: 24
 
       # Uses the pnpm version pinned in package.json "packageManager".
-      # UNVERIFIED: corepack is bundled with the Node 24 build installed here
-      # (newer Node releases dropped it); if missing, run `npm i -g corepack` first.
+      # Corepack is bundled with the Node 24 build installed here (confirmed on the first run).
       - name: Enable Corepack
         run: corepack enable
 
@@ -54,6 +53,13 @@ jobs:
 
       - name: Lint, typecheck, test, license check
         run: pnpm check
+
+      # Diagnostics: shows what the runner really offers, to size the runner label.
+      - name: Show runner resources
+        run: |
+          nproc
+          free -m
+          cat /sys/fs/cgroup/memory.max 2>/dev/null || true
 
       - name: Build
         run: pnpm build
