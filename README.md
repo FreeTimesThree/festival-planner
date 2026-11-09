@@ -1,6 +1,6 @@
-# Conference Planner
+# Festival Planner
 
-This will be a software that helps planning Events like conferences
+This will be a software that helps planning events like festivals
 so helpers can register themselves and can be easily deployed
 to stations at certain hours.
 
