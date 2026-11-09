@@ -6,3 +6,10 @@ build
 
 .DS_Store
 .plans
+
+# Nuxt / Node
+node_modules
+.nuxt
+.output
+.env
+public/licenses.html

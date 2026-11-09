@@ -152,6 +152,8 @@ See [Architecture](./ARCHITECTURE.md) for the technical structure.
 
 One Node process with the PostgreSQL database from Uberspace (the Strato PHP package is out: no persistent process).
 
+The project is licensed under GPL-3.0-or-later, see [LICENSE](../LICENSE).
+
 | Component | Decision | Note |
 | --- | --- | --- |
 | Hosting | Uberspace (6/9/12 € per month, as stated) | Node processes, IPs anonymised in logs; VPS (Hetzner, netcup, ~4–6 €) possible later |

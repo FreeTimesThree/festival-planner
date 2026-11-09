@@ -18,9 +18,13 @@ server/
   middleware/   load session, role check by path prefix
   modules/      business logic without HTTP
     identity  events  slots  stations  assignments  messaging  pool  jobs
+  database/     client (pg pool), config, schema/ (Drizzle), migrations/ (drizzle-kit SQL)
+app/pages/      helper/  manager/  owner/
+i18n/locales/   de.json (UI texts, German only for now)
 shared/         Zod schemas and types for API and UI
-pages/
-  helper/  manager/  owner/
+docker/         local PostgreSQL (compose file)
+scripts/        license check, licenses page, external URL guard
+tests/          Vitest: db, lint, scripts, helpers
 ```
 
 ## Layers and role APIs

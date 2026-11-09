@@ -1,0 +1,8 @@
+[
+  { "host": "www.w3.org", "reason": "XML namespace strings (SVG, MathML, xlink) in Vue runtime code, not a request" },
+  { "host": "vuejs.org", "reason": "Documentation link inside a Vue runtime error message string, not a request" },
+  { "host": "nuxt.com", "reason": "Documentation link inside a Nuxt error message string, not a request" },
+  { "host": "a.invalid", "reason": "Dummy base URL (reserved .invalid TLD, never resolves) for relative-URL parsing in Nitro/h3 code" },
+  { "host": "b.invalid", "reason": "Dummy base URL (reserved .invalid TLD, never resolves) for relative-URL parsing in Nitro/h3 code" },
+  { "host": "localhost", "reason": "Dummy base for new URL(path, base) to extract a pathname, not a request" }
+]
