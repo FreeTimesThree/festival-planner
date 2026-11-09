@@ -7,29 +7,29 @@ skinparam rectangle {
 }
 skinparam ArrowColor #555555
 
-rectangle "**1  Browser / PWA** (Gerät des Nutzers)" as L1 #E8F0FE {
+rectangle "**1  Browser / PWA** (user's device)" as L1 #E8F0FE {
   rectangle "Pages\nhelper / manager / owner" as pages
-  rectangle "Composables pro Fachmodul\n(typisierte API-Aufrufe)" as comp
-  rectangle "Service Worker\n(Push, letzter Stand)" as sw
+  rectangle "Composables per domain module\n(typed API calls)" as comp
+  rectangle "Service worker\n(push, last known state)" as sw
 }
 
-rectangle "**2  Middleware** (Nitro)\nSitzung laden · Default-Deny · Origin-Prüfung · Rollenprüfung nach Pfadpräfix" as L2 #F1F8E9
+rectangle "**2  Middleware** (Nitro)\nload session · default deny · origin check · role check by path prefix" as L2 #F1F8E9
 
-rectangle "**3  API nach Rolle**\n/auth · /me · /helper · /manager · /owner · /platform\nZod-Prüfung · Handler-Wrapper · dünne Routen" as L3 #F1F8E9
+rectangle "**3  API by role**\n/auth · /me · /helper · /manager · /owner · /platform\nZod validation · handler wrapper · thin routes" as L3 #F1F8E9
 
-rectangle "**4  Services / Fachmodule** (ohne HTTP)\nidentity · events · slots · stations · assignments · messaging · pool · jobs" as L4 #F1F8E9
+rectangle "**4  Services / domain modules** (no HTTP)\nidentity · events · slots · stations · assignments · messaging · pool · jobs" as L4 #F1F8E9
 
-rectangle "Eventbus\n(im Prozess, nach Commit)" as bus #FFFDE7
-rectangle "Kanäle\nPosteingang · Web Push · E-Mail" as ch #FFFDE7
+rectangle "Event bus\n(in-process, after commit)" as bus #FFFDE7
+rectangle "Channels\ninbox · web push · email" as ch #FFFDE7
 
-rectangle "**5  Zugriffsschicht**\nDrizzle ORM + pg · Transaktionen · Zeilensperren" as L5 #F1F8E9
+rectangle "**5  Data access layer**\nDrizzle ORM + pg · transactions · row locks" as L5 #F1F8E9
 
 database "**6  PostgreSQL** (Uberspace)" as L6 #FFF8E1
 
-cloud "Push-Dienste\nder OS-Hersteller" as push #F3E5F5
+cloud "Push services\nof the OS vendors" as push #F3E5F5
 cloud "SMTP\n(Uberspace)" as smtp #F3E5F5
 
-rectangle "shared/ · Zod-Schemas und Typen (Browser und Server)" as shared #ECEFF1
+rectangle "shared/ · Zod schemas and types (browser and server)" as shared #ECEFF1
 
 pages -down-> comp
 L1 -down-> L2 : HTTPS
@@ -38,11 +38,11 @@ L3 -down-> L4
 L4 -down-> L5
 L5 -down-> L6
 
-L4 <-right-> bus : Ereignisse
+L4 <-right-> bus : events
 L4 -down-> ch : messaging
 ch -down-> push
 ch -down-> smtp
-push .up.> sw : Push
+push .up.> sw : push
 
 L1 -[hidden]right- shared
 L3 -[hidden]right- shared

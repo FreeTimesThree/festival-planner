@@ -1,12 +1,12 @@
 @startuml
-title Anmeldung eines Helfers an einer Station
+title A helper signs up for a station
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 skinparam ArrowColor #555555
 skinparam sequenceMessageAlign left
 autonumber
 
-actor Helfer
+actor Helper
 participant "Browser / PWA" as App
 participant "Middleware" as MW
 participant "Route\n/helper/events/{id}/assignments" as Route
@@ -14,55 +14,55 @@ participant "assignments\ninbound" as In
 participant "assignments\nservice" as Svc
 participant "assignments\noutbound" as Out
 database PostgreSQL as DB
-participant "Eventbus" as Bus
+participant "Event bus" as Bus
 participant "messaging" as Msg
 
-Helfer -> App : Slot und Station wählen
-App -> MW : POST (Cookie, Origin)
-MW -> MW : Sitzung laden\nMitglied im Event?
-MW -> Route : Akteur (Person, Event, Rolle)
-Route -> Route : Eingabe mit Zod prüfen
-Route -> In : signUp(akteur, slotId, stationId)
+Helper -> App : pick slot and station
+App -> MW : POST (cookie, origin)
+MW -> MW : load session\nmember of the event?
+MW -> Route : actor (person, event, role)
+Route -> Route : validate input with Zod
+Route -> In : signUp(actor, slotId, stationId)
 In -> Svc : signUp(...)
 
-group Transaktion (gehört dem Service)
+group Transaction (owned by the service)
   Svc -> DB : BEGIN
-  Svc -> Out : Slot und Event laden (tx)
+  Svc -> Out : load slot and event (tx)
   Out -> DB : SELECT slot, event
-  Svc -> Svc : Event ongoing?\nSlot noch nicht gestartet?\n(Helfer-Weg)
+  Svc -> Svc : event ongoing?\nslot not started yet?\n(helper path)
 
-  Svc -> Out : Station-Slot sperren (tx)
-  Out -> DB : SELECT ... FOR UPDATE\nauf station_slot
-  Svc -> Out : Besetzung zählen (tx)
+  Svc -> Out : lock station slot (tx)
+  Out -> DB : SELECT ... FOR UPDATE\non station_slot
+  Svc -> Out : count staffing (tx)
   Out -> DB : COUNT assignment
 
-  alt Station voll
+  alt station full
     Svc -> DB : ROLLBACK
-    Svc --> Route : Fehler: Station voll\n(andere Stationen oder Springer anbieten)
-  else Überschneidung mit anderem Slot
-    Svc -> Out : kollidierenden Slot nachschlagen (tx)
+    Svc --> Route : error: station full\n(offer other stations or Springer)
+  else overlap with another slot
+    Svc -> Out : look up the conflicting slot (tx)
     Svc -> DB : ROLLBACK
-    Svc --> Route : Fehler: Überschneidung,\nnennt Slot (Name, Zeit, Station)
-  else frei
-    Svc -> Out : Anmeldung einfügen (tx)
-    Out -> DB : INSERT assignment\n(Ausschluss-Constraint als zweite Absicherung)
-    Svc -> Out : Protokoll schreiben (tx)
+    Svc --> Route : error: overlap,\nnames the slot (name, time, station)
+  else free
+    Svc -> Out : insert sign-up (tx)
+    Out -> DB : INSERT assignment\n(exclusion constraint as second safeguard)
+    Svc -> Out : write log entry (tx)
     Out -> DB : INSERT assignment_log
     Svc -> DB : COMMIT
   end
 end
 
-Svc -> Bus : erst nach COMMIT:\nAnmeldung erstellt
+Svc -> Bus : only after COMMIT:\nsign-up created
 note right of Bus
-  Unterbesetzung wird bei
-  Abmeldung gemeldet, nicht hier.
-  Rollback sendet nie ein Ereignis.
+  Understaffing is reported on
+  sign-out, not here.
+  A rollback never sends an event.
 end note
-Bus -> Msg : Ereignis zustellen
-Msg --> Bus : ggf. Nachricht an Manager\n(Posteingang, Push, E-Mail)
+Bus -> Msg : deliver event
+Msg --> Bus : message to managers if needed\n(inbox, push, email)
 
-Svc --> In : Anmeldung
-In --> Route : Ergebnis
-Route --> App : 201 oder Fehler mit Meldung
-App --> Helfer : Bestätigung oder Hinweis
+Svc --> In : sign-up
+In --> Route : result
+Route --> App : 201 or error with message
+App --> Helper : confirmation or hint
 @enduml

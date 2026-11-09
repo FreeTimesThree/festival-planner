@@ -1,5 +1,5 @@
 @startuml
-title Event-Status
+title Event status
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 skinparam ArrowColor #555555
@@ -8,35 +8,35 @@ skinparam state {
   BorderColor #555555
 }
 
-[*] --> concept : Owner legt Event an
+[*] --> concept : owner creates the event
 
 state concept {
-  concept : Manager richten Slots, Stationen
-  concept : und Besetzung ein.
-  concept : Helfer können eingeladen werden,
-  concept : sehen aber noch keine Anmeldung.
+  concept : Managers set up slots, stations
+  concept : and staffing.
+  concept : Helpers can be invited,
+  concept : but do not see sign-up yet.
 }
 
 state ongoing {
-  ongoing : Offen für Helfer:
-  ongoing : Anmeldung, Änderung und Abmeldung
-  ongoing : bis Slotbeginn.
-  ongoing : (Heißt nicht, dass das Event gerade läuft.)
+  ongoing : Open for helpers:
+  ongoing : sign-up, change and sign-out
+  ongoing : until slot start.
+  ongoing : (Does not mean the event is running right now.)
 }
 
 state archived {
-  archived : Nur lesbar.
-  archived : Die Löschfrist läuft.
+  archived : Read-only.
+  archived : The deletion period runs.
 }
 
-concept --> ongoing : Owner gibt für Helfer frei
-ongoing --> concept : nur solange es\nkeine Anmeldungen gibt
-ongoing --> archived : Owner archiviert
-archived --> [*] : nach der Löschfrist (Vorschlag 30 Tage)\nPersonendaten gelöscht,\nnur anonyme Statistik bleibt
+concept --> ongoing : owner opens it for helpers
+ongoing --> concept : only while there\nare no sign-ups
+ongoing --> archived : owner archives
+archived --> [*] : after the deletion period (proposal 30 days)\npersonal data deleted,\nonly anonymous statistics remain
 
 note bottom of ongoing
-  Ob das Event läuft oder vorbei ist,
-  ergibt sich aus Start und Ende,
-  nicht aus dem Status.
+  Whether the event is running or over
+  follows from start and end,
+  not from the status.
 end note
 @enduml

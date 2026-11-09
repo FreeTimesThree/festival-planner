@@ -1,5 +1,5 @@
 @startuml
-title Datenmodell (Beta)
+title Data model (beta)
 hide circle
 skinparam shadowing false
 skinparam defaultFontName sans-serif
@@ -10,7 +10,7 @@ skinparam entity {
   BorderColor #555555
 }
 
-' Plattform und Identität
+' Platform and identity
 entity owner_allowlist {
   *email
 }
@@ -19,14 +19,14 @@ entity person {
   *id
   --
   *email <<unique>>
-  name <<leer bis zum ersten Login>>
+  name <<empty until first login>>
 }
 
 entity credential {
   *id
   --
   *person_id
-  *art <<E-Mail-Code, später Passkey>>
+  *kind <<email code, later passkey>>
 }
 
 entity session {
@@ -37,7 +37,7 @@ entity session {
   *last_active_at
 }
 
-' Event und Mitgliedschaft
+' Event and membership
 entity event {
   *id
   --
@@ -56,7 +56,7 @@ entity membership {
   is_owner
 }
 
-' Planung
+' Planning
 entity slot {
   *id
   --
@@ -71,8 +71,8 @@ entity station {
   --
   *event_id
   *name
-  ort <<Freitext>>
-  *art <<normal | springer>>
+  location <<free text>>
+  *kind <<normal | springer>>
 }
 
 entity station_slot {
@@ -82,7 +82,7 @@ entity station_slot {
   *required
 }
 
-' Anmeldung
+' Sign-up
 entity assignment {
   *id
   --
@@ -90,57 +90,57 @@ entity assignment {
   *slot_id
   *person_id
   *station_id
-  *zeitbereich <<Kopie vom Slot>>
+  *time_range <<copy of the slot>>
 }
 
 entity assignment_log {
   *id
   --
   *assignment_id
-  *aktion
-  *zeitpunkt
-  *urheber
+  *action
+  *timestamp
+  *author
 }
 
-' Nachrichten und Push
+' Messages and push
 entity message {
   *id
   --
   *event_id
-  absender_id
-  zielart
+  sender_id
+  target_type
   station_id
   slot_id
   *text
-  *zeitpunkt
+  *timestamp
 }
 
 entity message_recipient {
   *message_id
   *person_id
   --
-  gelesen_am
-  ausgeblendet
+  read_at
+  hidden
 }
 
 entity push_subscription {
   *id
   --
   *person_id
-  *geraet
-  *endpunkt
-  *schluessel
+  *device
+  *endpoint
+  *keys
 }
 
-' Helferpool (später)
+' Helper pool (later)
 entity helper_pool {
   *id
   --
   *owner_id
   *email
   name
-  *zustimmung_am
-  letzte_teilnahme
+  *consent_at
+  last_participation
 }
 
 person ||--o{ credential
@@ -169,26 +169,26 @@ message ||--o{ message_recipient
 person ||..o{ helper_pool : owner
 
 note right of station
-  Pro Event wird automatisch genau eine
-  Springer-Station angelegt.
-  Für sie gibt es keine station_slot-Zeilen.
+  Exactly one Springer station is created
+  automatically per event.
+  It has no station_slot rows.
 end note
 
 note right of station_slot
-  Eine leere Zelle der Matrix heißt:
-  keine Zeile, dort ist keine Anmeldung möglich.
+  An empty cell of the matrix means:
+  no row, nobody can sign up there.
 end note
 
 note bottom of assignment
-  Je Person und Slot eindeutig.
-  Keine Überschneidung der Zeitbereiche pro Person
-  (Ausschluss-Constraint, wenn btree_gist verfügbar).
-  Kapazität gegen required in einer Transaktion
-  mit Zeilensperre auf station_slot geprüft.
+  Unique per person and slot.
+  No overlapping time ranges per person
+  (exclusion constraint if btree_gist is available).
+  Capacity checked against required in one transaction
+  with a row lock on station_slot.
 end note
 
 note bottom of helper_pool
-  Nur mit Einwilligung,
-  nach 24 Monaten gelöscht (zurückgestellt).
+  Only with consent,
+  deleted after 24 months (deferred).
 end note
 @enduml

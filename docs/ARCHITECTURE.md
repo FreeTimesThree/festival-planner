@@ -1,158 +1,168 @@
-# Architektur – Helferplanung (Beta)
+# Architecture – Helper Planning (Beta)
 
-## Überblick
+[Deutsche Version](./ARCHITECTURE.de.md)
 
-Die App ist ein modularer Monolith: ein Nuxt-Prozess mit klaren Schichten und Modulgrenzen, ohne getrennte Dienste. Wird später ein Modul ausgelagert, sind die Grenzen schon vorhanden. Fachliche Regeln, Datenmodell, Rollen und Datenschutz stehen im [Konzept](https://claude.ai/artifact/TS5R2qiR3cuY6toS1AfW1x); dieses Dokument beschreibt nur den Aufbau des Codes.
+## Overview
 
-- **Trennung nach Fachgebiet**: Jedes Fachgebiet (Identität, Events, Slots, Stationen, Anmeldungen, Messaging, Pool, Jobs) ist ein eigenes Modul.
-- **Trennung nach Rolle**: Die API ist nach Rollen in getrennte Pfade geteilt, die auf unterschiedlichen Ebenen geschützt sind.
-- **Fachlogik ohne HTTP**: Services kennen weder Routen noch Cookies und sind einzeln testbar.
-- **Ein Prozess, eine PostgreSQL-Datenbank**: Uberspace stellt PostgreSQL bereit, die App braucht darüber hinaus keine weitere Infrastruktur. Node und PostgreSQL teilen sich die Grenzen des Uberspace-Accounts (laut Changelog je Asteroid begrenzt bei RAM und CPU), deshalb bleibt der Verbindungspool klein.
+The app is a modular monolith: one Nuxt process with clear layers and module boundaries, without separate services. If a module is split out later, the boundaries are already in place. Business rules, data model, roles and privacy are described in the [Concept](./CONCEPT.md); this document only describes the structure of the code.
 
-## Verzeichnisstruktur
+- **Separation by domain**: Each domain (identity, events, slots, stations, assignments, messaging, pool, jobs) is its own module.
+- **Separation by role**: The API is split by role into separate paths that are protected at different levels.
+- **Business logic without HTTP**: Services know neither routes nor cookies and can be tested on their own.
+- **One process, one PostgreSQL database**: Uberspace provides PostgreSQL, and the app needs no further infrastructure. Node and PostgreSQL share the limits of the Uberspace account (according to the changelog, RAM and CPU are limited per asteroid), so the connection pool stays small.
 
-Der Server ist nach Rolle (api), Querschnitt (middleware) und Fachgebiet (modules) geschnitten, die gemeinsamen Typen liegen in `shared/`.
+## Directory structure
+
+The server is cut by role (api), cross-cutting concerns (middleware) and domain (modules); shared types live in `shared/`.
 
 ```
 server/
   api/
-    auth/       öffentlich: Code anfordern, Code prüfen, Abmelden
-    me/         jede Sitzung: Profil, eigene Sitzungen, Push-Geräte, Pool-Zustimmung
-    helper/events/[eventId]/...    jedes Mitglied: Slots ansehen, an- und abmelden, Posteingang
-    manager/events/[eventId]/...   Manager: Slots, Stationen, Besetzung, Umbuchen, Nachrichten
-    owner/events/[eventId]/...     Owner: Status, Archivieren, Löschen, Helferpool
-    platform/...                   Plattform-Admin: Allowlist
-  middleware/   Sitzung laden, Rollenprüfung nach Pfadpräfix
-  modules/      Fachlogik ohne HTTP
+    auth/       public: request code, verify code, sign out
+    me/         any session: profile, own sessions, push devices, pool consent
+    helper/events/[eventId]/...    any member: view slots, sign up and out, inbox
+    manager/events/[eventId]/...   manager: slots, stations, staffing, reassign, messages
+    owner/events/[eventId]/...     owner: status, archive, delete, helper pool
+    platform/...                   platform admin: allowlist
+  middleware/   load session, role check by path prefix
+  modules/      business logic without HTTP
     identity  events  slots  stations  assignments  messaging  pool  jobs
-shared/         Zod-Schemas und Typen für API und Oberfläche
+shared/         Zod schemas and types for API and UI
 pages/
   helper/  manager/  owner/
 ```
 
-## Schichten und Rollen-APIs
+## Layers and role APIs
 
-Routen sind dünn, die Fachlogik liegt in Services, und das Pfadpräfix einer Route bestimmt, wer sie aufrufen darf.
+Routes are thin, the business logic lives in services, and the path prefix of a route decides who may call it.
 
-- **Schichten**: Eine Route prüft die Eingabe mit Zod, übergibt den Akteur (Person, Event, Rolle) an einen Service und gibt das Ergebnis zurück. Services in `modules/` kennen kein HTTP und bekommen die Datenbank-Transaktion übergeben. So lassen sie sich ohne Server gegen eine echte PostgreSQL-Instanz testen (PGlite im Prozess oder ein Testcontainer).
-- **Kernregel in einer Transaktion**: Die Kapazitäts- und Überschneidungsprüfung der Anmeldung liegt im Modul `assignments` und läuft als eine einzige Transaktion.
-- **Explizite Sperre**: PostgreSQL verhindert mit der Standard-Isolation nicht, dass zwei gleichzeitige Anmeldungen beide "ein Platz frei" lesen und beide einfügen. Deshalb sperrt die Transaktion die Besetzungszeile (`SELECT ... FOR UPDATE` auf `station_slot`), bevor sie zählt. Die Alternative `SERIALIZABLE` mit Wiederholung wurde verworfen, weil sie Wiederholungslogik braucht. Für Springer gibt es keine Besetzungszeile und keine Sperre, weil dort keine Kapazitätsgrenze gilt.
-- **Überschneidung in der Datenbank**: Die Regel "nie in zwei überlappenden Slots" soll ein Ausschluss-Constraint auf `assignment` erzwingen (Zeitbereich pro Person, Erweiterung `btree_gist`). Dazu wird der Zeitbereich des Slots auf die Anmeldung kopiert und muss mitgezogen werden, wenn ein Manager einen Slot verschiebt. Ob `btree_gist` auf Uberspace verfügbar ist, ist **noch zu prüfen**; ohne die Erweiterung prüft der Service die Überschneidung unter einer Sperre auf der Personenzeile.
-- **Default-Deny**: Eine Middleware verlangt für alles außer `auth` eine gültige Sitzung. Eine neue Route kann nicht versehentlich offen sein.
-- **Prüfung pro Präfix**: `helper/` verlangt die Mitgliedschaft im Event und betrifft immer nur die eigene Person. `manager/` verlangt zusätzlich das Manager-Kennzeichen, `owner/` das Owner-Kennzeichen, `platform/` den Plattform-Admin. Der Owner ist immer auch Manager, und jeder Manager ist auch Helfer.
-- **Handler-Wrapper**: Pro Rolle gibt es einen Wrapper (`defineManagerHandler` und so weiter), damit die Prüfung im Code der Route sichtbar ist und nicht nur in der Middleware steht.
-- **Sperre ab Slotbeginn** gilt nur auf dem Helfer-Weg. Über `manager/` bleibt alles jederzeit änderbar. Der Server prüft die Slot-Startzeit, nicht die Oberfläche.
+- **Layers**: A route validates the input with Zod, hands the actor (person, event, role) to a service and returns the result. Services in `modules/` know no HTTP and receive the database transaction. This way they can be tested without a server against a real PostgreSQL instance (PGlite in-process or a test container).
+- **Core rule in one transaction**: The capacity and overlap check of a sign-up lives in the `assignments` module and runs as a single transaction.
+- **Explicit lock**: With the default isolation level, PostgreSQL does not prevent two simultaneous sign-ups from both reading "one place free" and both inserting. The transaction therefore locks the staffing row (`SELECT ... FOR UPDATE` on `station_slot`) before it counts. The alternative `SERIALIZABLE` with retry was rejected because it needs retry logic. Springer (floater) has no staffing row and takes no lock, because it has no capacity limit.
+- **Overlap in the database**: The rule "never in two overlapping slots" should be enforced by an exclusion constraint on `assignment` (time range per person, extension `btree_gist`). For this, the slot's time range is copied onto the assignment and has to be updated when a manager moves a slot. Whether `btree_gist` is available on Uberspace **still has to be checked**; without the extension the service checks the overlap under a lock on the person row.
+- **Default deny**: A middleware requires a valid session for everything except `auth`. A new route cannot be left open by accident.
+- **Check per prefix**: `helper/` requires membership in the event and only ever concerns the person themselves. `manager/` additionally requires the manager flag, `owner/` the owner flag, `platform/` the platform admin. The owner is always also a manager, and every manager is also a helper.
+- **Handler wrapper**: There is one wrapper per role (`defineManagerHandler` and so on), so the check is visible in the route's code and does not live only in the middleware.
+- **Lock from slot start** applies only to the helper path. Via `manager/` everything stays changeable at any time. The server checks the slot's start time, not the UI.
 
-### Schichtenmodell
+### Layer model
 
-Von oben nach unten ruft jede Schicht nur die direkt darunterliegende auf. Die Module sprechen untereinander nur über ihre `index.ts` und den Eventbus.
+From top to bottom, each layer only calls the one directly below it. Modules talk to each other only through their `index.ts` and the event bus.
 
-![Schichtenmodell der Anwendung](./images/architecture_layers.svg)
+![Layer model of the application](./images/architecture_layers.svg)
 
-### Ablauf einer Anmeldung
+### Flow of a sign-up
 
-Das Sequenzdiagramm zeigt, wie die Schichten bei der Anmeldung eines Helfers zusammenspielen: Der Service besitzt die Transaktion und sperrt die Besetzungszeile, die Funktionen in `outbound` laufen innerhalb dieser Klammer, und das Ereignis geht erst nach dem Commit an den Eventbus.
+The sequence diagram shows how the layers work together when a helper signs up: the service owns the transaction and locks the staffing row, the functions in `outbound` run inside that transaction, and the event goes to the event bus only after the commit.
 
-![Sequenzdiagramm: Anmeldung eines Helfers an einer Station](./images/assignment_signup_sequence.svg)
+![Sequence diagram: a helper signs up for a station](./images/assignment_signup_sequence.svg)
 
-## Aufbau eines Moduls
+## Structure of a module
 
-Innerhalb eines Moduls trennen vier Ordner nach Aufgabe. Ob ein Modul alle vier braucht, wird pro Modul entschieden: `assignments`, `messaging` und `identity` haben genug Logik dafür, überwiegend einfache Module wie `stations`, `pool` oder `jobs` bleiben flach, bis ihre Logik wächst.
+Inside a module, four folders separate by responsibility. Whether a module needs all four is decided per module: `assignments`, `messaging` and `identity` have enough logic for it, while mostly simple modules such as `stations`, `pool` or `jobs` stay flat until their logic grows.
 
 ```
 server/modules/assignments/
-  index.ts        öffentliche Schnittstelle des Moduls (re-exportiert aus inbound)
-  inbound/        was das Modul anbietet: Funktionen für die Routen, Abonnenten auf Ereignisse des Eventbus
-  service/        Anwendungsfälle (z. B. Anmelden), besitzen die Transaktion
-  entities/       Typen und reine Regeln, ohne Datenbank und ohne Seiteneffekte
-  outbound/       was das Modul ruft: Drizzle-Abfragen, Kanäle (Mail, Push), Ereignisse senden
+  index.ts        public interface of the module (re-exports from inbound)
+  inbound/        what the module offers: functions for the routes, subscribers to event bus events
+  service/        use cases (e.g. sign up), own the transaction
+  entities/       types and pure rules, without database and without side effects
+  outbound/       what the module calls: Drizzle queries, channels (mail, push), publishing events
 ```
 
-- **Abhängigkeitsrichtung**: `inbound` ruft `service`, `service` nutzt `entities` und `outbound`, `outbound` nutzt `entities`. Nichts greift in die andere Richtung. Die Lint-Regel (z. B. `eslint-plugin-boundaries`) erzwingt das auch innerhalb eines Moduls.
-- **Name `service` statt `controller`**: In Nuxt und Nitro verbindet man Controller mit der HTTP-Route. Unsere Routen in `server/api` sind dünn und enthalten keine Fachlogik.
-- **Entities funktional**: Typen und reine Funktionen (z. B. Phase eines Slots ableiten, Überschneidung finden), keine Klassen. Die Zeilentypen werden aus dem Drizzle-Schema abgeleitet; ein Mapping kommt erst dazu, wenn eine Form wirklich abweicht. Reine Funktionen, die auch die Oberfläche braucht, liegen in `shared/`.
-- **Transaktion gehört dem Service**: Der Service entscheidet, wann eine Transaktion beginnt und ob sie bestätigt oder zurückgerollt wird (`db.transaction(async (tx) => ...)`: normales Ende ist Commit, ein Fehler ist Rollback). Die Funktionen in `outbound` bekommen die Transaktion als Parameter und arbeiten nur innerhalb dieser Klammer, nie auf einer globalen Verbindung. Ereignisse für den Eventbus werden erst nach dem Commit gesendet.
-- **Eventbus**: Ereignisse senden ist `outbound`, Ereignisse abonnieren ist `inbound`.
+- **Direction of dependencies**: `inbound` calls `service`, `service` uses `entities` and `outbound`, `outbound` uses `entities`. Nothing reaches in the other direction. The lint rule (e.g. `eslint-plugin-boundaries`) enforces this inside a module as well.
+- **Name `service` instead of `controller`**: In Nuxt and Nitro, people associate a controller with the HTTP route. Our routes in `server/api` are thin and contain no business logic.
+- **Entities are functional**: Types and pure functions (e.g. derive the phase of a slot, find an overlap), no classes. The row types are derived from the Drizzle schema; a mapping is only added when a shape really differs. Pure functions that the UI needs as well live in `shared/`.
+- **The service owns the transaction**: The service decides when a transaction begins and whether it is committed or rolled back (`db.transaction(async (tx) => ...)`: a normal return is a commit, an error is a rollback). The functions in `outbound` receive the transaction as a parameter and work only inside that scope, never on a global connection. Events for the event bus are sent only after the commit.
+- **Event bus**: Publishing events is `outbound`, subscribing to events is `inbound`.
 
-## Modulgrenzen und Eventbus
+## Module boundaries and event bus
 
-Ein Modul kennt von den anderen nur deren öffentliche Schnittstelle, und Folgen über Modulgrenzen laufen über Ereignisse.
+A module knows only the public interface of the others, and effects across module boundaries travel as events.
 
-- **Öffentliche Schnittstelle**: Ein Modul importiert aus einem anderen nur dessen `index.ts`, nie interne Dateien. Das wird mit einer Lint-Regel erzwungen (z. B. `eslint-plugin-boundaries`).
-- **Eventbus im Prozess**: Ein kleiner Bus im Speicher verbindet die Module. `assignments` meldet "Besetzung unter `required` gefallen" oder "Manager hat umgebucht", `messaging` abonniert das und benachrichtigt Manager bzw. Helfer. Das Besetzungsmodul weiß damit nichts vom Messaging.
-- **Transaktionsgrenze**: Ereignisse werden erst nach dem Commit der Transaktion verteilt, damit keine Nachricht für eine zurückgerollte Änderung rausgeht.
-- **Auslagern später**: Zieht ein Modul in einen eigenen Dienst um, ersetzt eine Nachrichtenschlange den Eventbus, und die Modulschnittstelle bleibt gleich.
+- **Public interface**: A module imports from another only its `index.ts`, never internal files. This is enforced with a lint rule (e.g. `eslint-plugin-boundaries`).
+- **In-process event bus**: A small in-memory bus connects the modules. `assignments` reports "staffing fell below `required`" or "manager reassigned", `messaging` subscribes to that and notifies managers or helpers. The staffing module thus knows nothing about messaging.
+- **Transaction boundary**: Events are dispatched only after the transaction commits, so no message goes out for a change that was rolled back.
+- **Splitting out later**: If a module moves into its own service, a message queue replaces the event bus, and the module interface stays the same.
 
-## Datenmodell und Event-Status
+## Data model
 
-Die fachlichen Regeln zu beiden stehen im [Konzept](https://claude.ai/artifact/TS5R2qiR3cuY6toS1AfW1x); hier stehen die Diagramme.
+The business rules for the data model are in the [Concept](./CONCEPT.md); the diagram is here.
 
-![ER-Diagramm des Datenmodells](./images/data_model.svg)
+![ER diagram of the data model](./images/data_model.svg)
 
-![Zustandsdiagramm des Event-Status](./images/event_status.svg)
+## Event status
 
-## Sitzungen und Sicherheit
+Every event goes through three statuses: `concept`, `ongoing` and `archived`.
 
-Die Sitzung steht in einer eigenen Tabelle und lässt sich einzeln beenden, weil das Cookie nur ein Zufallstoken enthält.
+- `concept` is the state right after creation, before helpers can sign up, while the managers fill the event with slots and stations.
+- `ongoing` means that helpers can sign up.
+- `archived` is the state after the event has taken place, before the data is deleted.
 
-- **Tabelle `session`**: Gespeichert wird der Hash eines Zufallstokens, Person und Zeitpunkt der letzten Aktivität. Im Cookie liegt nur das Token (`HttpOnly`, `Secure`, `SameSite=Lax`).
-- **Einzeln widerrufbar**: Ein Manager kann eine einzelne Sitzung beenden, zum Beispiel bei einem verlorenen Handy. Eine rein verschlüsselte Cookie-Sitzung ohne Zustand auf dem Server könnte das nicht.
-- **Gültigkeit**: 30 Tage ab der letzten Interaktion. Der Zeitstempel wird höchstens stündlich aktualisiert, damit nicht jeder Klick einen Schreibzugriff auslöst.
-- **Rotation**: Die Sitzungs-ID wird beim Login erneuert.
-- **Kein Access-/Refresh-Token-Paar**: Es ist nicht nötig, solange Oberfläche, API und PWA vom selben Ursprung kommen.
-- **CSRF**: `SameSite` und eine Origin-Prüfung bei schreibenden Aufrufen genügen.
-- **Codes**: 6 Stellen, wenige Minuten gültig, einmal verwendbar, nach wenigen Fehlversuchen gesperrt; die Anforderung neuer Codes ist pro Adresse und IP begrenzt.
+![State diagram of the event status](./images/event_status.svg)
 
-## Hintergrundjobs und Oberfläche
+## Sessions and security
 
-Zeitgesteuerte Aufgaben liegen in einem eigenen Modul, die Oberfläche spiegelt die Rollen der API.
+The session lives in its own table and can be ended individually, because the cookie contains only a random token.
 
-- **Modul `jobs`**: Mailwarteschlange mit Rate-Limit (Einladungen werden gestaffelt versendet), Löschlauf nach der Archivierung eines Events, Ablauf des Helferpools nach 24 Monaten und Push-Versand.
-- **Pages nach Rolle**: `pages/helper/`, `pages/manager/` und `pages/owner/` spiegeln die API-Präfixe.
-- **Composables pro Fachmodul**: Jedes Composable kapselt die typisierten API-Aufrufe seines Moduls. Die Zod-Schemas aus `shared/` dienen sowohl der Prüfung auf dem Server als auch den Formularen.
-- **Nuxt-Layers** lohnen sich erst, wenn ein zweites Frontend dazukommt.
+- **Table `session`**: It stores the hash of a random token, the person and the time of the last activity. The cookie contains only the token (`HttpOnly`, `Secure`, `SameSite=Lax`).
+- **Individually revocable**: A manager can end a single session, for example for a lost phone. A purely encrypted cookie session without server-side state could not do that.
+- **Validity**: 30 days from the last interaction. The timestamp is updated at most hourly, so that not every click triggers a write.
+- **Rotation**: The session ID is renewed at login.
+- **No access/refresh token pair**: It is not needed as long as UI, API and PWA come from the same origin.
+- **CSRF**: `SameSite` and an origin check on writing calls are enough.
+- **Codes**: 6 digits, valid for a few minutes, single use, locked after a few failed attempts; requests for new codes are limited per address and IP.
 
-**Datum und Zeit**: Eine zentrale Komponente für Datum, Uhrzeit sowie Datum mit Uhrzeit wird überall verwendet, damit Eingabe und Prüfung gleich laufen. Gespeichert wird in UTC, angezeigt wird in Europe/Berlin (siehe Konzept). Eigene Tests decken die Zeitumstellung im März und Oktober, Mitternachtsübergänge und ein Ende vor dem Start ab.
+## Background jobs and UI
 
-Offen: Wie Hintergrundjobs auf Uberspace laufen (dauerhafter Worker oder Cronjob), ist noch nicht geklärt und steht im [Konzept](https://claude.ai/artifact/TS5R2qiR3cuY6toS1AfW1x) unter den offenen Punkten.
+Scheduled tasks live in their own module, and the UI mirrors the roles of the API.
 
-## Entscheidungen
+- **Module `jobs`**: Mail queue with rate limit (invitations are sent staggered), deletion run after an event is archived, expiry of the helper pool after 24 months, and push sending.
+- **Pages by role**: `pages/helper/`, `pages/manager/` and `pages/owner/` mirror the API prefixes.
+- **Composables per domain module**: Each composable wraps the typed API calls of its module. The Zod schemas from `shared/` serve both validation on the server and the forms.
+- **Nuxt layers** only pay off once a second frontend is added.
 
-### Web-App (PWA) statt Flutter oder nativer App
+**Date and time**: A central component for date, time and date with time is used everywhere, so that input and validation behave the same. Times are stored in UTC and displayed in Europe/Berlin (see Concept). Dedicated tests cover the clock change in March and October, midnight crossings and an end before the start.
 
-Vorläufige Entscheidung vom 8. November 2026, nach der Beta zu überprüfen.
+Open: How background jobs run on Uberspace (persistent worker or cron job) has not been settled yet and is listed in the [Concept](./CONCEPT.md) under open points.
 
-**Entscheidung**: Die Oberfläche ist eine Nuxt/Vue-Web-App, installierbar als PWA. Der Nachrichtenversand liegt hinter einer Kanalschnittstelle (Posteingang, Web Push, E-Mail, später nativer Push), damit der Rest der App nicht davon abhängt, wie eine Nachricht ankommt. Bei Bedarf kommt später eine Capacitor-Hülle um dieselbe Web-App.
+## Decisions
 
-**Dafür spricht**
+### Web app (PWA) instead of Flutter or a native app
 
-- Verteilung per Mail-Link und Code, ohne Store-Suche und ohne Installation aus einem Store.
-- Die Planung am Laptop ist mit HTML, Nuxt UI und Tastaturbedienung besser umsetzbar als mit einer Zeichenfläche wie bei Flutter im Browser.
-- Ein Stack mit gemeinsamen Zod-Schemas für Server und Oberfläche; Updates erscheinen ohne Prüfung durch die Stores.
-- Keine Entwicklerkonten und keine Review-Runden.
+Provisional decision of 8 November 2026, to be reviewed after the beta.
 
-**Nachteile, die wir bewusst annehmen**
+**Decision**: The UI is a Nuxt/Vue web app, installable as a PWA. Message delivery sits behind a channel interface (inbox, web push, email, later native push), so the rest of the app does not depend on how a message arrives. If needed, a Capacitor shell around the same web app can follow later.
 
-- Web Push auf dem iPhone funktioniert nur nach dem Hinzufügen zum Home-Bildschirm und mit Erlaubnis per Tipp; es gibt keinen automatischen Installationshinweis.
-- Die Zustellung von Pushes ist nicht garantiert.
-- Weniger Integration ins Betriebssystem (kein Widget, kaum Hintergrundfunktionen).
-- Die Möglichkeiten hängen davon ab, wie Apple Web-Apps behandelt.
+**In favour**
 
-**Gegenmaßnahmen**
+- Distribution by mail link and code, without searching a store and without installing from a store.
+- Planning on the laptop is easier to build with HTML, Nuxt UI and keyboard operation than with a canvas such as Flutter in the browser.
+- One stack with shared Zod schemas for server and UI; updates appear without store review.
+- No developer accounts and no review rounds.
 
-- Eine geführte Installationsanleitung in der App, wenn sie im iOS-Browser läuft.
-- Wichtige Mitteilungen stehen immer auch im Posteingang und gehen per E-Mail raus.
-- Vorschlag: persönliches Kalender-Abo (ICS) für die eigenen Schichten als Betriebssystem-Integration ohne native App.
+**Disadvantages we knowingly accept**
 
-**Wann wir neu entscheiden**
+- Web push on the iPhone works only after adding the app to the home screen and with permission granted by a tap; there is no automatic install prompt.
+- Delivery of pushes is not guaranteed.
+- Less integration with the operating system (no widget, hardly any background functions).
+- The possibilities depend on how Apple treats web apps.
 
-- Schaffen in der Beta zu viele Helfer die Installation nicht oder bleiben Pushes aus, kommt die Capacitor-Hülle für nativen Push und Store-Auftritt, ohne die Oberfläche neu zu schreiben.
-- Flutter wäre eine Neuentwicklung der gesamten Oberfläche und käme nur in Frage, wenn Funktionen wie Kamera, Standort oder Schreiben ohne Netz nötig werden.
-- Kosten der nativen Variante (Stand Mitte 2026): Apple Developer Program 99 US-Dollar pro Jahr, Google Play einmalig 25 US-Dollar; neue private Google-Konten brauchen vor der Produktion einen Test mit mindestens 12 Testern über 14 Tage.
+**Countermeasures**
 
-**Ergänzung vom 8. November 2026: Push ist im Eventbetrieb essentiell.**
+- A guided installation instruction in the app when it runs in the iOS browser.
+- Important notifications are always also in the inbox and go out by email.
+- Proposal: a personal calendar subscription (ICS) for one's own shifts, as operating system integration without a native app.
 
-- Das gibt dem Nachteil "Zustellung nicht garantiert" mehr Gewicht. Es spricht nicht für Flutter, aber dafür, Push früh und mit echten Geräten zu prüfen.
-- Vor jedem Event bekommt jeder Helfer einen Test-Push, und der Status "Push aktiv" ist für Manager pro Helfer sichtbar.
-- Beta-Kriterium: Kommen die Pushes auf mehreren iPhones und Android-Geräten nicht zuverlässig an, wird die Capacitor-Hülle vor dem ersten echten Event gebaut, nicht danach.
-- Die Kanalschnittstelle (Posteingang, Web Push, E-Mail) bleibt Voraussetzung, damit ein nativer Kanal später ohne Umbau dazukommt.
+**When we decide again**
+
+- If too many helpers in the beta cannot manage the installation or pushes fail to arrive, the Capacitor shell for native push and a store presence is added, without rewriting the UI.
+- Flutter would be a rewrite of the entire UI and would only be considered if features such as camera, location or writing without network become necessary.
+- Cost of the native variant (as of mid-2026): Apple Developer Program 99 US dollars per year, Google Play 25 US dollars once; new private Google accounts need a test with at least 12 testers over 14 days before production.
+
+**Addition of 8 November 2026: push is essential during the event.**
+
+- This gives more weight to the disadvantage "delivery not guaranteed". It does not argue for Flutter, but for testing push early and with real devices.
+- Before every event, each helper gets a test push, and the status "push active" is visible to managers per helper.
+- Beta criterion: If pushes do not arrive reliably on several iPhones and Android devices, the Capacitor shell is built before the first real event, not after.
+- The channel interface (inbox, web push, email) remains a prerequisite so that a native channel can be added later without rework.
