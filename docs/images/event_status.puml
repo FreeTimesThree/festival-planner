@@ -1,0 +1,42 @@
+@startuml
+title Event-Status
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam state {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+
+[*] --> concept : Owner legt Event an
+
+state concept {
+  concept : Manager richten Slots, Stationen
+  concept : und Besetzung ein.
+  concept : Helfer können eingeladen werden,
+  concept : sehen aber noch keine Anmeldung.
+}
+
+state ongoing {
+  ongoing : Offen für Helfer:
+  ongoing : Anmeldung, Änderung und Abmeldung
+  ongoing : bis Slotbeginn.
+  ongoing : (Heißt nicht, dass das Event gerade läuft.)
+}
+
+state archived {
+  archived : Nur lesbar.
+  archived : Die Löschfrist läuft.
+}
+
+concept --> ongoing : Owner gibt für Helfer frei
+ongoing --> concept : nur solange es\nkeine Anmeldungen gibt
+ongoing --> archived : Owner archiviert
+archived --> [*] : nach der Löschfrist (Vorschlag 30 Tage)\nPersonendaten gelöscht,\nnur anonyme Statistik bleibt
+
+note bottom of ongoing
+  Ob das Event läuft oder vorbei ist,
+  ergibt sich aus Start und Ende,
+  nicht aus dem Status.
+end note
+@enduml

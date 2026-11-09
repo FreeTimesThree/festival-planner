@@ -47,8 +47,13 @@ Routen sind dünn, die Fachlogik liegt in Services, und das Pfadpräfix einer Ro
 
 Von oben nach unten ruft jede Schicht nur die direkt darunterliegende auf. Die Module sprechen untereinander nur über ihre `index.ts` und den Eventbus.
 
-![layers as image](./images/architecture_layers.svg)
+![Schichtenmodell der Anwendung](./images/architecture_layers.svg)
 
+### Ablauf einer Anmeldung
+
+Das Sequenzdiagramm zeigt, wie die Schichten bei der Anmeldung eines Helfers zusammenspielen: Der Service besitzt die Transaktion und sperrt die Besetzungszeile, die Funktionen in `outbound` laufen innerhalb dieser Klammer, und das Ereignis geht erst nach dem Commit an den Eventbus.
+
+![Sequenzdiagramm: Anmeldung eines Helfers an einer Station](./images/assignment_signup_sequence.svg)
 
 ## Aufbau eines Moduls
 
@@ -77,6 +82,14 @@ Ein Modul kennt von den anderen nur deren öffentliche Schnittstelle, und Folgen
 - **Eventbus im Prozess**: Ein kleiner Bus im Speicher verbindet die Module. `assignments` meldet "Besetzung unter `required` gefallen" oder "Manager hat umgebucht", `messaging` abonniert das und benachrichtigt Manager bzw. Helfer. Das Besetzungsmodul weiß damit nichts vom Messaging.
 - **Transaktionsgrenze**: Ereignisse werden erst nach dem Commit der Transaktion verteilt, damit keine Nachricht für eine zurückgerollte Änderung rausgeht.
 - **Auslagern später**: Zieht ein Modul in einen eigenen Dienst um, ersetzt eine Nachrichtenschlange den Eventbus, und die Modulschnittstelle bleibt gleich.
+
+## Datenmodell und Event-Status
+
+Die fachlichen Regeln zu beiden stehen im [Konzept](https://claude.ai/artifact/TS5R2qiR3cuY6toS1AfW1x); hier stehen die Diagramme.
+
+![ER-Diagramm des Datenmodells](./images/data_model.svg)
+
+![Zustandsdiagramm des Event-Status](./images/event_status.svg)
 
 ## Sitzungen und Sicherheit
 
