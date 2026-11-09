@@ -165,16 +165,34 @@ Die App läuft als ein Node-Prozess mit der von Uberspace bereitgestellten Postg
 | Datenzugriff | Drizzle ORM mit `drizzle-kit` für SQL-Migrationen | Schema in TypeScript, Migrationen als eingecheckte SQL-Dateien; `FOR UPDATE` und Ausschluss-Constraints notfalls als rohes SQL |
 | PWA | Vite-PWA-Plugin im Modus `injectManifest` | eigener Service Worker mit Push-Handler; offline nur Anzeige des zuletzt geladenen Stands, kein Schreiben ohne Netz |
 | Push | `web-push` mit VAPID-Schlüsseln | Subscription pro Gerät |
-| E-Mail | SMTP von Uberspace, hinter einer eigenen Schnittstelle | Brevo (300 Mails pro Tag im Gratis-Tarif) als Ausweichlösung; Link-Tracking aus |
+| E-Mail | SMTP von Uberspace, hinter einer eigenen Schnittstelle | Ausweichlösungen siehe "Alternativen für den Mailversand" (Brevo, Mailjet, Scaleway TEM); Link-Tracking aus |
 | Sprache | Deutsch, i18n-Struktur von Anfang an | Französisch später nur über Übersetzungsdateien |
 
-Zwei Dinge vor dem Start klären: die Sendelimits des Uberspace-SMTP (nicht verifiziert) und die Zustellbarkeit der Login-Mails mit SPF, DKIM und DMARC, getestet bei Gmail, Outlook und GMX/web.de. Einladungen laufen über eine kleine Warteschlange mit Rate-Limit, damit eine Einladungswelle an mehrere hundert Helfer kein Limit reißt.
+Das Uberspace-SMTP erlaubt höchstens 60 Mails pro Stunde und Account bei höchstens 25 MB pro Mail. Eine Einladungswelle an 300 Helfer dauert damit etwa fünf Stunden, und Login-Codes teilen sich dasselbe Limit mit Einladungen, Erinnerungen und Manager-Mails. Wie die Mails damit versendet werden (Vorrang für Login-Codes, zweiter Versandweg wie Brevo, E-Mail nur für Wichtiges), ist noch zu entscheiden. Zwei Dinge vor dem Start klären: die Folgen dieses Limits und die Zustellbarkeit der Login-Mails mit SPF, DKIM und DMARC, getestet bei Gmail, Outlook und GMX/web.de. Einladungen laufen über eine kleine Warteschlange mit Rate-Limit, damit eine Einladungswelle an mehrere hundert Helfer kein Limit reißt.
+
+### Alternativen für den Mailversand
+
+Nicht entschieden. Die Angaben stammen aus Suchergebnissen und Dritt-Seiten (Stand November 2026) und sind nicht auf den Anbieterseiten geprüft; vor einer Entscheidung Preise, Limits und den Auftragsverarbeitungsvertrag dort nachlesen. Alle drei bieten SMTP-Relay, alle brauchen SPF, DKIM und DMARC auf unserer Domain.
+
+| | Brevo (Frankreich) | Mailjet (Sinch) | Scaleway TEM (Frankreich) |
+| --- | --- | --- | --- |
+| Gratis | 300 Mails pro Tag, 9.000 pro Monat; das Limit gilt für alle Mails zusammen; im Gratis-Tarif laut einer Quelle mit Brevo-Logo | 200 Mails pro Tag, 6.000 pro Monat | 300 Mails einmalig pro Organisation |
+| Danach | Starter ab 9 $ pro Monat, laut einer Quelle ohne Tageslimit | Starter 9 $ pro Monat für 8.000 Mails, kein Tageslimit | 0,25 € pro 1.000 Mails, kein Abo; neues Projekt startet mit 10.000 Mails pro Monat, mehr nach Support-Anfrage mit geprüftem Zahlungsmittel und Identität |
+| Datenschutz | Hosting in Frankreich und Deutschland (OVH) und Belgien (Google Cloud); AV-Vertrag Teil der AGB; Unterauftragsverarbeiter außerhalb der EU möglich (z. B. Cloudflare) | Daten laut Mailjet in Frankfurt und Belgien bei Google Cloud; AV-Vertrag vorhanden; Standardvertragsklauseln für Drittländer; Kritik wegen US-Hyperscaler (CLOUD Act) | Standort und AV-Vertrag nicht geprüft |
+
+Folgen für uns:
+
+- Im Gratis-Tarif reichen Brevo und Mailjet für Login-Codes, eine Einladungswelle an 300 Helfer sprengt aber das Tageslimit und verdrängt die Codes.
+- Scaleway hat laut den Quellen kein Tageslimit und kostet für 300 Mails etwa 8 Cent, braucht aber ein verifiziertes Konto.
+- Auch beim Uberspace-SMTP selbst ist vielleicht etwas möglich (Limit auf Anfrage erhöhen); der Support wird gefragt.
+
+Verworfen: Login-Codes per SMS-Gateway statt per Mail. Dagegen spricht, dass Helfer nur per E-Mail-Adresse eingeladen werden und wir ihre Telefonnummer gar nicht haben; sie müsste zusätzlich erhoben werden (mehr Personendaten, ein weiterer Drittanbieter, Kosten pro SMS). Das ändert die Identität (die E-Mail-Adresse), und der Code müsste vor dem ersten Login an eine unbekannte Nummer gehen.
 
 ## Offene Punkte und Reihenfolge
 
 Drei Fragen sind noch nicht entschieden oder nicht verifiziert.
 
-- [ ] **Sendelimits des Uberspace-SMTP** nachlesen und die Zustellbarkeit der Login-Mails testen. Dazu klären, wie die Hintergrundjobs (Mailwarteschlange, Löschlauf) auf Uberspace laufen: als dauerhafter Worker oder per Cronjob.
+- [ ] **Sendelimit des Uberspace-SMTP (60 Mails pro Stunde und Account)**: Versandstrategie entscheiden (Vorrang für Login-Codes, ggf. zweiter Versandweg für Einladungen) und die Zustellbarkeit der Login-Mails testen. Dazu klären, wie die Hintergrundjobs (Mailwarteschlange, Löschlauf) auf Uberspace laufen: als dauerhafter Worker oder per Cronjob.
 - [ ] **PostgreSQL auf Uberspace**: Version, Zugriff und die Erweiterung `btree_gist` prüfen (Überschneidungs-Constraint), außerdem die RAM- und CPU-Grenzen des Accounts, die sich Node und Datenbank teilen.
 - [ ] **Datenschutz**: Verantwortlichkeit für den Helferpool und die Datenschutzerklärung der Beta mit jemandem klären, der sich mit der DSGVO auskennt.
 
