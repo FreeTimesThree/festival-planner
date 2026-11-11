@@ -1,6 +1,7 @@
 import { ESLint } from 'eslint'
 import tsParser from '@typescript-eslint/parser'
 import { describe, expect, it } from 'vitest'
+// @ts-expect-error plain mjs without types
 import { boundariesConfig } from '../../eslint.boundaries.mjs'
 
 // The fixtures mirror server/modules so that the same rules run against example files.

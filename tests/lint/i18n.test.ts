@@ -1,6 +1,7 @@
 import { ESLint } from 'eslint'
 import vueParser from 'vue-eslint-parser'
 import { describe, expect, it } from 'vitest'
+// @ts-expect-error plain mjs without types
 import { i18nConfig } from '../../eslint.i18n.mjs'
 
 const dir = 'tests/lint-fixtures/i18n'
