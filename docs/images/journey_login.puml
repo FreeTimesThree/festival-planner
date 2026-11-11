@@ -1,0 +1,39 @@
+@startuml
+title Journey: login (owner, manager, helper)
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam activity {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+skinparam sequence {
+  ParticipantBackgroundColor #F8F9FA
+  ParticipantBorderColor #555555
+}
+
+actor "Person\n(owner, manager or helper)" as P
+participant "App (PWA)" as A
+participant "Mail" as M
+
+note over P, A
+  Same flow for every role. The role comes from the event
+  and is set beforehand: platform admin puts the owner on
+  the allowlist, owner/manager invite by email address.
+end note
+
+P -> A : open app, enter email address
+A -> M : send 6-digit code (and link)
+M --> P : mail
+P -> A : enter code
+alt code valid
+  A --> P : session (30 days sliding)
+  opt first login
+    P -> A : enter name
+    P -> A : enable push, send test message
+  end
+  A --> P : start page by role\n(helper: today and next slot;\nmanager/owner: events and planning)
+else wrong, expired or locked
+  A --> P : error, request a new code\n(limited per address and IP)
+end
+@enduml

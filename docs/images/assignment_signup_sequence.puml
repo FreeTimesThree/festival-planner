@@ -38,7 +38,7 @@ group Transaction (owned by the service)
 
   alt station full
     Svc -> DB : ROLLBACK
-    Svc --> Route : error: station full\n(offer other stations or Springer)
+    Svc --> Route : error: station full\n(offer other stations or floater)
   else overlap with another slot
     Svc -> Out : look up the conflicting slot (tx)
     Svc -> DB : ROLLBACK

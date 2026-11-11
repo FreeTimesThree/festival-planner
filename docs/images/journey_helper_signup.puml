@@ -1,0 +1,34 @@
+@startuml
+title Journey: helper signs up
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam activity {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+skinparam sequence {
+  ParticipantBackgroundColor #F8F9FA
+  ParticipantBorderColor #555555
+}
+
+|Helper|
+start
+:Receive invitation mail;
+:Log in (first login: name, push);
+:Pick a day;
+:Pick a slot;
+|App|
+:Show stations with free places\nand floater;
+|Helper|
+:Pick a station or floater;
+|App|
+if (Place free and\nno overlap with another slot?) then (yes)
+  :Save sign-up, log the change;
+else (no)
+  :Reject, name the conflicting slot\nor offer other stations / floater;
+endif
+|Helper|
+:Change or sign out\n(until slot start);
+stop
+@enduml

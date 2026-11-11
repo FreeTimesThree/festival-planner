@@ -1,0 +1,35 @@
+@startuml
+title Journey: owner creates the event, managers plan it
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam activity {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+skinparam sequence {
+  ParticipantBackgroundColor #F8F9FA
+  ParticipantBorderColor #555555
+}
+
+|Platform admin|
+start
+:Put owner on allowlist;
+|Owner|
+:Log in;
+:Create event\n(name, start, end);
+:Invite managers by email;
+|Manager|
+:Log in via invitation;
+:Create slots\n(name, start, end; also setup/teardown);
+:Create stations (name, place);
+:Set required helpers per station and slot;
+:Invite helpers by email;
+|Owner|
+:Open event for helpers\n(concept -> ongoing);
+stop
+note right
+  Helpers see sign-up only
+  after the event is ongoing.
+end note
+@enduml

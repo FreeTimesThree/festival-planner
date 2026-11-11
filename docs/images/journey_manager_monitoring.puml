@@ -1,0 +1,37 @@
+@startuml
+title Journey: manager monitors an active slot
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam activity {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+skinparam sequence {
+  ParticipantBackgroundColor #F8F9FA
+  ParticipantBorderColor #555555
+}
+
+|Manager|
+start
+:Open station overview of the active slot;
+|App|
+:Show per station\nplanned vs. signed up vs. present\n(e.g. 5 planned, 4 present);
+|Manager|
+repeat
+  if (Station short or helper missing?) then (yes)
+    :See who is not checked in\nand who is floater;
+    fork
+      :Send reminder or message\nto station / everyone;
+    fork again
+      :Move a floater to the station\nor reassign a helper;
+      |App|
+      :Notify the affected helpers,\nlog the change;
+      |Manager|
+    end fork
+  endif
+repeat while (Slot still active?) is (yes)
+->no;
+:Review the finished slot;
+stop
+@enduml

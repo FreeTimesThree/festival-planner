@@ -72,7 +72,7 @@ entity station {
   *event_id
   *name
   location <<free text>>
-  *kind <<normal | springer>>
+  *kind <<normal | floater>>
 }
 
 entity station_slot {
@@ -169,7 +169,7 @@ message ||--o{ message_recipient
 person ||..o{ helper_pool : owner
 
 note right of station
-  Exactly one Springer station is created
+  Exactly one floater station is created
   automatically per event.
   It has no station_slot rows.
 end note

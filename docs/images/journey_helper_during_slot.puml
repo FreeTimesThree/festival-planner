@@ -1,0 +1,37 @@
+@startuml
+title Journey: helper during an active slot
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam activity {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+skinparam sequence {
+  ParticipantBackgroundColor #F8F9FA
+  ParticipantBorderColor #555555
+}
+
+|Helper|
+start
+:Open "Today", see own slot, station and place;
+if (Slot active?) then (yes)
+  :Check in;
+  |App|
+  :Show helper as present to the station\nand to managers;
+  |Helper|
+  if (Message needed?) then (yes)
+    :Send message to managers\nor to own station;
+  endif
+  if (Ill or needed elsewhere?) then (yes)
+    :Check out;
+    |App|
+    :Notify managers;
+    |Helper|
+  endif
+else (no, not started or over)
+  :Check-in/out rejected;
+endif
+:Slot ends, check-in/out closed;
+stop
+@enduml

@@ -1,4 +1,4 @@
-# Helper Planning – Concept (Beta)
+# Festival Planner – Concept
 
 [Deutsche Version](./CONCEPT.de.md)
 
@@ -24,7 +24,7 @@ Platform admin applies to the whole installation, the other roles per event; a p
 | Manager | one event | change event data, slots, stations, staffing; manage manager and helper emails; reassign or remove helpers any time; send messages; end sessions |
 | Helper | one event | sign up, change, sign out (until slot start); inbox; messages to managers or own station |
 
-The owner is always a manager, and every manager is also a helper: they can sign up like anyone else and count as Springer (floater) or as a helper of their station, with no exception for the "not signed up" list and reminders. Managers and helpers are invited by email address and sign in without a password.
+The owner is always a manager, and every manager is also a helper: they can sign up like anyone else and count as a floater or as a helper of their station, with no exception for the "not signed up" list and reminders. Managers and helpers are invited by email address and sign in without a password.
 
 ## Event and slots
 
@@ -62,20 +62,22 @@ The number of helpers needed depends on station **and** slot.
 
 Reserve (`max`) comes later; until then `required` is the only number.
 
-## Sign-up and Springer
+## Sign-up and floater
 
-A helper has exactly one sign-up per slot: at a station or as Springer.
+A helper has exactly one sign-up per slot: at a station or as a floater.
 
-- **Springer is a built-in station** in every slot: always present, no capacity limit, not creatable or deletable by managers. If all stations are full, the helper picks Springer.
-- **No implicit Springer, no unassigned state.** The helper picks a slot, then exactly one station or Springer. "Not signed up" is the list of event members without a sign-up in a slot (including those who never picked one); managers see it per slot and can send reminders from it.
-- **No waiting list.** A full station rejects the sign-up; the app offers other stations in the slot or Springer.
+- **Floater is a built-in station** in every slot: always present, no capacity limit, not creatable or deletable by managers. If all stations are full, the helper picks the floater station.
+- **No implicit floater, no unassigned state.** The helper picks a slot, then exactly one station or floater. "Not signed up" is the list of event members without a sign-up in a slot (including those who never picked one); managers see it per slot and can send reminders from it.
+- **No waiting list.** A full station rejects the sign-up; the app offers other stations in the slot or the floater station.
 - **No overlap**: never two overlapping slots per helper, for self sign-up and manager assignment. The UI should warn beforehand, but the server decides: it rejects and names the conflicting slot (name, time, station). Capacity and overlap checks run in one transaction.
 - **Helper changes** until slot start only (also for manager-assigned sign-ups); the server checks the start time.
-- **Manager interventions** any time, also in running and past slots: remove, sign up others, put a Springer on a station. The overlap rule still applies (remove the helper elsewhere first). Exceeding a staffing number needs confirmation. Affected helpers get a message.
-- **Understaffing**: when a station falls below `required`, all managers are told once (station, slot, how many missing, who dropped out, Springer available). Further cancellations at that station send nothing new.
+- **Manager interventions** any time, also in running and past slots: remove, sign up others, put a floater on a station. The overlap rule still applies (remove the helper elsewhere first). Exceeding a staffing number needs confirmation. Affected helpers get a message.
+- **Understaffing**: when a station falls below `required`, all managers are told once (station, slot, how many missing, who dropped out, floater available). Further cancellations at that station send nothing new.
 - **Change log**: every change is stored with time and author (helper or manager).
 
 Later: role "additional helper at a station" beyond the mandatory staffing.
+
+Later: **check-in**. While a slot runs, a helper signed up at a station can check in in the app, and a floater who signed up to a station can too. Fellow helpers of that station and managers (station overview) then see them as present, so the overview can show "5 planned, 4 present". Check-in and check-out work only while the slot is active (`start <= now <= end`): no early check-in, late check-in is fine, nothing after the slot ends. Checking out covers illness or being needed elsewhere. Sketch: check-in/out timestamps on the assignment, checked by the server against the slot's time range. Notifications split by phase: the understaffing notice matters while planning; while a slot is active, a check-out (and a missing check-in) is what managers need to see. Still to decide: a grace period of about 30 minutes before the slot start in which check-in is already allowed (to be discussed with the organisers), whether a manager can check someone in or out, and whether presence stays in the change log after archiving.
 
 ## Messaging
 
@@ -98,7 +100,7 @@ Clean and functional; usability before looks.
 
 - **Mobile first, desktop for planning**: planning on the laptop, monitoring during the event on the phone. Planning screens (slots, stations, matrix, overviews) must work well on a laptop too.
 - **Lean accessibility**: no screen reader goal. Minimums: text contrast 4.5:1 (WCAG AA), body text at least 16 px, tap targets at least 44 px (outdoors, sun, wet or gloved hands).
-- **Helper flow**: sign in, pick a day, see its slots, pick a slot, pick a station or Springer. The start page can show "Today" and the next own slot with station and place.
+- **Helper flow**: sign in, pick a day, see its slots, pick a slot, pick a station or floater. The start page can show "Today" and the next own slot with station and place.
 - **Staffing matrix**: table of stations × slots on the laptop; on the phone a list per slot with actual/target staffing per station.
 - **Date and time**: one central component for date, time and date-time. 24-hour German format, no AM/PM.
 - **Manager slot input (draft, still open)**: day picked from the event days (plus setup/teardown days), time typed ("14:30" or "1430"); end before start suggests the next day; duration shortcuts (+30 min, +1 h, +4 h); last used day stays preselected; copy slots to other days; preview of duration and phase. Not for helpers.
@@ -137,8 +139,8 @@ Every event-related table carries the event ID and every query filters by it.
 | `event` | owner, name, start, end, status | `concept`, `ongoing`, `archived` |
 | `membership` | event, person, manager flag, owner flag | unique per event and person; every member is a helper |
 | `slot` | event, name, start, end | end after start; phase derived, not stored |
-| `station` | event, name, location, kind (normal/Springer) | one Springer station per event, created automatically |
-| `station_slot` | station, slot, `required` | unique per pair; `required` mandatory; none for Springer |
+| `station` | event, name, location, kind (normal/floater) | one floater station per event, created automatically |
+| `station_slot` | station, slot, `required` | unique per pair; `required` mandatory; none for floater |
 | `assignment` | event, slot, person, station, time range (copy of slot) | unique per person and slot; no overlap (exclusion constraint if `btree_gist`); capacity checked in a transaction with row lock on `station_slot` |
 | `assignment_log` | assignment, action, time, author | every change logged |
 | `message` | event, sender, target type, station, slot, text, time | station, slot optional |
@@ -193,8 +195,8 @@ Order of implementation:
 1. Data model and validation rules (slots, overlap, capacity as a transaction)
 2. Login by email code, sessions, roles, owner allowlist
 3. Manager area: event, slots, stations, staffing matrix
-4. Helper area: pick slot, sign up, Springer, day overview; manager interventions and change log
+4. Helper area: pick slot, sign up, floater, day overview; manager interventions and change log
 5. Messaging, inbox, web push; understaffing notice
 6. Archiving, deletion run, helper pool; `pg_dump` backup (Uberspace backs up only daily, so take an extra dump before the event)
 
-Later: active-event limit per owner, reserve (`max`), additional helper at a station, button "Springer for all open slots", OpenStreetMap links, passkeys, French, time zones per event.
+Later: active-event limit per owner, reserve (`max`), additional helper at a station, check-in, button "Assign floater to all open slots", OpenStreetMap links, passkeys, French, time zones per event.
