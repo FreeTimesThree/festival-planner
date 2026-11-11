@@ -10,8 +10,8 @@ on:
 jobs:
   check:
     # Labels confirmed in the repository's Actions runner list (global runners, active).
-    # codeberg-tiny lost the container during the Nuxt/Nitro build, so use codeberg-small;
-    # try codeberg-medium if that is still too small.
+    # codeberg-tiny lost the container during the Nuxt/Nitro build; codeberg-small runs
+    # the whole pipeline green.
     runs-on: codeberg-small
 
     services:

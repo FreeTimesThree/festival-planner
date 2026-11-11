@@ -158,16 +158,35 @@ The project is licensed under GPL-3.0-or-later, see [LICENSE](../LICENSE).
 
 | Component | Decision | Note |
 | --- | --- | --- |
-| Hosting | Uberspace (6/9/12 € per month, as stated) | Node processes, IPs anonymised in logs; VPS (Hetzner, netcup, ~4–6 €) possible later |
+| Hosting | Undecided: Uberspace or Hetzner VPS, see [Hosting options](#hosting-options) | decided after the Uberspace spike (resource limits); the code stays host-neutral (`DATABASE_URL`, Docker locally) |
 | Framework | Nuxt (Vue 3, TypeScript), Nitro as API | sessions, role checks, routes in one project |
-| Database | PostgreSQL (Uberspace) | row locks for the capacity check, exclusion constraints for overlaps; local in a container, tests on PGlite or a test container; Uberspace 8 offers PostgreSQL 18, so develop against 18; check `btree_gist` on Uberspace |
+| Database | PostgreSQL (Uberspace) | row locks for the capacity check, exclusion constraints for overlaps; local in a container, tests on PGlite or a test container; Uberspace 8 offers PostgreSQL 18, so develop against 18; `btree_gist` is not yet available on Uberspace (support, 11 Nov 2026: "will follow"), so overlap is first checked in the service |
 | Data access | Drizzle ORM, `drizzle-kit` SQL migrations, driver `pg` (per-query type parsers) | `FOR UPDATE` and exclusion constraints as raw SQL if needed |
 | PWA | Vite PWA plugin, `injectManifest` | own service worker with push handler; offline shows last state only, no offline writes |
 | Push | `web-push`, VAPID | subscription per device |
-| Email | Uberspace SMTP behind an own interface | alternatives below; link tracking off |
+| Email | Relay (SMTP) behind an own interface; Uberspace SMTP as fallback | spike tests an external relay first, alternatives below; link tracking off |
 | Language | German, i18n from the start | French later via translation files |
 
-**Mail limit**: Uberspace SMTP allows 60 mails per hour per account, 25 MB per mail. An invitation wave to 300 helpers takes about 5 hours, and login codes share the limit with invitations, reminders and manager mails. Invitations go through a queue with rate limit. Strategy still open (priority for login codes, second sending path, email only for important things); also test deliverability (SPF, DKIM, DMARC) at Gmail, Outlook, GMX/web.de.
+**Mail limit**: Uberspace SMTP allows 60 mails per hour per account (1,440 per day), 25 MB per mail. Support confirmed on 11 Nov 2026 that paid accounts cannot get a higher limit; mails over the limit go out with a delay. An invitation wave to 300 helpers takes about 5 hours, and login codes share the limit with invitations, reminders and manager mails. Invitations go through a queue with rate limit. Strategy proposal: a **mail router** in front of several providers (adapters behind one interface). Each provider has a configured budget (per second, hour, day) and a priority; the router sends over the first provider with budget left and moves on to the next when a send fails. Login codes go first. Scaleway or Brevo is the main path, Uberspace SMTP (60/hour) one more provider; adding a provider is configuration plus an adapter, so the setup scales to the real event (summer 2027). Separate sender addresses for codes and for invitations/reminders protect the reputation of the codes. The spike tests an external relay first (e.g. a Brevo account with our sender domain, SPF/DKIM/DMARC) and deliverability at Gmail, Outlook, GMX/web.de. The UI still shows a plain "try again later" message when a send fails or the per-address limit hits, but no one-hour wait notice is planned.
+
+### Hosting options
+
+Figures from the providers as stated by the user (November 2026), not verified by us.
+
+| | Uberspace 8 | Hetzner VPS (CX23) |
+| --- | --- | --- |
+| Price | 9 € per month (6/9/12 € as stated) | 5.99 € per month (0.0096 €/hour); backup service extra, from 1.098 € per month (as stated, price depends on the instance) |
+| Resources | shared account limits for Node and PostgreSQL, size measured in the spike | 2 vCPU, 4 GB RAM, 40 GB disk, 20 TB traffic, all ours |
+| PostgreSQL | 18, `btree_gist` announced, not yet available | own container, any extension |
+| Operations | provider handles OS, TLS, daily backup | ours: OS updates, firewall, SSH keys, reverse proxy (e.g. Caddy), restart on crash, backups |
+| Updates | app via supervisord, Node version via the provider | Node and Postgres as containers: minor Postgres update = new image; a **major** Postgres version needs `pg_upgrade` or dump/restore (the data directory is not compatible) |
+| Backup | provider's daily backup | own `pg_dump` by cron to a second place (e.g. Storage Box) plus a tested restore; snapshots alone can be inconsistent |
+| Mail | SMTP 60/hour | outgoing port 25 blocked for new accounts, relay needed either way |
+| Availability | provider on call | ours, also during the event |
+
+- The price gap (about 3 € per month) is not the reason to switch; control and effort are.
+- Stay on Uberspace if the spike shows no bottleneck. Switch to the VPS if RAM/CPU limits or the missing extension get in the way.
+- An hourly-billed test server costs cents: try Docker operation and backup/restore on it before deciding.
 
 ### Alternatives for mail sending
 
@@ -181,13 +200,13 @@ Undecided. Figures from search results and third-party sites (November 2026), no
 
 - Free Brevo/Mailjet cover login codes, but an invitation wave to 300 helpers exhausts the daily limit and crowds out codes.
 - Scaleway has no daily limit in the sources and costs ~8 cents for 300 mails, but needs a verified account.
-- Uberspace may raise the limit on request; support will be asked.
+- Uberspace will not raise the limit (support, 11 Nov 2026); hence the relay.
 - Rejected: login codes by SMS gateway. We invite by email and have no phone numbers; collecting them means more personal data, another third party, cost per SMS, and a changed identity.
 
 ## Open points and order
 
-- [ ] **Uberspace SMTP limit (60/hour)**: decide the sending strategy, test deliverability, and settle how background jobs (mail queue, deletion run) run: persistent worker or cron.
-- [ ] **PostgreSQL on Uberspace**: check version, access, `btree_gist`, and the RAM/CPU limits Node and the database share.
+- [ ] **Mail relay**: test an external relay as main path (Uberspace SMTP fallback, 60/hour fixed), check deliverability, pick the provider, and settle how background jobs (mail queue, deletion run) run: persistent worker or cron.
+- [ ] **Hosting decision** (Uberspace vs. Hetzner VPS, see Hosting options) after the spike. **PostgreSQL on Uberspace**: check version and access, watch the Uberspace changelog for `btree_gist` (announced, not yet available), and the RAM/CPU limits Node and the database share.
 - [ ] **Privacy**: clarify pool responsibility and the beta privacy policy with a GDPR-savvy person.
 
 Order of implementation:

@@ -33,7 +33,7 @@ Routes are thin; business logic lives in services; the path prefix decides who m
 
 - **Layers**: a route validates input with Zod, hands the actor (person, event, role) to a service and returns the result. Services know no HTTP, receive the DB transaction and are tested against a real PostgreSQL (PGlite or a test container).
 - **Capacity in one transaction with a lock**: the capacity and overlap check lives in `assignments`. With default isolation, two simultaneous sign-ups can both read "one place free", so the transaction first locks the staffing row (`SELECT ... FOR UPDATE` on `station_slot`). `SERIALIZABLE` with retry was rejected (needs retry logic). The floater has no staffing row and takes no lock.
-- **Overlap**: an exclusion constraint on `assignment` (time range per person, `btree_gist`) should enforce "never two overlapping slots". The slot's time range is copied onto the assignment and must be updated when a manager moves a slot. `btree_gist` on Uberspace is **still to be verified**; without it the service checks under a lock on the person row.
+- **Overlap**: an exclusion constraint on `assignment` (time range per person, `btree_gist`) should enforce "never two overlapping slots". The slot's time range is copied onto the assignment and must be updated when a manager moves a slot. `btree_gist` is **not yet available on Uberspace** (announced by support); until then the service checks overlap under a lock on the person row, and the constraint is added later as a safety net.
 - **Default deny**: middleware requires a valid session for everything except `auth`.
 - **Checks per prefix**: `helper/` requires event membership and concerns only the person themselves; `manager/` also the manager flag, `owner/` the owner flag, `platform/` the platform admin. Owner implies manager implies helper.
 - **Handler wrapper** per role (`defineManagerHandler` etc.) makes the check visible in the route, not only in the middleware.
@@ -91,7 +91,7 @@ Statuses: `concept` (managers fill the event with slots and stations), `ongoing`
 
 ## Background jobs and UI
 
-- **Module `jobs`**: mail queue with rate limit (staggered invitations), deletion run after archiving, helper pool expiry after 24 months, push sending. How jobs run on Uberspace (persistent worker or cron) is open, see the [Concept](./CONCEPT.md).
+- **Module `jobs`**: mail queue with priorities (codes first) and a mail router over several providers (budget per provider, failover, see the [Concept](./CONCEPT.md)); staggered invitations, deletion run after archiving, helper pool expiry after 24 months, push sending. How jobs run on Uberspace (persistent worker or cron) is open, see the [Concept](./CONCEPT.md).
 - **Pages by role** mirror the API prefixes. **Composables per domain module** wrap that module's typed API calls; Zod schemas from `shared/` serve server validation and forms. Nuxt layers only pay off with a second frontend.
 - **Date and time**: one central component for date, time and date-time everywhere. Stored as UTC, displayed in Europe/Berlin. Tests cover the clock changes in March and October, midnight crossings and end before start.
 
