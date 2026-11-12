@@ -14,6 +14,14 @@ export function createTestPool(max = 5): pg.Pool {
 
 export type TestTx = NodePgDatabase<typeof schema>
 
+/**
+ * Drizzle handle on its own pool for the current test schema (same search_path as createTestPool).
+ * The caller closes the pool: `await db.$client.end()` (for example in afterAll).
+ */
+export function createTestDb() {
+  return drizzle(createTestPool(), { schema })
+}
+
 /** Runs fn inside a transaction on the given pool and always rolls back afterwards. */
 export async function withTransaction<T>(pool: pg.Pool, fn: (tx: TestTx) => Promise<T>): Promise<T> {
   const client = await pool.connect()
