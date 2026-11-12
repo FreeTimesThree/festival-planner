@@ -10,6 +10,8 @@ import type { AssignmentAction } from '#shared/domain'
 import {
   EventNotOngoingError,
   helperMayChange,
+  isManager,
+  NotManagerError,
   NotMemberError,
   OverlapError,
   SlotNotFoundError,
@@ -74,6 +76,15 @@ export async function requireMembership(tx: Tx, eventId: string, personId: strin
   const membership = await getMembership(tx, eventId, personId)
   if (!membership) {
     throw new NotMemberError()
+  }
+  return membership
+}
+
+/** Manager rule: the actor's own membership is loaded here; it must carry the manager or owner flag. */
+export async function requireManager(tx: Tx, eventId: string, actorId: string): Promise<MembershipRow> {
+  const membership = await getMembership(tx, eventId, actorId)
+  if (!membership || !isManager(membership)) {
+    throw new NotManagerError()
   }
   return membership
 }
