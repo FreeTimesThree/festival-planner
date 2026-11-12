@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDb } from '../../helpers/db'
 import { createEvent, createPerson } from '../../helpers/factories'
-import { lockPerson } from '../../../server/modules/assignments/outbound'
+import { lockPerson } from '#modules/assignments/outbound'
 
 let db1: ReturnType<typeof createTestDb>
 let db2: ReturnType<typeof createTestDb>

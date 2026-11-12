@@ -1,0 +1,10 @@
+{
+  // Alias resolution for the boundary lint fixtures (used by the ESLint import resolver in tests/lint/boundaries.test.ts)
+  "compilerOptions": {
+    "moduleResolution": "Bundler",
+    "module": "ESNext",
+    "target": "ES2022",
+    "baseUrl": ".",
+    "paths": { "#modules/*": ["./server/modules/*"] }
+  }
+}

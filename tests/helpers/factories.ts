@@ -6,9 +6,9 @@ import { eq } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import type * as schema from '../../server/database/schema'
 import { assignment, event, membership, person, slot, station, stationSlot } from '../../server/database/schema'
-import { EVENT_STATUS } from '../../shared/domain/event-status'
-import { STATION_KIND } from '../../shared/domain/station-kind'
-import { DEFAULT_ZONE } from '../../shared/time/zones'
+import { EVENT_STATUS } from '#shared/domain/event-status'
+import { STATION_KIND } from '#shared/domain/station-kind'
+import { DEFAULT_ZONE } from '#shared/time/zones'
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>
 

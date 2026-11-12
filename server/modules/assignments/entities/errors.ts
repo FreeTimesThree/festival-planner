@@ -1,4 +1,4 @@
-import type { EventStatus } from '../../../../shared/domain'
+import type { EventStatus } from '#shared/domain'
 
 export interface OverlapConflict {
   slotId: string

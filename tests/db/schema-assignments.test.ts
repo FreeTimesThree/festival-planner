@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ASSIGNMENT_ACTION } from '../../shared/domain/assignment-action'
+import { ASSIGNMENT_ACTION } from '#shared/domain/assignment-action'
 import { createTestPool } from '../helpers/db'
 
 let pool: pg.Pool

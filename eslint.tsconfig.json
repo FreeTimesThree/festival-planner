@@ -1,0 +1,13 @@
+{
+  // Alias resolution for eslint-plugin-boundaries (see eslint.boundaries.mjs); keep in sync with nuxt.config.ts
+  "compilerOptions": {
+    "moduleResolution": "Bundler",
+    "module": "ESNext",
+    "target": "ES2022",
+    "baseUrl": ".",
+    "paths": {
+      "#shared/*": ["./shared/*"],
+      "#modules/*": ["./server/modules/*"]
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '../../database'
 import { event } from '../../database/schema'
-import { EVENT_STATUS } from '../../../shared/domain'
+import { EVENT_STATUS } from '#shared/domain'
 
 export type Event = typeof event.$inferSelect
 

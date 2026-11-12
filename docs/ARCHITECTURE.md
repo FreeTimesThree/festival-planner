@@ -51,14 +51,14 @@ Four folders by responsibility, decided per module (`assignments`, `messaging`, 
 
 ```
 server/modules/assignments/
-  index.ts        public interface (re-exports from inbound)
+  index.ts        public interface (re-exports from inbound and entities)
   inbound/        what the module offers: functions for routes, event bus subscribers
   service/        use cases (e.g. sign up), own the transaction
   entities/       types and pure rules, no database, no side effects
   outbound/       what the module calls: Drizzle queries, channels (mail, push), publishing events
 ```
 
-- **Dependencies**: `inbound` → `service` → `entities` / `outbound`; `outbound` → `entities`. Nothing the other way; a lint rule (e.g. `eslint-plugin-boundaries`) enforces this inside a module too.
+- **Dependencies**: lint (`eslint-plugin-boundaries`) enforces three rules: other modules only through `index.ts`; `entities` import nothing from `inbound`, `service` or `outbound`; `outbound` imports nothing from `inbound` or `service`. The call direction `inbound` → `service` → `entities` / `outbound` is a convention checked in review.
 - **`service`, not `controller`**: in Nuxt/Nitro a controller reads as the HTTP route; our routes in `server/api` hold no business logic.
 - **Entities are functional**: types and pure functions (derive slot phase, find an overlap), no classes. Row types are derived from the Drizzle schema; add a mapping only when a shape really differs. Pure functions the UI needs live in `shared/`.
 - **The service owns the transaction**: `db.transaction(async (tx) => ...)`, normal return = commit, error = rollback. `outbound` functions take `tx` as a parameter and never use a global connection.

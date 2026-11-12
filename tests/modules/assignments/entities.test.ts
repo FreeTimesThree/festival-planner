@@ -3,7 +3,7 @@ import {
   AlreadySignedUpError, EventNotOngoingError, NotManagerError, NotMemberError, NotSignedUpError,
   OverlapError, OverstaffingNeedsConfirmation, SlotStartedError, StationFullError, StationNotInSlotError,
   findOverlap, helperMayChange, isFull, isManager, remainingCapacity, understaffed, wouldOverstaff,
-} from '../../../server/modules/assignments/entities'
+} from '#modules/assignments/entities'
 
 const d = (h: number) => new Date(Date.UTC(2026, 5, 1, h))
 

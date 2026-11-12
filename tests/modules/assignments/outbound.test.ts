@@ -9,7 +9,7 @@ import {
   createStation,
   createStationSlot,
 } from '../../helpers/factories'
-import { ASSIGNMENT_ACTION } from '../../../shared/domain'
+import { ASSIGNMENT_ACTION } from '#shared/domain'
 import {
   countForStationSlot,
   deleteAssignment,
@@ -22,13 +22,13 @@ import {
   insertLog,
   lockStationSlots,
   updateAssignmentStation,
-} from '../../../server/modules/assignments/outbound'
+} from '#modules/assignments/outbound'
 import {
   countAssignmentsForSlot,
   countAssignmentsForStation,
   countAssignmentsForStationSlot,
   listConflictsForSlotTimeChange,
-} from '../../../server/modules/assignments'
+} from '#modules/assignments'
 
 let db: ReturnType<typeof createTestDb>
 

@@ -3,8 +3,8 @@ import {
   addDays, derivePhase, formatDate, formatDateTime, formatTime, instantToZoned,
   isValidRange, PHASE, rangesOverlap, zonedToInstant, DEFAULT_ZONE,
   type Phase, type SupportedZone,
-} from '../../shared/time'
-import { objectValues } from '../../shared/types'
+} from '#shared/time'
+import { objectValues } from '#shared/types'
 
 const B = 'Europe/Berlin'
 const NY = 'America/New_York'

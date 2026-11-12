@@ -2,8 +2,8 @@ import { and, asc, count, eq, gt, lt, ne, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { assignment, assignmentLog, membership, person, slot, station, stationSlot } from '../../../database/schema'
-import { STATION_KIND } from '../../../../shared/domain'
-import type { TimeRange } from '../../../../shared/time'
+import { STATION_KIND } from '#shared/domain'
+import type { TimeRange } from '#shared/time'
 
 export type AssignmentRow = typeof assignment.$inferSelect
 export type AssignmentLogEntry = typeof assignmentLog.$inferInsert

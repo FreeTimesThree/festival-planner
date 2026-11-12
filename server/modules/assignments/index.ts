@@ -1,3 +1,3 @@
 // Public entry point of the assignments module: other modules import only from here.
 export * from './inbound/queries'
-export * from './inbound/errors'
+export * from './entities/errors'

@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createEvent } from '../helpers/factories'
 import { createTestDb } from '../helpers/db'
-import { EVENT_STATUS } from '../../shared/domain'
+import { EVENT_STATUS } from '#shared/domain'
 import {
   assertEventWritable,
   EventArchivedError,
   EventNotFoundError,
   getEvent,
-} from '../../server/modules/events'
+} from '#modules/events'
 
 let db: ReturnType<typeof createTestDb>
 

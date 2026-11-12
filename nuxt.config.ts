@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: ['@nuxt/eslint', '@nuxtjs/i18n'],
   devtools: { enabled: false },
   css: ['~/assets/css/reset.css', '~/assets/css/main.css'],
+  alias: { '#modules': fileURLToPath(new URL('./server/modules', import.meta.url)) },
   compatibilityDate: '2025-07-15',
   typescript: { strict: true },
   eslint: { config: { stylistic: true } },

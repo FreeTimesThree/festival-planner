@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   assignmentInputSchema, requiredSchema, slotInputSchema, stationInputSchema, timezoneSchema,
-} from '../../shared/schemas'
-import type { SupportedZone } from '../../shared/time'
+} from '#shared/schemas'
+import type { SupportedZone } from '#shared/time'
 
 const UUID = '0196a8c4-7b1e-7d2a-9c3f-1a2b3c4d5e6f'
 

@@ -1,4 +1,4 @@
-import { rangesOverlap, type TimeRange } from '../../../../shared/time'
+import { rangesOverlap, type TimeRange } from '#shared/time'
 
 export function remainingCapacity(required: number, current: number): number {
   return Math.max(0, required - current)
