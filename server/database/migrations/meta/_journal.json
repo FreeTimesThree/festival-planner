@@ -8,6 +8,20 @@
       "when": 1794260841952,
       "tag": "0000_enable_btree_gist",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794506280435,
+      "tag": "0001_flawless_the_fallen",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794506412694,
+      "tag": "0002_supreme_bloodstrike",
+      "breakpoints": true
     }
   ]
 }
