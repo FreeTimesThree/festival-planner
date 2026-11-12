@@ -98,3 +98,23 @@ export class OverstaffingNeedsConfirmation extends Error {
     this.name = 'OverstaffingNeedsConfirmation'
   }
 }
+
+/** Unknown slot id, or a slot of another event (the lookup is always filtered by event id). */
+export class SlotNotFoundError extends Error {
+  readonly code = 'slot_not_found'
+
+  constructor(readonly slotId: string) {
+    super(`Slot not found in this event: ${slotId}`)
+    this.name = 'SlotNotFoundError'
+  }
+}
+
+/** Unknown station id, or a station of another event (the lookup is always filtered by event id). */
+export class StationNotFoundError extends Error {
+  readonly code = 'station_not_found'
+
+  constructor(readonly stationId: string) {
+    super(`Station not found in this event: ${stationId}`)
+    this.name = 'StationNotFoundError'
+  }
+}
