@@ -1,0 +1,227 @@
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { defineEventHandler, type H3Event } from 'h3'
+import { IDENTITY_LIMITS } from '#modules/identity'
+import { ConfigError, readAuthConfig } from '../../server/utils/auth-config'
+import { buildAppRuntime, getAppDeps, getAppRuntime, setAppRuntimeForTests, startPurgeJob } from '../../server/utils/app-deps'
+import { clientIp } from '../../server/utils/client-ip'
+import { resolveRequestLocale } from '../../server/utils/request-locale'
+import { clearSessionCookie, setSessionCookie } from '../../server/utils/session-cookie'
+import { defineSessionHandler } from '../../server/utils/handlers'
+import { createTestDb } from '../helpers/db'
+import { createPerson } from '../helpers/factories'
+import { createHttpHarness } from '../helpers/http'
+
+const purgeExpiredMock = vi.hoisted(() => vi.fn(async () => ({ codes: 0, sessions: 0 })))
+vi.mock('#modules/identity', async (importOriginal) => {
+  const original = await importOriginal<typeof import('#modules/identity')>()
+  return { ...original, purgeExpired: purgeExpiredMock }
+})
+
+const SECRET = 'x'.repeat(32)
+const env = (over: Record<string, string | undefined> = {}) => ({
+  AUTH_SECRET: SECRET,
+  APP_BASE_URL: 'https://planner.example',
+  TRUST_PROXY: 'false',
+  MAIL_TRANSPORT: 'file',
+  MAIL_FILE_DIR: '.data/test-mails',
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgres://u:p@localhost:1/none',
+  ...over,
+})
+
+const fakeEvent = (headers: Record<string, string>, remoteAddress?: string) =>
+  ({ node: { req: { headers, socket: { remoteAddress } } } }) as unknown as H3Event
+
+afterEach(() => {
+  setAppRuntimeForTests(null)
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+  purgeExpiredMock.mockClear()
+})
+
+describe('readAuthConfig', () => {
+  it('returns the parsed configuration', () => {
+    expect(readAuthConfig(env())).toMatchObject({
+      secret: SECRET, baseUrl: 'https://planner.example/', secureCookies: true, trustProxy: false,
+      mail: { transport: 'file' },
+    })
+    expect(readAuthConfig(env({ APP_BASE_URL: 'http://localhost:3000', TRUST_PROXY: 'true' })))
+      .toMatchObject({ secureCookies: false, trustProxy: true })
+  })
+
+  it('accepts exactly 32 bytes, rejects 31 or a missing secret', () => {
+    expect(() => readAuthConfig(env({ AUTH_SECRET: 'a'.repeat(32) }))).not.toThrow()
+    expect(() => readAuthConfig(env({ AUTH_SECRET: 'a'.repeat(31) }))).toThrow(ConfigError)
+    expect(() => readAuthConfig(env({ AUTH_SECRET: undefined }))).toThrow(ConfigError)
+  })
+
+  it('counts bytes, not characters', () => {
+    // 16 two-byte characters are 32 bytes; 31 of them minus one would be too short in bytes only if counted wrongly
+    expect(() => readAuthConfig(env({ AUTH_SECRET: 'ä'.repeat(16) }))).not.toThrow()
+    expect(() => readAuthConfig(env({ AUTH_SECRET: 'ä'.repeat(15) + 'a' }))).toThrow(ConfigError)
+  })
+
+  it('rejects the .env.example placeholder', () => {
+    expect(() => readAuthConfig(env({ AUTH_SECRET: 'replace-me-with-openssl-rand-base64-32' }))).toThrow(ConfigError)
+  })
+
+  it('rejects an invalid URL, an invalid TRUST_PROXY and a bad mail setup as ConfigError', () => {
+    expect(() => readAuthConfig(env({ APP_BASE_URL: 'not a url' }))).toThrow(ConfigError)
+    expect(() => readAuthConfig(env({ APP_BASE_URL: undefined }))).toThrow(ConfigError)
+    expect(() => readAuthConfig(env({ APP_BASE_URL: 'ftp://planner.example' }))).toThrow(ConfigError)
+    expect(() => readAuthConfig(env({ TRUST_PROXY: 'yes' }))).toThrow(ConfigError)
+    expect(() => readAuthConfig(env({ TRUST_PROXY: undefined }))).toThrow(ConfigError)
+    expect(() => readAuthConfig(env({ MAIL_TRANSPORT: 'carrier-pigeon' }))).toThrow(ConfigError)
+    expect(() => readAuthConfig(env({ MAIL_TRANSPORT: 'smtp' }))).toThrow(ConfigError)
+  })
+})
+
+describe('clientIp', () => {
+  it('trustProxy true: last X-Forwarded-For entry', () => {
+    expect(clientIp(fakeEvent({ 'x-forwarded-for': '9.9.9.9, 203.0.113.7' }, '10.0.0.1'), true)).toBe('203.0.113.7')
+    expect(clientIp(fakeEvent({ 'x-forwarded-for': '2001:db8::1' }, '10.0.0.1'), true)).toBe('2001:db8::1')
+  })
+
+  it('trustProxy false: socket address, header ignored', () => {
+    expect(clientIp(fakeEvent({ 'x-forwarded-for': '203.0.113.7' }, '198.51.100.2'), false)).toBe('198.51.100.2')
+    expect(clientIp(fakeEvent({}, '::ffff:198.51.100.2'), false)).toBe('::ffff:198.51.100.2')
+  })
+
+  it('gives unknown for invalid or missing values and normalises nothing else', () => {
+    expect(clientIp(fakeEvent({ 'x-forwarded-for': '1.2.3.4, evil<script>' }), true)).toBe('unknown')
+    expect(clientIp(fakeEvent({ 'x-forwarded-for': '1.2.3.4,' }), true)).toBe('unknown')
+    expect(clientIp(fakeEvent({}), true)).toBe('unknown')
+    expect(clientIp(fakeEvent({}, undefined), false)).toBe('unknown')
+    expect(clientIp(fakeEvent({ 'x-forwarded-for': ' 203.0.113.7 ' }), true)).toBe('203.0.113.7')
+    expect(clientIp(fakeEvent({ 'x-forwarded-for': '2001:DB8::1' }), true)).toBe('2001:DB8::1')
+  })
+})
+
+describe('resolveRequestLocale', () => {
+  const ev = (acceptLanguage?: string) => fakeEvent(acceptLanguage ? { 'accept-language': acceptLanguage } : {})
+
+  it('a valid body locale wins over the header', () => {
+    expect(resolveRequestLocale(ev('de'), 'en')).toBe('en')
+  })
+  it('an invalid body value falls through to the header', () => {
+    expect(resolveRequestLocale(ev('de'), 'fr')).toBe('de')
+    expect(resolveRequestLocale(ev('de'), 42)).toBe('de')
+  })
+  it('reads de-DE,de;q=0.9 as de', () => {
+    expect(resolveRequestLocale(ev('de-DE,de;q=0.9'))).toBe('de')
+  })
+  it('gives undefined for an unsupported or missing header', () => {
+    expect(resolveRequestLocale(ev('fr-FR,fr;q=0.9'))).toBeUndefined()
+    expect(resolveRequestLocale(ev())).toBeUndefined()
+  })
+})
+
+const db = createTestDb()
+afterAll(() => db.$client.end())
+
+describe('session cookie', () => {
+  async function cookies(baseUrl: string) {
+    const h = await createHttpHarness({
+      db,
+      baseUrl,
+      routes: (router) => {
+        const secure = new URL(baseUrl).protocol === 'https:'
+        router.get('/set', defineEventHandler(e => setSessionCookie(e, 'tok', { secure })))
+        router.get('/clear', defineEventHandler(e => clearSessionCookie(e, { secure })))
+      },
+    })
+    try {
+      return {
+        set: (await h.request('GET', '/set')).setCookie[0] ?? '',
+        cleared: (await h.request('GET', '/clear')).setCookie[0] ?? '',
+      }
+    }
+    finally {
+      await h.close()
+    }
+  }
+
+  it('secure: __Host- name with Secure, HttpOnly, SameSite=Lax, Path=/, Max-Age 30 days, no Domain', async () => {
+    const { set, cleared } = await cookies('https://planner.example')
+    expect(set).toMatch(/^__Host-session=tok;/)
+    for (const part of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/', `Max-Age=${IDENTITY_LIMITS.sessionTtlMs / 1000}`]) expect(set).toContain(part)
+    expect(set).toContain('Max-Age=2592000')
+    expect(set).not.toMatch(/Domain/i)
+    expect(cleared).toMatch(/^__Host-session=;/)
+    expect(cleared).toContain('Max-Age=0')
+    expect(cleared).toContain('Secure')
+    expect(cleared).not.toMatch(/Domain/i)
+  })
+
+  it('http base URL: plain name without Secure', async () => {
+    const { set, cleared } = await cookies('http://localhost:3000')
+    expect(set).toMatch(/^session=tok;/)
+    expect(set).not.toContain('Secure')
+    expect(set).toContain('HttpOnly')
+    expect(cleared).toMatch(/^session=;/)
+    expect(cleared).toContain('Max-Age=0')
+  })
+
+  it('the middleware reads the cookie name that matches the configuration', async () => {
+    const h = await createHttpHarness({
+      db,
+      baseUrl: 'https://planner.example',
+      routes: router => router.get('/api/me/ping', defineSessionHandler(() => ({ ok: true }))),
+    })
+    try {
+      const person = await createPerson(db)
+      const token = await h.createSessionFor(person.id)
+      expect((await h.request('GET', '/api/me/ping', { cookie: token })).status).toBe(200)
+      expect((await h.request('GET', '/api/me/ping', { headers: { cookie: `session=${token}` } })).status).toBe(401)
+    }
+    finally {
+      await h.close()
+    }
+  })
+})
+
+describe('composition root', () => {
+  it('builds random only from crypto: two calls differ and have the requested length', () => {
+    const { deps } = buildAppRuntime(env())
+    const a = deps.random(32)
+    const b = deps.random(32)
+    expect(a).toHaveLength(32)
+    expect(Buffer.from(a).equals(Buffer.from(b))).toBe(false)
+    expect(deps.limits).toEqual(IDENTITY_LIMITS)
+    expect(deps.baseUrl).toBe('https://planner.example/')
+  })
+
+  it('is memoised and starts the purge job once, with an unreferenced timer', () => {
+    vi.stubEnv('AUTH_SECRET', SECRET)
+    vi.stubEnv('APP_BASE_URL', 'http://localhost:3000')
+    vi.stubEnv('TRUST_PROXY', 'false')
+    vi.stubEnv('MAIL_TRANSPORT', 'file')
+    vi.stubEnv('NODE_ENV', 'test')
+    vi.stubEnv('DATABASE_URL', 'postgres://u:p@localhost:1/none')
+    const spy = vi.spyOn(globalThis, 'setInterval')
+    expect(getAppDeps()).toBe(getAppDeps())
+    expect(getAppRuntime().deps).toBe(getAppDeps())
+    const hourly = spy.mock.calls.map((c, i) => ({ ms: c[1], timer: spy.mock.results[i]!.value as NodeJS.Timeout })).filter(c => c.ms === 3_600_000)
+    expect(hourly).toHaveLength(1)
+    expect(hourly[0]!.timer.hasRef()).toBe(false)
+    expect(purgeExpiredMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('startPurgeJob runs at startup and then on each tick, and survives a failing purge', async () => {
+    vi.useFakeTimers()
+    try {
+      const purge = vi.fn().mockResolvedValueOnce({ codes: 0, sessions: 0 }).mockRejectedValueOnce(new Error('db down person@example.test'))
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const timer = startPurgeJob({} as never, purge, 1000)
+      expect(purge).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(purge).toHaveBeenCalledTimes(2)
+      expect(JSON.stringify(err.mock.calls)).not.toContain('person@example.test')
+      expect(timer.hasRef()).toBe(false)
+      clearInterval(timer)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+})
