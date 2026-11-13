@@ -33,7 +33,7 @@ An event has only a start and an end; everything else is slots.
 - **Slot**: name, start, end. Managers create slots any time (before, during, after the event).
 - **Phase is a derived label**: starts before event start = *setup* (Aufbau), ends after event end = *teardown* (Abbau), otherwise *event*. Moving event start/end only changes labels.
 - **Validation**: only that end is after start. No maximum length; the manager is responsible.
-- **Time zone**: fixed Europe/Berlin (one constant). Stored as UTC in `timestamptz` (never plain `timestamp`), displayed in event time; zones can be added later without migration.
+- **Time zone**: stored per event (`event.timezone`, IANA name, default Europe/Berlin). Times are stored as UTC in `timestamptz` (never plain `timestamp`) and shown in the event's zone; all time functions take the zone as a parameter. No UI field yet.
 
 **Event status** (stored):
 
@@ -136,13 +136,13 @@ Every event-related table carries the event ID and every query filters by it.
 | `person` | email, name (empty until first login) | email unique |
 | `credential` | person, kind (email code, later passkey) | several per person |
 | `session` | person, last active | 30 days after last interaction; managers can end |
-| `event` | owner, name, start, end, status | `concept`, `ongoing`, `archived` |
+| `event` | owner, name, start, end, timezone (IANA, default Europe/Berlin), status | `concept`, `ongoing`, `archived` |
 | `membership` | event, person, manager flag, owner flag | unique per event and person; every member is a helper |
 | `slot` | event, name, start, end | end after start; phase derived, not stored |
-| `station` | event, name, location, kind (normal/floater) | one floater station per event, created automatically |
-| `station_slot` | station, slot, `required` | unique per pair; `required` mandatory; none for floater |
-| `assignment` | event, slot, person, station, time range (copy of slot) | unique per person and slot; no overlap (exclusion constraint if `btree_gist`); capacity checked in a transaction with row lock on `station_slot` |
-| `assignment_log` | assignment, action, time, author | every change logged |
+| `station` | event, name, location, kind (normal/floater) | one floater station per event, created automatically; the floater's name is empty (label via i18n) |
+| `station_slot` | event, station, slot, `required` | unique per pair; `required` at least 1; none for floater; composite foreign keys with the event ID |
+| `assignment` | event, slot, person, station | unique per person and slot; composite foreign keys with the event ID; capacity checked in a transaction with row lock on `station_slot`; time range column and exclusion constraint (no overlap) come with `btree_gist` |
+| `assignment_log` | event, slot, person, station, previous station, action, author, time | no foreign key to the assignment, so it survives withdrawal and deletions; every change logged |
 | `message` | event, sender, target type, station, slot, text, time | station, slot optional |
 | `message_recipient` | message, person, read at, hidden | one per recipient |
 | `push_subscription` | person, device, endpoint, keys | one per device |
@@ -218,4 +218,4 @@ Order of implementation:
 5. Messaging, inbox, web push; understaffing notice
 6. Archiving, deletion run, helper pool; `pg_dump` backup (Uberspace backs up only daily, so take an extra dump before the event)
 
-Later: active-event limit per owner, reserve (`max`), additional helper at a station, check-in, button "Assign floater to all open slots", OpenStreetMap links, passkeys, French, time zones per event.
+Later: active-event limit per owner, reserve (`max`), additional helper at a station, check-in, button "Assign floater to all open slots", OpenStreetMap links, passkeys, French, time zone field in the UI (column and function parameter exist).

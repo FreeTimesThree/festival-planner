@@ -45,6 +45,7 @@ entity event {
   *name
   *start_at
   *end_at
+  *timezone <<IANA name, default Europe/Berlin>>
   *status <<concept | ongoing | archived>>
 }
 
@@ -70,7 +71,7 @@ entity station {
   *id
   --
   *event_id
-  *name
+  *name <<empty for floater>>
   location <<free text>>
   *kind <<normal | floater>>
 }
@@ -79,7 +80,8 @@ entity station_slot {
   *station_id
   *slot_id
   --
-  *required
+  *event_id
+  *required <<integer, at least 1>>
 }
 
 ' Sign-up
@@ -90,16 +92,19 @@ entity assignment {
   *slot_id
   *person_id
   *station_id
-  *time_range <<copy of the slot>>
 }
 
 entity assignment_log {
   *id
   --
-  *assignment_id
+  *event_id
+  *slot_id
+  *person_id
+  station_id <<empty for withdrawal>>
+  previous_station_id
   *action
-  *timestamp
-  *author
+  *author_id
+  *at
 }
 
 ' Messages and push
@@ -162,7 +167,7 @@ slot ||--o{ station_slot
 slot ||--o{ assignment
 station ||--o{ assignment
 
-assignment ||--o{ assignment_log
+event ||--o{ assignment_log
 
 message ||--o{ message_recipient
 
@@ -177,14 +182,23 @@ end note
 note right of station_slot
   An empty cell of the matrix means:
   no row, nobody can sign up there.
+  Composite foreign keys with event_id.
 end note
 
 note bottom of assignment
   Unique per person and slot.
-  No overlapping time ranges per person
-  (exclusion constraint if btree_gist is available).
-  Capacity checked against required in one transaction
-  with a row lock on station_slot.
+  Composite foreign keys (event_id, slot_id)
+  and (event_id, station_id).
+  No overlapping slots per person: checked in the service
+  under the person lock; exclusion constraint with
+  time range column later (btree_gist).
+  Capacity checked against required in one transaction:
+  person row lock, then station_slot rows (ascending).
+end note
+
+note bottom of assignment_log
+  No foreign key to assignment:
+  the log survives withdrawal and deletions.
 end note
 
 note bottom of helper_pool

@@ -31,9 +31,9 @@ tests/          Vitest: db, lint, scripts, helpers
 
 Routes are thin; business logic lives in services; the path prefix decides who may call a route.
 
-- **Layers**: a route validates input with Zod, hands the actor (person, event, role) to a service and returns the result. Services know no HTTP, receive the DB transaction and are tested against a real PostgreSQL (PGlite or a test container).
-- **Capacity in one transaction with a lock**: the capacity and overlap check lives in `assignments`. With default isolation, two simultaneous sign-ups can both read "one place free", so the transaction first locks the staffing row (`SELECT ... FOR UPDATE` on `station_slot`). `SERIALIZABLE` with retry was rejected (needs retry logic). The floater has no staffing row and takes no lock.
-- **Overlap**: an exclusion constraint on `assignment` (time range per person, `btree_gist`) should enforce "never two overlapping slots". The slot's time range is copied onto the assignment and must be updated when a manager moves a slot. `btree_gist` is **not yet available on Uberspace** (announced by support); until then the service checks overlap under a lock on the person row, and the constraint is added later as a safety net.
+- **Layers**: a route validates input with Zod, hands the actor (person, event, role) to a service and returns the result. Services know no HTTP and are tested against a real PostgreSQL (PGlite or a test container).
+- **Capacity in one transaction with a lock**: the capacity and overlap check lives in `assignments` (`service/steps.ts`). With default isolation, two simultaneous sign-ups can both read "one place free", so the transaction locks the person row first, then the `station_slot` rows of the touched normal stations in ascending (station_id, slot_id) order (`SELECT ... FOR UPDATE`). The floater has no staffing row and takes no lock. `SERIALIZABLE` with retry was rejected (needs retry logic). Helper and manager paths share these steps (event, membership, overlap, capacity); a manager locks the target person, never itself.
+- **Overlap**: the service checks that a person has no overlapping slot under the person lock. An exclusion constraint on `assignment` (time range per person, `btree_gist`) is planned as a safety net. `btree_gist` is **not yet available on Uberspace** (announced by support); when the constraint comes, the slot's time range is copied onto the assignment and a slot move must update it.
 - **Default deny**: middleware requires a valid session for everything except `auth`.
 - **Checks per prefix**: `helper/` requires event membership and concerns only the person themselves; `manager/` also the manager flag, `owner/` the owner flag, `platform/` the platform admin. Owner implies manager implies helper.
 - **Handler wrapper** per role (`defineManagerHandler` etc.) makes the check visible in the route, not only in the middleware.
@@ -61,7 +61,7 @@ server/modules/assignments/
 - **Dependencies**: lint (`eslint-plugin-boundaries`) enforces three rules: other modules only through `index.ts`; `entities` import nothing from `inbound`, `service` or `outbound`; `outbound` imports nothing from `inbound` or `service`. The call direction `inbound` → `service` → `entities` / `outbound` is a convention checked in review.
 - **`service`, not `controller`**: in Nuxt/Nitro a controller reads as the HTTP route; our routes in `server/api` hold no business logic.
 - **Entities are functional**: types and pure functions (derive slot phase, find an overlap), no classes. Row types are derived from the Drizzle schema; add a mapping only when a shape really differs. Pure functions the UI needs live in `shared/`.
-- **The service owns the transaction**: `db.transaction(async (tx) => ...)`, normal return = commit, error = rollback. `outbound` functions take `tx` as a parameter and never use a global connection.
+- **The service owns the transaction**: `db.transaction(async (tx) => ...)`, normal return = commit, error = rollback. Services receive `deps: { db, clock }` (the clock is injectable for tests). `outbound` functions take `tx` as a parameter and never use a global connection.
 
 ## Module boundaries and event bus
 
