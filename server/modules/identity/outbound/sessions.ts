@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, lte, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { ownerAllowlist, person, platformAdmin, session } from '../../../database/schema'
 
@@ -63,4 +63,10 @@ export async function deleteSessionById(tx: DbOrTx, sessionId: string): Promise<
 
 export async function deleteSessionByTokenHash(tx: DbOrTx, tokenHash: string): Promise<void> {
   await tx.delete(session).where(eq(session.tokenHash, tokenHash))
+}
+
+/** Deletes sessions whose `last_active_at` is at or before `cutoff`; returns the count. */
+export async function deleteSessionsIdleSince(tx: DbOrTx, cutoff: Date): Promise<number> {
+  const rows = await tx.delete(session).where(lte(session.lastActiveAt, cutoff)).returning({ id: session.id })
+  return rows.length
 }

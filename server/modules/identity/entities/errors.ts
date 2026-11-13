@@ -33,3 +33,12 @@ export class InvalidCodeError extends Error {
     this.name = 'InvalidCodeError'
   }
 }
+
+export class PersonNotFoundError extends Error {
+  readonly code = 'person_not_found'
+
+  constructor() {
+    super('Person not found')
+    this.name = 'PersonNotFoundError'
+  }
+}

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { loginCode, ownerAllowlist, person, platformAdmin } from '../../../database/schema'
 import type { Locale } from '#shared/domain/locale'
@@ -78,4 +78,10 @@ export async function incrementAttempts(tx: DbOrTx, id: string): Promise<void> {
 
 export async function consumeCode(tx: DbOrTx, id: string, now: Date): Promise<void> {
   await tx.update(loginCode).set({ consumedAt: now }).where(eq(loginCode.id, id))
+}
+
+/** Deletes login codes whose `expires_at` is before `cutoff`; returns the count. */
+export async function deleteCodesExpiredBefore(tx: DbOrTx, cutoff: Date): Promise<number> {
+  const rows = await tx.delete(loginCode).where(lt(loginCode.expiresAt, cutoff)).returning({ id: loginCode.id })
+  return rows.length
 }
