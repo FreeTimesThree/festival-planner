@@ -1,0 +1,344 @@
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { eq, sql } from 'drizzle-orm'
+import { loginCode, ownerAllowlist, person, platformAdmin, session } from '../../../server/database/schema'
+import { MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
+import { getSession, requestCode, signOut, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
+import { IDENTITY_LIMITS } from '#modules/identity/config'
+import { createRateLimiter, hashCode, hashToken, normalizeCode } from '#modules/identity/entities'
+import { createTestDb } from '../../helpers/db'
+import { createPerson } from '../../helpers/factories'
+
+const db = createTestDb()
+afterAll(() => db.$client.end())
+afterEach(() => vi.restoreAllMocks())
+
+const SECRET = 'test-secret'
+const T0 = new Date('2026-06-01T12:00:00Z')
+const MIN = 60_000
+const HOUR = 60 * MIN
+const DAY = 24 * HOUR
+const addr = () => `${randomUUID()}@example.test`
+
+function setup(over: Partial<IdentityDeps> = {}) {
+  let now = T0
+  const sent: MailMessage[] = []
+  const mailer: Mailer = {
+    async send(message) {
+      sent.push(message)
+      return { status: MAIL_STATUS.SENT }
+    },
+  }
+  const deps: IdentityDeps = {
+    db,
+    clock: () => now,
+    mailer,
+    limiter: createRateLimiter(() => now),
+    secret: SECRET,
+    limits: { ...IDENTITY_LIMITS },
+    baseUrl: 'https://example.test',
+    random: n => new Uint8Array(randomBytes(n)),
+    ...over,
+  }
+  return {
+    deps,
+    sent,
+    advance(ms: number) {
+      now = new Date(now.getTime() + ms)
+    },
+    /** Runs requestCode and returns the canonical code from the captured mail. */
+    async request(address: string) {
+      await requestCode(deps, { address })
+      return normalizeCode(/[0-9A-Z]{4}-[0-9A-Z]{4}/.exec(sent.at(-1)!.text)![0])!
+    },
+  }
+}
+
+/** Inserts an open code with a known value (canonical form). */
+async function seedCode(address: string, code: string, createdAt = T0) {
+  const [row] = await db.insert(loginCode).values({
+    address,
+    codeHash: hashCode(SECRET, address, code),
+    createdAt,
+    expiresAt: new Date(createdAt.getTime() + IDENTITY_LIMITS.codeTtlMs),
+  }).returning()
+  return row!
+}
+
+const codeRow = async (id: string) => (await db.select().from(loginCode).where(eq(loginCode.id, id)))[0]!
+const codesOf = (address: string) => db.select().from(loginCode).where(eq(loginCode.address, address))
+const peopleWith = (email: string) => db.select().from(person).where(eq(person.email, email))
+const sessionsOf = (personId: string) => db.select().from(session).where(eq(session.personId, personId))
+
+/** A db stand-in that counts every property access (any query starts with one). */
+function countingDb() {
+  let touched = 0
+  const proxy = new Proxy({}, {
+    get() {
+      touched++
+      throw new Error('database touched')
+    },
+  }) as IdentityDeps['db']
+  return { proxy, touched: () => touched }
+}
+
+const wrong = (code: string) => (code[0] === 'Z' ? 'Y' : 'Z') + code.slice(1)
+
+describe('verifyCode: success', () => {
+  it.each(['allowlist', 'admin'])('%s without person: creates the person and a session', async (kind) => {
+    const address = addr()
+    if (kind === 'allowlist') await db.insert(ownerAllowlist).values({ email: address })
+    else await db.insert(platformAdmin).values({ email: address })
+    const { deps, request } = setup()
+    const code = await request(address)
+
+    const result = await verifyCode(deps, { address, code })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const people = await peopleWith(address)
+    expect(people).toHaveLength(1)
+    expect(people[0]).toMatchObject({ id: result.personId, name: null })
+    const sessions = await sessionsOf(result.personId)
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0]).toMatchObject({ id: result.sessionId, tokenHash: hashToken(result.token) })
+    expect(sessions[0]!.createdAt.getTime()).toBe(T0.getTime())
+    expect(sessions[0]!.lastActiveAt.getTime()).toBe(T0.getTime())
+    expect((await codesOf(address))[0]!.consumedAt?.getTime()).toBe(T0.getTime())
+  })
+
+  it('existing person: no second person, a new token each login', async () => {
+    const p = await createPerson(db)
+    const { deps, request, advance } = setup()
+    const first = await verifyCode(deps, { address: p.email, code: await request(p.email) })
+    advance(2 * MIN)
+    const second = await verifyCode(deps, { address: p.email, code: await request(p.email) })
+    expect(first.ok && second.ok).toBe(true)
+    if (!first.ok || !second.ok) return
+    expect(first.personId).toBe(p.id)
+    expect(second.personId).toBe(p.id)
+    expect(first.token).not.toBe(second.token)
+    expect(await peopleWith(p.email)).toHaveLength(1)
+    expect(await sessionsOf(p.id)).toHaveLength(2)
+  })
+
+  it('stores the token only as SHA-256 hash', async () => {
+    const p = await createPerson(db)
+    const { deps, request } = setup()
+    const result = await verifyCode(deps, { address: p.email, code: await request(p.email) })
+    if (!result.ok) throw new Error('expected success')
+    const [row] = await sessionsOf(p.id)
+    expect(row!.tokenHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(row!.tokenHash).toBe(hashToken(result.token))
+    // the raw token appears in no column of any session or login_code row
+    const hits = await db.execute<{ n: number }>(sql`select (
+        (select count(*) from session s where s::text like ${'%' + result.token + '%'})
+        + (select count(*) from login_code c where c::text like ${'%' + result.token + '%'})
+      )::int as n`)
+    expect(hits.rows[0]!.n).toBe(0)
+  })
+
+  it('accepts input variants: lower case, hyphen, space, O for 0, upper-case address', async () => {
+    const variants = ['0a0b1c2d', '0A0B-1C2D', '0A0B 1C2D', 'OA0B-1C2D', ' oaob lc2d ', '0A0B1C2D']
+    for (const variant of variants) {
+      const p = await createPerson(db)
+      await seedCode(p.email, '0A0B1C2D')
+      const { deps } = setup()
+      const result = await verifyCode(deps, { address: `  ${p.email.toUpperCase()} `, code: variant })
+      expect(result.ok, variant).toBe(true)
+    }
+  })
+})
+
+describe('verifyCode: failures', () => {
+  it('single use: the second submission of the correct code gives NO_OPEN_CODE', async () => {
+    const p = await createPerson(db)
+    const { deps, request } = setup()
+    const code = await request(p.email)
+    expect((await verifyCode(deps, { address: p.email, code })).ok).toBe(true)
+    expect(await verifyCode(deps, { address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+    expect(await sessionsOf(p.id)).toHaveLength(1)
+  })
+
+  it('five wrong guesses make the sixth, correct one LOCKED', async () => {
+    const p = await createPerson(db)
+    const { deps, request } = setup()
+    const code = await request(p.email)
+    for (let i = 0; i < 5; i++) {
+      expect(await verifyCode(deps, { address: p.email, code: wrong(code) })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    }
+    expect(await verifyCode(deps, { address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.LOCKED })
+    const [row] = await codesOf(p.email)
+    expect(row!.attempts).toBe(5)
+    expect(row!.consumedAt).toBeNull()
+    expect(await sessionsOf(p.id)).toHaveLength(0)
+  })
+
+  it('a wrong guess is not rolled back: attempts = 1', async () => {
+    const p = await createPerson(db)
+    const row = await seedCode(p.email, 'ABCD1234')
+    const { deps } = setup()
+    expect(await verifyCode(deps, { address: p.email, code: 'ABCD1235' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect((await codeRow(row.id)).attempts).toBe(1)
+  })
+
+  it('A\'s code entered with address B fails and leaves A\'s attempts alone', async () => {
+    const a = await createPerson(db)
+    const b = await createPerson(db)
+    const rowA = await seedCode(a.email, 'AAAA1111')
+    const { deps } = setup()
+    // B has no code at all
+    expect(await verifyCode(deps, { address: b.email, code: 'AAAA1111' })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+    // B has its own code: A's code is a wrong guess against B's row
+    const rowB = await seedCode(b.email, 'BBBB2222')
+    expect(await verifyCode(deps, { address: b.email, code: 'AAAA1111' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect((await codeRow(rowB.id)).attempts).toBe(1)
+    expect((await codeRow(rowA.id)).attempts).toBe(0)
+    expect((await verifyCode(deps, { address: a.email, code: 'AAAA1111' })).ok).toBe(true)
+  })
+
+  it('an older code fails after a newer request; the newer one still works', async () => {
+    const p = await createPerson(db)
+    const { deps, request, advance } = setup()
+    const older = await request(p.email)
+    advance(2 * MIN)
+    const newer = await request(p.email)
+    expect(older).not.toBe(newer)
+    expect(await verifyCode(deps, { address: p.email, code: older })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect((await verifyCode(deps, { address: p.email, code: newer })).ok).toBe(true)
+  })
+
+  it('only the newest open code is considered, even if an older one is still open', async () => {
+    const p = await createPerson(db)
+    const older = await seedCode(p.email, 'AAAA0000', new Date(T0.getTime() - MIN))
+    await seedCode(p.email, 'BBBB0000')
+    const { deps } = setup()
+    expect(await verifyCode(deps, { address: p.email, code: 'AAAA0000' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect((await codeRow(older.id)).attempts).toBe(0)
+  })
+
+  it('an expired code fails with EXPIRED (clock advanced to the TTL)', async () => {
+    const p = await createPerson(db)
+    const { deps, request, advance } = setup()
+    const code = await request(p.email)
+    advance(IDENTITY_LIMITS.codeTtlMs)
+    expect(await verifyCode(deps, { address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.EXPIRED })
+  })
+
+  it('malformed input fails without touching the database', async () => {
+    const counting = countingDb()
+    const { deps } = setup({ db: counting.proxy })
+    const inputs = [
+      { address: 'nope', code: 'ABCD1234' },
+      { address: '', code: 'ABCD1234' },
+      { address: addr(), code: 'ABC' },
+      { address: addr(), code: 'ABCD12345' },
+      { address: addr(), code: 'ABCD123U' },
+      { address: addr(), code: '' },
+    ]
+    for (const input of inputs) {
+      expect(await verifyCode(deps, input)).toEqual({ ok: false, reason: VERIFY_FAILURE.MALFORMED })
+    }
+    expect(counting.touched()).toBe(0)
+  })
+
+  it('removed from the allowlist between request and verify: NOT_ELIGIBLE, no session, code consumed', async () => {
+    const address = addr()
+    await db.insert(ownerAllowlist).values({ email: address })
+    const { deps, request } = setup()
+    const code = await request(address)
+    await db.delete(ownerAllowlist).where(eq(ownerAllowlist.email, address))
+    expect(await verifyCode(deps, { address, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NOT_ELIGIBLE })
+    expect(await peopleWith(address)).toHaveLength(0)
+    const [row] = await codesOf(address)
+    expect(row!.consumedAt).not.toBeNull()
+    expect(await verifyCode(deps, { address, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+  })
+})
+
+describe('getSession and signOut', () => {
+  async function login() {
+    const p = await createPerson(db, { name: 'Anna' })
+    const ctx = setup()
+    const result = await verifyCode(ctx.deps, { address: p.email, code: await ctx.request(p.email) })
+    if (!result.ok) throw new Error('login failed')
+    const lastActive = async () => (await sessionsOf(p.id))[0]?.lastActiveAt.getTime()
+    return { ...ctx, p, token: result.token, sessionId: result.sessionId, lastActive }
+  }
+
+  it('a valid token returns the session and the person', async () => {
+    const { deps, p, token, sessionId } = await login()
+    expect(await getSession(deps, token)).toEqual({ sessionId, person: { id: p.id, email: p.email, name: 'Anna' } })
+  })
+
+  it('writes last_active_at only after an hour', async () => {
+    const { deps, token, advance, lastActive } = await login()
+    const spy = vi.spyOn(db, 'update')
+    advance(HOUR - 1)
+    expect(await getSession(deps, token)).not.toBeNull()
+    expect(spy).not.toHaveBeenCalled()
+    expect(await lastActive()).toBe(T0.getTime())
+    advance(1)
+    expect(await getSession(deps, token)).not.toBeNull()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(await lastActive()).toBe(T0.getTime() + HOUR)
+  })
+
+  it('sliding: active sessions survive past 30 days; 30 idle days give null', async () => {
+    const { deps, token, advance, p } = await login()
+    for (let i = 0; i < 4; i++) {
+      advance(10 * DAY)
+      expect(await getSession(deps, token)).not.toBeNull()
+    }
+    advance(30 * DAY)
+    expect(await getSession(deps, token)).toBeNull()
+    expect(await sessionsOf(p.id)).toHaveLength(0)
+  })
+
+  it('unknown or malformed tokens give null; malformed ones without a query', async () => {
+    const { deps } = setup()
+    expect(await getSession(deps, Buffer.from(randomBytes(32)).toString('base64url'))).toBeNull()
+    const counting = countingDb()
+    const offline = { ...deps, db: counting.proxy }
+    for (const token of ['', 'abc', `${'a'.repeat(42)}!`, 'a'.repeat(44), undefined as unknown as string]) {
+      expect(await getSession(offline, token)).toBeNull()
+    }
+    expect(counting.touched()).toBe(0)
+  })
+
+  it('signOut invalidates the token and is idempotent', async () => {
+    const { deps, token, p } = await login()
+    await signOut(deps, token)
+    expect(await getSession(deps, token)).toBeNull()
+    expect(await sessionsOf(p.id)).toHaveLength(0)
+    await expect(signOut(deps, token)).resolves.toBeUndefined()
+    await expect(signOut(deps, '')).resolves.toBeUndefined()
+  })
+})
+
+describe('no leaks', () => {
+  it('writes neither raw code nor token to any log output', async () => {
+    const out: string[] = []
+    const capture = (c: unknown) => {
+      out.push(String(c))
+      return true
+    }
+    vi.spyOn(process.stdout, 'write').mockImplementation(capture)
+    vi.spyOn(process.stderr, 'write').mockImplementation(capture)
+    for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => void out.push(args.map(String).join(' ')))
+    }
+    const p = await createPerson(db)
+    const { deps, request } = setup()
+    const code = await request(p.email)
+    await verifyCode(deps, { address: p.email, code: wrong(code) })
+    const result = await verifyCode(deps, { address: p.email, code })
+    if (!result.ok) throw new Error('login failed')
+    await getSession(deps, result.token)
+    await signOut(deps, result.token)
+    vi.restoreAllMocks()
+    const text = out.join('\n')
+    expect(text).not.toContain(code)
+    expect(text).not.toContain(wrong(code))
+    expect(text).not.toContain(result.token)
+  })
+})

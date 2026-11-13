@@ -19,3 +19,10 @@ export function sessionState(
   if (idle >= limits.sessionTtlMs) return 'expired'
   return { touch: idle >= limits.sessionTouchIntervalMs }
 }
+
+/** Base64url of 32 random bytes (43 characters, no padding). */
+const TOKEN_PATTERN = /^[\w-]{43}$/
+
+export function isWellFormedToken(token: unknown): token is string {
+  return typeof token === 'string' && TOKEN_PATTERN.test(token)
+}

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { loginCode, ownerAllowlist, person, platformAdmin } from '../../../database/schema'
 import type { Locale } from '#shared/domain/locale'
@@ -33,4 +33,29 @@ export async function insertLoginCode(
 ): Promise<boolean> {
   const inserted = await tx.insert(loginCode).values(row).onConflictDoNothing().returning({ id: loginCode.id })
   return inserted.length > 0
+}
+
+export type LockedCode = Pick<typeof loginCode.$inferSelect, 'id' | 'codeHash' | 'expiresAt' | 'attempts'>
+
+/**
+ * Locks (`FOR UPDATE`) the newest code of the address that is neither consumed nor invalidated.
+ * The row lock serialises parallel attempts on the same code; older codes are never returned.
+ */
+export async function lockNewestOpenCode(tx: DbOrTx, address: string): Promise<LockedCode | null> {
+  const [row] = await tx
+    .select({ id: loginCode.id, codeHash: loginCode.codeHash, expiresAt: loginCode.expiresAt, attempts: loginCode.attempts })
+    .from(loginCode)
+    .where(and(eq(loginCode.address, address), isNull(loginCode.consumedAt), isNull(loginCode.invalidatedAt)))
+    .orderBy(desc(loginCode.createdAt))
+    .limit(1)
+    .for('update')
+  return row ?? null
+}
+
+export async function incrementAttempts(tx: DbOrTx, id: string): Promise<void> {
+  await tx.update(loginCode).set({ attempts: sql`${loginCode.attempts} + 1` }).where(eq(loginCode.id, id))
+}
+
+export async function consumeCode(tx: DbOrTx, id: string, now: Date): Promise<void> {
+  await tx.update(loginCode).set({ consumedAt: now }).where(eq(loginCode.id, id))
 }

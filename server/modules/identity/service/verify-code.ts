@@ -1,0 +1,60 @@
+import { normalizeAddress } from '#shared/schemas/address'
+import type { ObjectValues } from '#shared/types'
+import { codesEqual, hashCode, hashToken, newToken, normalizeCode } from '../entities'
+import { consumeCode, findOrCreateEligiblePerson, incrementAttempts, insertSession, lockNewestOpenCode } from '../outbound'
+import type { IdentityDeps } from './deps'
+
+const TOKEN_BYTES = 32
+
+/** Failure reasons for tests and operators; the HTTP layer answers all of them identically. */
+export const VERIFY_FAILURE = {
+  MALFORMED: 'malformed',
+  NO_OPEN_CODE: 'no_open_code',
+  EXPIRED: 'expired',
+  LOCKED: 'locked',
+  WRONG_CODE: 'wrong_code',
+  NOT_ELIGIBLE: 'not_eligible',
+} as const
+export type VerifyFailure = ObjectValues<typeof VERIFY_FAILURE>
+
+export interface VerifyCodeInput { address: string, code: string }
+
+export type VerifyCodeResult
+  = | { ok: true, token: string, personId: string, sessionId: string }
+    | { ok: false, reason: VerifyFailure }
+
+export type VerifyCodeDeps = Pick<IdentityDeps, 'db' | 'clock' | 'secret' | 'limits' | 'random'>
+
+const fail = (reason: VerifyFailure): VerifyCodeResult => ({ ok: false, reason })
+
+/**
+ * Failures are returned, never thrown: the transaction must commit so that a wrong guess keeps
+ * its attempt increment. The raw token is returned once and only its hash is stored.
+ */
+export async function verifyCode(deps: VerifyCodeDeps, input: VerifyCodeInput): Promise<VerifyCodeResult> {
+  const address = normalizeAddress(input.address)
+  const code = normalizeCode(input.code)
+  if (!address || !code) return fail(VERIFY_FAILURE.MALFORMED)
+
+  const now = deps.clock()
+  return deps.db.transaction(async (tx) => {
+    const row = await lockNewestOpenCode(tx, address)
+    if (!row) return fail(VERIFY_FAILURE.NO_OPEN_CODE)
+    if (now.getTime() >= row.expiresAt.getTime()) return fail(VERIFY_FAILURE.EXPIRED)
+    if (row.attempts >= deps.limits.maxAttempts) return fail(VERIFY_FAILURE.LOCKED)
+
+    if (!codesEqual(hashCode(deps.secret, address, code), row.codeHash)) {
+      await incrementAttempts(tx, row.id)
+      return fail(VERIFY_FAILURE.WRONG_CODE)
+    }
+
+    await consumeCode(tx, row.id, now)
+    const personId = await findOrCreateEligiblePerson(tx, address)
+    // The code stays consumed: eligibility was lost after the request (for example allowlist removal).
+    if (!personId) return fail(VERIFY_FAILURE.NOT_ELIGIBLE)
+
+    const token = newToken(deps.random(TOKEN_BYTES))
+    const sessionId = await insertSession(tx, { personId, tokenHash: hashToken(token), now })
+    return { ok: true, token, personId, sessionId }
+  })
+}
