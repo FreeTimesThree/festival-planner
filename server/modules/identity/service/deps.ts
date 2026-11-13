@@ -11,7 +11,7 @@ export interface IdentityDeps {
   clock: () => Date
   mailer: Mailer
   limiter: RateLimiter
-  /** HMAC secret for code and token hashes. */
+  /** HMAC secret for code hashes. Session tokens are plain SHA-256 (they carry 256 bits of randomness). */
   secret: string
   limits: IdentityLimits
   /** Public base URL used in mail links. */

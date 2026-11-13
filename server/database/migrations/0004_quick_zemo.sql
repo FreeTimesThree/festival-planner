@@ -1,0 +1,2 @@
+ALTER TABLE "person" ADD CONSTRAINT "person_email_lowercase" CHECK ("person"."email" = lower("person"."email"));--> statement-breakpoint
+ALTER TABLE "owner_allowlist" ADD CONSTRAINT "owner_allowlist_email_lowercase" CHECK ("owner_allowlist"."email" = lower("owner_allowlist"."email"));

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loginCode, session } from '../../../server/database/schema'
 import { verifyCode, VERIFY_FAILURE, type VerifyCodeDeps, type VerifyCodeResult } from '#modules/identity'
 import { IDENTITY_LIMITS } from '#modules/identity/config'
-import { hashCode } from '#modules/identity/entities'
+import { createRateLimiter, hashCode } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
 
@@ -32,6 +32,7 @@ const deps = (): VerifyCodeDeps => ({
   clock: () => T0,
   secret: SECRET,
   limits: { ...IDENTITY_LIMITS },
+  limiter: createRateLimiter(() => T0),
   random: n => new Uint8Array(randomBytes(n)),
 })
 
@@ -54,7 +55,7 @@ async function fresh() {
   }).returning()
   const attempts = async () => (await db.select().from(loginCode).where(eq(loginCode.id, row!.id)))[0]!.attempts
   const sessions = () => db.select().from(session).where(eq(session.personId, p.id))
-  const verify = (code: string) => verifyCode(deps(), { address: p.email, code })
+  const verify = (code: string) => verifyCode(deps(), { ip: null, address: p.email, code })
   return { p, attempts, sessions, verify }
 }
 

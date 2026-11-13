@@ -82,6 +82,14 @@ describe('session', () => {
   })
 })
 
+describe('lower-case emails', () => {
+  it.each(['person', 'owner_allowlist'])('%s rejects a mixed-case email', async (table) => {
+    await expect(pool.query(`INSERT INTO ${table} (email) VALUES ($1)`, [`Anna${rnd()}@Example.org`]))
+      .rejects.toMatchObject({ code: '23514' })
+    await pool.query(`INSERT INTO ${table} (email) VALUES ($1)`, [`anna${rnd()}@example.org`])
+  })
+})
+
 describe('platform_admin', () => {
   it('rejects a duplicate email', async () => {
     const email = `${rnd()}@example.test`

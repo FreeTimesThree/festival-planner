@@ -29,6 +29,13 @@
       "when": 1794600000279,
       "tag": "0003_equal_nehzno",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794605837084,
+      "tag": "0004_quick_zemo",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { loginCode, ownerAllowlist, person, platformAdmin } from '../../../database/schema'
 import type { Locale } from '#shared/domain/locale'
@@ -15,6 +15,26 @@ export async function findKnownAddress(tx: DbOrTx, address: string): Promise<Kno
     (select ${person.locale} from ${person} where ${person.email} = ${address}) as locale`)
   const row = result.rows[0]
   return { known: row?.known ?? false, locale: row?.locale ?? null }
+}
+
+/**
+ * Serialises everything that creates codes for the address, across connections and processes;
+ * released at the end of the transaction. Collisions of `hashtext` only cost a little parallelism.
+ */
+export async function lockAddress(tx: DbOrTx, address: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${address}))`)
+}
+
+/** True when the address has an open code (not consumed, invalidated or expired) created at or after `since`. */
+export async function hasOpenCodeCreatedSince(tx: DbOrTx, address: string, now: Date, since: Date): Promise<boolean> {
+  const rows = await tx.select({ id: loginCode.id }).from(loginCode).where(and(
+    eq(loginCode.address, address),
+    isNull(loginCode.consumedAt),
+    isNull(loginCode.invalidatedAt),
+    gt(loginCode.expiresAt, now),
+    gt(loginCode.createdAt, since),
+  )).limit(1)
+  return rows.length > 0
 }
 
 /** Marks all open (not consumed, not invalidated) codes of the address as invalidated. */

@@ -1,4 +1,4 @@
-import { LOCALE, type Locale } from '#shared/domain/locale'
+import { DEFAULT_LOCALE, LOCALE, type Locale } from '#shared/domain/locale'
 import type { ObjectValues } from '#shared/types'
 import { TemplateError } from './errors'
 import type { MailMessage } from './mail'
@@ -67,7 +67,9 @@ export function resolveTemplate(
   editable: readonly MailTemplateKind[] = EDITABLE_KINDS,
 ): MailTemplate {
   if (override && editable.includes(kind)) return override
-  return DEFAULT_TEMPLATES[kind][locale]
+  const byLocale = DEFAULT_TEMPLATES[kind]
+  // `hasOwn`: a value like 'toString' must not reach the prototype; unknown locales get the default.
+  return Object.hasOwn(byLocale, locale) ? byLocale[locale] : byLocale[DEFAULT_LOCALE]
 }
 
 export function buildLoginCodeMail(input: {

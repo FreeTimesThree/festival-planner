@@ -30,6 +30,7 @@ export function readMailConfig(env: Record<string, string | undefined>): MailCon
     fileDir: env.MAIL_FILE_DIR?.trim() || DEFAULT_MAIL_FILE_DIR,
     smtpUrl,
     from,
-    nodeEnv: env.NODE_ENV ?? 'development',
+    // Fails closed: without NODE_ENV the app counts as production.
+    nodeEnv: env.NODE_ENV?.trim() || 'production',
   }
 }

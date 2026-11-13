@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { IDENTITY_LIMITS } from '#modules/identity/config'
 import {
   CROCKFORD_ALPHABET, ROLE, InvalidCodeError, TooManyRequestsError, UnauthenticatedError, ForbiddenError,
-  codeFromBytes, codesEqual, createRateLimiter, formatCode, hasRole, hashCode, hashToken, isCodeOpen,
+  codeFromBytes, codeIsExpired, codeIsLocked, codesEqual, ipLimiterKey, createRateLimiter, formatCode, hasRole, hashCode, hashToken, isCodeOpen,
   newToken, normalizeCode, sessionState,
 } from '#modules/identity/entities'
 
@@ -85,6 +85,38 @@ describe('codes', () => {
   })
 })
 
+describe('code rules', () => {
+  it('codeIsExpired: expired exactly at expiresAt', () => {
+    expect(codeIsExpired({ expiresAt: at(1000) }, at(999))).toBe(false)
+    expect(codeIsExpired({ expiresAt: at(1000) }, at(1000))).toBe(true)
+  })
+  it('codeIsLocked: locked at maxAttempts', () => {
+    expect(codeIsLocked({ attempts: 4 }, limits)).toBe(false)
+    expect(codeIsLocked({ attempts: 5 }, limits)).toBe(true)
+  })
+})
+
+describe('ipLimiterKey', () => {
+  it('keeps IPv4 and unwraps IPv4-mapped IPv6', () => {
+    expect(ipLimiterKey('1.2.3.4')).toBe('1.2.3.4')
+    expect(ipLimiterKey('::ffff:1.2.3.4')).toBe('1.2.3.4')
+    expect(ipLimiterKey('::FFFF:1.2.3.4')).toBe('1.2.3.4')
+    expect(ipLimiterKey('::ffff:102:304')).toBe('1.2.3.4')
+  })
+  it('reduces IPv6 to its /64', () => {
+    expect(ipLimiterKey('2001:db8:1:2::1')).toBe(ipLimiterKey('2001:db8:1:2:ffff:ffff:ffff:ffff'))
+    expect(ipLimiterKey('2001:db8:1:2::1')).not.toBe(ipLimiterKey('2001:db8:1:3::1'))
+    expect(ipLimiterKey('2001:DB8:1:2::1')).toBe(ipLimiterKey('2001:db8:1:2::2'))
+    expect(ipLimiterKey('::1')).not.toBe(ipLimiterKey('2001:db8::1'))
+  })
+  it('gives one shared key to anything that is not an IP', () => {
+    expect(ipLimiterKey('a.b.c.d')).toBe('invalid')
+    expect(ipLimiterKey('x'.repeat(200))).toBe('invalid')
+    expect(ipLimiterKey('')).toBe('invalid')
+    expect(ipLimiterKey('999.1.1.1')).toBe('invalid')
+  })
+})
+
 describe('sessions', () => {
   it('newToken is 32 bytes base64url', () => {
     const token = newToken(new Uint8Array(32).fill(251))
@@ -136,6 +168,50 @@ describe('rate limiter', () => {
     expect(rl.check('k', rule).allowed).toBe(true)
   })
 
+  it('sweeps expired keys and keeps the live ones', () => {
+    let now = T0
+    const rl = createRateLimiter(() => now, { sweepEvery: 10 })
+    for (let i = 0; i < 100; i++) rl.check(`old${i}`, rule)
+    expect(rl.size()).toBe(100)
+    now = at(5000)
+    rl.check('live', rule)
+    for (let i = 0; i < 10; i++) rl.peek('live', rule)
+    expect(rl.size()).toBe(1)
+    expect(rl.check('live', rule).allowed).toBe(true)
+    expect(rl.check('live', rule).allowed).toBe(false)
+  })
+
+  it('caps the number of keys and evicts the oldest last hit', () => {
+    let now = T0
+    const rl = createRateLimiter(() => now)
+    for (let i = 0; i < 50_000; i++) {
+      now = at(i)
+      rl.check(`k${i}`, { max: 1, windowMs: 10 * 60_000 })
+    }
+    expect(rl.size()).toBe(10_000)
+    now = at(50_000)
+    expect(rl.check('k49999', { max: 1, windowMs: 10 * 60_000 }).allowed).toBe(false)
+    expect(rl.check('k0', { max: 1, windowMs: 10 * 60_000 }).allowed).toBe(true)
+    expect(createRateLimiter(() => T0, { maxKeys: 3 }).size()).toBe(0)
+  })
+
+  it('honours a custom cap', () => {
+    const rl = createRateLimiter(() => T0, { maxKeys: 3 })
+    for (let i = 0; i < 10; i++) rl.hit(`k${i}`, 1000)
+    expect(rl.size()).toBe(3)
+  })
+
+  it('peek records nothing, hit records', () => {
+    const rl = createRateLimiter(() => T0)
+    for (let i = 0; i < 5; i++) expect(rl.peek('k', rule).allowed).toBe(true)
+    expect(rl.size()).toBe(0)
+    rl.hit('k', 1000)
+    expect(rl.peek('k', rule).allowed).toBe(true)
+    rl.hit('k', 1000)
+    expect(rl.peek('k', rule)).toEqual({ allowed: false, retryAfterMs: 1000 })
+    expect(rl.check('k', rule).allowed).toBe(false)
+  })
+
   it('keys are independent', () => {
     const rl = createRateLimiter(() => T0)
     rl.check('a', { max: 1, windowMs: 1000 })
@@ -176,6 +252,9 @@ describe('IDENTITY_LIMITS', () => {
       maxAttempts: 5,
       requestsPerAddressPerHour: 12,
       minPauseMs: 60_000,
+      freshCodeWindowMs: 120_000,
+      mailsPerAddressPerHour: 3,
+      verifyFailuresPerIpPerHour: 30,
       requestsPerIpPerHour: 20,
       sessionTtlMs: 30 * 86_400_000,
       sessionTouchIntervalMs: 3_600_000,

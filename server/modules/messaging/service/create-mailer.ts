@@ -4,9 +4,12 @@ import { createFileMailer } from '../outbound/file'
 import { createSmtpMailer, type SmtpTransport } from '../outbound/smtp'
 import { MAIL_TRANSPORT, type MailConfig } from './config'
 
+/** Only these environments may write mails to disk or console. */
+const LOCAL_ENVS = ['development', 'test']
+
 export function createMailer(config: MailConfig, extras: { smtpTransport?: SmtpTransport } = {}): Mailer {
-  if (config.transport !== MAIL_TRANSPORT.SMTP && config.nodeEnv === 'production') {
-    throw new MailConfigError(`MAIL_TRANSPORT=${config.transport} is not allowed in production`)
+  if (config.transport !== MAIL_TRANSPORT.SMTP && !LOCAL_ENVS.includes(config.nodeEnv)) {
+    throw new MailConfigError(`MAIL_TRANSPORT=${config.transport} is only allowed for NODE_ENV development or test`)
   }
   switch (config.transport) {
     case MAIL_TRANSPORT.FILE:

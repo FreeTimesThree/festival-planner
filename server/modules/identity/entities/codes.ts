@@ -39,9 +39,17 @@ export interface CodeState {
   invalidatedAt: Date | null
 }
 
+export function codeIsExpired(code: Pick<CodeState, 'expiresAt'>, now: Date): boolean {
+  return now.getTime() >= code.expiresAt.getTime()
+}
+
+export function codeIsLocked(code: Pick<CodeState, 'attempts'>, limits: { maxAttempts: number }): boolean {
+  return code.attempts >= limits.maxAttempts
+}
+
 export function isCodeOpen(code: CodeState, now: Date, limits: { maxAttempts: number }): boolean {
   return code.consumedAt === null
     && code.invalidatedAt === null
-    && now.getTime() < code.expiresAt.getTime()
-    && code.attempts < limits.maxAttempts
+    && !codeIsExpired(code, now)
+    && !codeIsLocked(code, limits)
 }

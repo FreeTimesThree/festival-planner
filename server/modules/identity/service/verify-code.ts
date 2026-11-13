@@ -1,6 +1,6 @@
 import { normalizeAddress } from '#shared/schemas/address'
 import type { ObjectValues } from '#shared/types'
-import { codesEqual, hashCode, hashToken, newToken, normalizeCode } from '../entities'
+import { codeIsExpired, codeIsLocked, codesEqual, hashCode, hashToken, ipLimiterKey, newToken, normalizeCode } from '../entities'
 import { consumeCode, findOrCreateEligiblePerson, incrementAttempts, insertSession, lockNewestOpenCode } from '../outbound'
 import type { IdentityDeps } from './deps'
 
@@ -13,35 +13,51 @@ export const VERIFY_FAILURE = {
   EXPIRED: 'expired',
   LOCKED: 'locked',
   WRONG_CODE: 'wrong_code',
+  RATE_LIMITED: 'rate_limited',
   NOT_ELIGIBLE: 'not_eligible',
 } as const
 export type VerifyFailure = ObjectValues<typeof VERIFY_FAILURE>
 
-export interface VerifyCodeInput { address: string, code: string }
+/** `ip` is required: `null` skips the per-IP failure limit and is meant only for tests and scripts. */
+export interface VerifyCodeInput { address: string, code: string, ip: string | null }
 
 export type VerifyCodeResult
   = | { ok: true, token: string, personId: string, sessionId: string }
     | { ok: false, reason: VerifyFailure }
 
-export type VerifyCodeDeps = Pick<IdentityDeps, 'db' | 'clock' | 'secret' | 'limits' | 'random'>
+export type VerifyCodeDeps = Pick<IdentityDeps, 'db' | 'clock' | 'secret' | 'limits' | 'random' | 'limiter'>
 
 const fail = (reason: VerifyFailure): VerifyCodeResult => ({ ok: false, reason })
+
+const HOUR_MS = 60 * 60_000
 
 /**
  * Failures are returned, never thrown: the transaction must commit so that a wrong guess keeps
  * its attempt increment. The raw token is returned once and only its hash is stored.
+ * Every failure after the budget check counts against the IP (`verifyfail:` key); successes do not.
  */
 export async function verifyCode(deps: VerifyCodeDeps, input: VerifyCodeInput): Promise<VerifyCodeResult> {
+  const failKey = input.ip === null ? null : `verifyfail:${ipLimiterKey(input.ip)}`
+  if (failKey && !deps.limiter.peek(failKey, { max: deps.limits.verifyFailuresPerIpPerHour, windowMs: HOUR_MS }).allowed) {
+    return fail(VERIFY_FAILURE.RATE_LIMITED)
+  }
+  const result = await attempt(deps, input)
+  if (!result.ok && failKey) deps.limiter.hit(failKey, HOUR_MS)
+  return result
+}
+
+async function attempt(deps: VerifyCodeDeps, input: VerifyCodeInput): Promise<VerifyCodeResult> {
   const address = normalizeAddress(input.address)
   const code = normalizeCode(input.code)
   if (!address || !code) return fail(VERIFY_FAILURE.MALFORMED)
 
-  const now = deps.clock()
   return deps.db.transaction(async (tx) => {
     const row = await lockNewestOpenCode(tx, address)
+    // After the lock wait: a request that waited on the row lock must be judged at the real time.
+    const now = deps.clock()
     if (!row) return fail(VERIFY_FAILURE.NO_OPEN_CODE)
-    if (now.getTime() >= row.expiresAt.getTime()) return fail(VERIFY_FAILURE.EXPIRED)
-    if (row.attempts >= deps.limits.maxAttempts) return fail(VERIFY_FAILURE.LOCKED)
+    if (codeIsExpired(row, now)) return fail(VERIFY_FAILURE.EXPIRED)
+    if (codeIsLocked(row, deps.limits)) return fail(VERIFY_FAILURE.LOCKED)
 
     if (!codesEqual(hashCode(deps.secret, address, code), row.codeHash)) {
       await incrementAttempts(tx, row.id)

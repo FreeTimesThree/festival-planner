@@ -68,6 +68,15 @@ describe('templates', () => {
   })
 })
 
+describe('resolveTemplate with unknown locales', () => {
+  it('falls back to the default template instead of throwing or reaching the prototype', () => {
+    const fallback = DEFAULT_TEMPLATES.login_code[LOCALE.DE]
+    for (const locale of ['fr', 'toString', '__proto__', 'constructor', '']) {
+      expect(resolveTemplate(MAIL_TEMPLATE_KIND.LOGIN_CODE, locale as 'de')).toBe(fallback)
+    }
+  })
+})
+
 describe('buildLoginCodeMail', () => {
   const base = { to: 'a+b@example.org', code: 'ABCD-2345', baseUrl: 'https://app.example.org', validMinutes: 15 }
   it('contains code, minutes and fragment link', () => {
@@ -138,6 +147,27 @@ describe('smtp adapter', () => {
   })
 })
 
+describe('smtp transport options', () => {
+  it('requires STARTTLS for smtp:// and sets the three timeouts', () => {
+    const spy = vi.spyOn(nodemailer, 'createTransport')
+    createSmtpMailer({ url: 'smtp://user:pw@mail.example.org:587', from: 'f@example.org' })
+    expect(spy.mock.calls[0]![0]).toMatchObject({
+      url: 'smtp://user:pw@mail.example.org:587',
+      requireTLS: true,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+    })
+  })
+  it('smtps:// needs no requireTLS but keeps the timeouts', () => {
+    const spy = vi.spyOn(nodemailer, 'createTransport')
+    createSmtpMailer({ url: 'smtps://user:pw@mail.example.org:465', from: 'f@example.org' })
+    const options = spy.mock.calls[0]![0] as Record<string, unknown>
+    expect(options.requireTLS).toBeUndefined()
+    expect(options).toMatchObject({ connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 })
+  })
+})
+
 describe('createMailer', () => {
   it('sends with both priorities', async () => {
     const dir = await tmp()
@@ -160,6 +190,20 @@ describe('createMailer', () => {
       { smtpTransport: nodemailer.createTransport({ jsonTransport: true }) },
     )
     expect((await mailer.send(msg, imm)).status).toBe(MAIL_STATUS.SENT)
+  })
+  it('without NODE_ENV the app counts as production: file and console are refused, smtp works', () => {
+    expect(readMailConfig({ MAIL_TRANSPORT: 'file' }).nodeEnv).toBe('production')
+    for (const t of ['file', 'console']) {
+      expect(() => createMailer(readMailConfig({ MAIL_TRANSPORT: t }))).toThrow(MailConfigError)
+      expect(() => createMailer(readMailConfig({ MAIL_TRANSPORT: t, NODE_ENV: 'staging' }))).toThrow(MailConfigError)
+    }
+    const smtp = readMailConfig({ MAIL_TRANSPORT: 'smtp', SMTP_URL: 'smtp://x', MAIL_FROM: 'f@example.org' })
+    expect(() => createMailer(smtp, { smtpTransport: nodemailer.createTransport({ jsonTransport: true }) })).not.toThrow()
+  })
+  it.each(['development', 'test'])('file and console work with NODE_ENV=%s', async (env) => {
+    const dir = await tmp()
+    expect(() => createMailer(readMailConfig({ MAIL_TRANSPORT: 'file', MAIL_FILE_DIR: dir, NODE_ENV: env }))).not.toThrow()
+    expect(() => createMailer(readMailConfig({ MAIL_TRANSPORT: 'console', NODE_ENV: env }))).not.toThrow()
   })
   it('refuses file and console in production', () => {
     for (const t of ['file', 'console']) {

@@ -48,7 +48,7 @@ function setup(over: Partial<IdentityDeps> = {}) {
     },
     /** Runs requestCode and returns the canonical code from the captured mail. */
     async request(address: string) {
-      await requestCode(deps, { address })
+      await requestCode(deps, { ip: null, address })
       return normalizeCode(/[0-9A-Z]{4}-[0-9A-Z]{4}/.exec(sent.at(-1)!.text)![0])!
     },
   }
@@ -92,7 +92,7 @@ describe('verifyCode: success', () => {
     const { deps, request } = setup()
     const code = await request(address)
 
-    const result = await verifyCode(deps, { address, code })
+    const result = await verifyCode(deps, { ip: null, address, code })
     expect(result.ok).toBe(true)
     if (!result.ok) return
     const people = await peopleWith(address)
@@ -109,9 +109,9 @@ describe('verifyCode: success', () => {
   it('existing person: no second person, a new token each login', async () => {
     const p = await createPerson(db)
     const { deps, request, advance } = setup()
-    const first = await verifyCode(deps, { address: p.email, code: await request(p.email) })
+    const first = await verifyCode(deps, { ip: null, address: p.email, code: await request(p.email) })
     advance(2 * MIN)
-    const second = await verifyCode(deps, { address: p.email, code: await request(p.email) })
+    const second = await verifyCode(deps, { ip: null, address: p.email, code: await request(p.email) })
     expect(first.ok && second.ok).toBe(true)
     if (!first.ok || !second.ok) return
     expect(first.personId).toBe(p.id)
@@ -124,7 +124,7 @@ describe('verifyCode: success', () => {
   it('stores the token only as SHA-256 hash', async () => {
     const p = await createPerson(db)
     const { deps, request } = setup()
-    const result = await verifyCode(deps, { address: p.email, code: await request(p.email) })
+    const result = await verifyCode(deps, { ip: null, address: p.email, code: await request(p.email) })
     if (!result.ok) throw new Error('expected success')
     const [row] = await sessionsOf(p.id)
     expect(row!.tokenHash).toMatch(/^[0-9a-f]{64}$/)
@@ -143,7 +143,7 @@ describe('verifyCode: success', () => {
       const p = await createPerson(db)
       await seedCode(p.email, '0A0B1C2D')
       const { deps } = setup()
-      const result = await verifyCode(deps, { address: `  ${p.email.toUpperCase()} `, code: variant })
+      const result = await verifyCode(deps, { ip: null, address: `  ${p.email.toUpperCase()} `, code: variant })
       expect(result.ok, variant).toBe(true)
     }
   })
@@ -154,8 +154,8 @@ describe('verifyCode: failures', () => {
     const p = await createPerson(db)
     const { deps, request } = setup()
     const code = await request(p.email)
-    expect((await verifyCode(deps, { address: p.email, code })).ok).toBe(true)
-    expect(await verifyCode(deps, { address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+    expect((await verifyCode(deps, { ip: null, address: p.email, code })).ok).toBe(true)
+    expect(await verifyCode(deps, { ip: null, address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
     expect(await sessionsOf(p.id)).toHaveLength(1)
   })
 
@@ -164,9 +164,9 @@ describe('verifyCode: failures', () => {
     const { deps, request } = setup()
     const code = await request(p.email)
     for (let i = 0; i < 5; i++) {
-      expect(await verifyCode(deps, { address: p.email, code: wrong(code) })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+      expect(await verifyCode(deps, { ip: null, address: p.email, code: wrong(code) })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
     }
-    expect(await verifyCode(deps, { address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.LOCKED })
+    expect(await verifyCode(deps, { ip: null, address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.LOCKED })
     const [row] = await codesOf(p.email)
     expect(row!.attempts).toBe(5)
     expect(row!.consumedAt).toBeNull()
@@ -177,7 +177,7 @@ describe('verifyCode: failures', () => {
     const p = await createPerson(db)
     const row = await seedCode(p.email, 'ABCD1234')
     const { deps } = setup()
-    expect(await verifyCode(deps, { address: p.email, code: 'ABCD1235' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect(await verifyCode(deps, { ip: null, address: p.email, code: 'ABCD1235' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
     expect((await codeRow(row.id)).attempts).toBe(1)
   })
 
@@ -187,13 +187,13 @@ describe('verifyCode: failures', () => {
     const rowA = await seedCode(a.email, 'AAAA1111')
     const { deps } = setup()
     // B has no code at all
-    expect(await verifyCode(deps, { address: b.email, code: 'AAAA1111' })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+    expect(await verifyCode(deps, { ip: null, address: b.email, code: 'AAAA1111' })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
     // B has its own code: A's code is a wrong guess against B's row
     const rowB = await seedCode(b.email, 'BBBB2222')
-    expect(await verifyCode(deps, { address: b.email, code: 'AAAA1111' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect(await verifyCode(deps, { ip: null, address: b.email, code: 'AAAA1111' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
     expect((await codeRow(rowB.id)).attempts).toBe(1)
     expect((await codeRow(rowA.id)).attempts).toBe(0)
-    expect((await verifyCode(deps, { address: a.email, code: 'AAAA1111' })).ok).toBe(true)
+    expect((await verifyCode(deps, { ip: null, address: a.email, code: 'AAAA1111' })).ok).toBe(true)
   })
 
   it('an older code fails after a newer request; the newer one still works', async () => {
@@ -203,8 +203,8 @@ describe('verifyCode: failures', () => {
     advance(2 * MIN)
     const newer = await request(p.email)
     expect(older).not.toBe(newer)
-    expect(await verifyCode(deps, { address: p.email, code: older })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
-    expect((await verifyCode(deps, { address: p.email, code: newer })).ok).toBe(true)
+    expect(await verifyCode(deps, { ip: null, address: p.email, code: older })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect((await verifyCode(deps, { ip: null, address: p.email, code: newer })).ok).toBe(true)
   })
 
   it('only the newest open code is considered, even if an older one is still open', async () => {
@@ -212,7 +212,7 @@ describe('verifyCode: failures', () => {
     const older = await seedCode(p.email, 'AAAA0000', new Date(T0.getTime() - MIN))
     await seedCode(p.email, 'BBBB0000')
     const { deps } = setup()
-    expect(await verifyCode(deps, { address: p.email, code: 'AAAA0000' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    expect(await verifyCode(deps, { ip: null, address: p.email, code: 'AAAA0000' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
     expect((await codeRow(older.id)).attempts).toBe(0)
   })
 
@@ -221,7 +221,7 @@ describe('verifyCode: failures', () => {
     const { deps, request, advance } = setup()
     const code = await request(p.email)
     advance(IDENTITY_LIMITS.codeTtlMs)
-    expect(await verifyCode(deps, { address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.EXPIRED })
+    expect(await verifyCode(deps, { ip: null, address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.EXPIRED })
   })
 
   it('malformed input fails without touching the database', async () => {
@@ -236,7 +236,7 @@ describe('verifyCode: failures', () => {
       { address: addr(), code: '' },
     ]
     for (const input of inputs) {
-      expect(await verifyCode(deps, input)).toEqual({ ok: false, reason: VERIFY_FAILURE.MALFORMED })
+      expect(await verifyCode(deps, { ...input, ip: null })).toEqual({ ok: false, reason: VERIFY_FAILURE.MALFORMED })
     }
     expect(counting.touched()).toBe(0)
   })
@@ -247,11 +247,71 @@ describe('verifyCode: failures', () => {
     const { deps, request } = setup()
     const code = await request(address)
     await db.delete(ownerAllowlist).where(eq(ownerAllowlist.email, address))
-    expect(await verifyCode(deps, { address, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NOT_ELIGIBLE })
+    expect(await verifyCode(deps, { ip: null, address, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NOT_ELIGIBLE })
     expect(await peopleWith(address)).toHaveLength(0)
     const [row] = await codesOf(address)
     expect(row!.consumedAt).not.toBeNull()
-    expect(await verifyCode(deps, { address, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+    expect(await verifyCode(deps, { ip: null, address, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+  })
+})
+
+describe('verifyCode: failures per IP', () => {
+  it('30 failures from one IP in an hour block the 31st attempt, even with the right code', async () => {
+    const p = await createPerson(db)
+    const { deps, request, advance } = setup()
+    const code = await request(p.email)
+    for (let i = 0; i < 30; i++) {
+      const r = await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '5.6.7.8' })
+      expect(r).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+    }
+    expect(await verifyCode(deps, { address: p.email, code, ip: '5.6.7.8' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
+    // other IP and no IP are unaffected, and the blocked attempt did not touch the code
+    expect((await codesOf(p.email))[0]!.attempts).toBe(0)
+    expect((await verifyCode(deps, { address: p.email, code, ip: '5.6.7.9' })).ok).toBe(true)
+    // the block ends after the hour
+    advance(HOUR)
+    expect((await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '5.6.7.8' })).ok).toBe(false)
+    expect(await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '5.6.7.8' })).not.toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
+  })
+
+  it('a successful verification records no failure; a null IP is never limited', async () => {
+    const { deps, request } = setup({ limits: { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 1 } })
+    for (let i = 0; i < 3; i++) {
+      const p = await createPerson(db)
+      const code = await request(p.email)
+      expect((await verifyCode(deps, { address: p.email, code, ip: '7.7.7.7' })).ok).toBe(true)
+    }
+    for (let i = 0; i < 3; i++) {
+      expect(await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: null })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
+    }
+  })
+
+  it('malformed input counts as a failure', async () => {
+    const { deps } = setup({ limits: { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 2 } })
+    await verifyCode(deps, { address: 'nope', code: 'x', ip: '3.3.3.3' })
+    await verifyCode(deps, { address: 'nope', code: 'x', ip: '3.3.3.3' })
+    expect(await verifyCode(deps, { address: 'nope', code: 'x', ip: '3.3.3.3' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
+  })
+
+  it('reads the clock after the row lock wait', async () => {
+    const p = await createPerson(db)
+    const row = await seedCode(p.email, 'ABCD1234')
+    let now = T0
+    const blocker = await db.$client.connect()
+    try {
+      await blocker.query('BEGIN')
+      await blocker.query('SELECT id FROM login_code WHERE id = $1 FOR UPDATE', [row.id])
+      const { deps } = setup({ clock: () => now })
+      const pending = verifyCode(deps, { address: p.email, code: 'ABCD1234', ip: null })
+      await new Promise(resolve => setTimeout(resolve, 200))
+      // the code expires while the verification waits for the lock
+      now = new Date(T0.getTime() + IDENTITY_LIMITS.codeTtlMs)
+      await blocker.query('COMMIT')
+      expect(await pending).toEqual({ ok: false, reason: VERIFY_FAILURE.EXPIRED })
+    }
+    finally {
+      blocker.release()
+    }
   })
 })
 
@@ -259,7 +319,7 @@ describe('getSession and signOut', () => {
   async function login() {
     const p = await createPerson(db, { name: 'Anna' })
     const ctx = setup()
-    const result = await verifyCode(ctx.deps, { address: p.email, code: await ctx.request(p.email) })
+    const result = await verifyCode(ctx.deps, { ip: null, address: p.email, code: await ctx.request(p.email) })
     if (!result.ok) throw new Error('login failed')
     const lastActive = async () => (await sessionsOf(p.id))[0]?.lastActiveAt.getTime()
     return { ...ctx, p, token: result.token, sessionId: result.sessionId, lastActive }
@@ -330,8 +390,8 @@ describe('no leaks', () => {
     const p = await createPerson(db)
     const { deps, request } = setup()
     const code = await request(p.email)
-    await verifyCode(deps, { address: p.email, code: wrong(code) })
-    const result = await verifyCode(deps, { address: p.email, code })
+    await verifyCode(deps, { ip: null, address: p.email, code: wrong(code) })
+    const result = await verifyCode(deps, { ip: null, address: p.email, code })
     if (!result.ok) throw new Error('login failed')
     await getSession(deps, result.token)
     await signOut(deps, result.token)
