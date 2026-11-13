@@ -10,7 +10,10 @@ export default defineNuxtConfig({
   typescript: { strict: true },
   eslint: { config: { stylistic: true } },
   i18n: {
-    locales: [{ code: 'de', language: 'de-DE', file: 'de.json' }],
+    locales: [
+      { code: 'de', language: 'de-DE', file: 'de.json' },
+      { code: 'en', language: 'en-GB', file: 'en.json' },
+    ],
     defaultLocale: 'de',
     strategy: 'no_prefix',
     detectBrowserLanguage: false,

@@ -73,20 +73,28 @@ describe('derivePhase', () => {
 })
 
 describe('format', () => {
+  const at = (h: number, m: number) => zonedToInstant(local(2026, 7, 12, h, m), B)
   it('formats German 24h', () => {
-    const i = zonedToInstant(local(2026, 7, 12, 14, 30), B)
-    expect(formatDate(i, B)).toBe('12.07.2026')
-    expect(formatTime(i, B)).toBe('14:30')
-    expect(formatDateTime(i, B)).toBe('12.07.2026 14:30')
+    const i = at(14, 30)
+    expect(formatDate(i, B, 'de')).toBe('12.07.2026')
+    expect(formatTime(i, B, 'de')).toBe('14:30')
+    expect(formatDateTime(i, B, 'de')).toBe('12.07.2026 14:30')
   })
-  it('no AM/PM, midnight is 00:30', () => {
-    const i = zonedToInstant(local(2026, 7, 12, 0, 30), B)
-    expect(formatTime(i, B)).toBe('00:30')
-    expect(formatTime(i, B)).not.toMatch(/AM|PM/i)
+  it('formats English day-first 24h without comma', () => {
+    const i = at(14, 30)
+    expect(formatDate(i, B, 'en')).toBe('12/07/2026')
+    expect(formatTime(i, B, 'en')).toBe('14:30')
+    expect(formatDateTime(i, B, 'en')).toBe('12/07/2026 14:30')
+  })
+  it.each(['de', 'en'] as const)('no AM/PM, midnight is 00:30 (%s)', (locale) => {
+    const i = at(0, 30)
+    expect(formatTime(i, B, locale)).toBe('00:30')
+    expect(formatTime(i, B, locale)).not.toMatch(/AM|PM/i)
   })
   it('midnight crossing', () => {
-    const i = new Date(zonedToInstant(local(2026, 7, 12, 23, 30), B).getTime() + 3600_000)
-    expect(formatDateTime(i, B)).toBe('13.07.2026 00:30')
+    const i = new Date(at(23, 30).getTime() + 3600_000)
+    expect(formatDateTime(i, B, 'de')).toBe('13.07.2026 00:30')
+    expect(formatDateTime(i, B, 'en')).toBe('13/07/2026 00:30')
   })
 })
 
