@@ -109,8 +109,9 @@ Clean and functional; usability before looks.
 
 Passwordless via email address, which is the identity.
 
-- **Code as main path**: mail with a 6-digit code and a link. The helper installs the PWA, opens it, enters address and code (an installed iPhone PWA has storage separate from Safari, so a link opened in the browser does not sign in the app). The link is a supplement for browser users.
-- **Codes**: valid a few minutes, single use, locked after a few failed attempts. Mail link tracking off.
+- **Code as main path**: mail with an 8-character code and a link. The helper installs the PWA, opens it, enters address and code (an installed iPhone PWA has storage separate from Safari, so a link opened in the browser does not sign in the app). The link is a supplement for browser users and carries the same code (see Codes).
+- **Codes**: 8 characters from Crockford Base32 (`0-9`, `A-Z` without `I L O U`, 40 bits), shown in two groups (`K7QM-4TXD`); input ignores case, spaces and hyphens and reads `O` as `0` and `I`/`L` as `1`. Valid a few minutes, single use, locked after a few failed attempts, new-code requests limited per address. Stored only as an HMAC hash with a server secret, bound to the address, unique per `(address, hash)` while kept (a collision draws a new code), deleted after about 24 hours. The code is always verified together with the address, never alone. The link holds address and code in the URL fragment (`#`, never sent to the server or logged); opening it does not use the code up, the page submits it with a POST, so mail scanners that prefetch links cannot spend it. Mail link tracking off.
+- **Public pages**: landing page, login, code entry, imprint and privacy notice are reachable without a session; every other page and API route needs one.
 - **Session**: server-side, 30 days from the last interaction (timestamp updated at most hourly); a received push is not an interaction. Then the helper requests a new code.
 - **Managers can end single sessions** (e.g. lost phone).
 - **Names**: managers enter only emails; helpers enter their name at first login (until then the address is shown).
@@ -192,10 +193,10 @@ Figures from the providers as stated by the user (November 2026), not verified b
 
 Undecided. Figures from search results and third-party sites (November 2026), not verified on the providers' pages; check prices, limits and the data processing agreement first. All offer SMTP relay and need SPF/DKIM/DMARC on our domain.
 
-| | Brevo (FR) | Mailjet (Sinch) | Scaleway TEM (FR) |
-| --- | --- | --- | --- |
-| Free | 300/day, 9,000/month, all mail counts; Brevo logo on free plan (one source) | 200/day, 6,000/month | 300 mails once per organisation |
-| Beyond | Starter from $9/month, no daily limit (one source) | $9/month for 8,000, no daily limit | €0.25 per 1,000; new project capped at 10,000/month, raised on request after payment and identity check |
+|         | Brevo (FR) | Mailjet (Sinch) | Scaleway TEM (FR) |
+| ------- | ---------- | --- | --- |
+| Free    | 300/day, 9,000/month, all mail counts; Brevo logo on free plan (one source) | 200/day, 6,000/month | 300 mails once per organisation |
+| Beyond  | Starter from $9/month, no daily limit (one source) | $9/month for 8,000, no daily limit | €0.25 per 1,000; new project capped at 10,000/month, raised on request after payment and identity check |
 | Privacy | FR/DE (OVH), BE (Google Cloud); DPA in the terms; non-EU sub-processors possible (e.g. Cloudflare) | Frankfurt and Belgium on Google Cloud; DPA; SCCs; CLOUD Act criticism | location and DPA not checked |
 
 - Free Brevo/Mailjet cover login codes, but an invitation wave to 300 helpers exhausts the daily limit and crowds out codes.

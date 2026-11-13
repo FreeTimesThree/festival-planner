@@ -36,7 +36,7 @@ Routes are thin; business logic lives in services; the path prefix decides who m
 - **Overlap**: the service checks that a person has no overlapping slot under the person lock. An exclusion constraint on `assignment` (time range per person, `btree_gist`) is planned as a safety net. `btree_gist` is **not yet available on Uberspace** (announced by support); when the constraint comes, the slot's time range is copied onto the assignment and a slot move must update it.
 - **Default deny**: middleware requires a valid session for everything except `auth`.
 - **Checks per prefix**: `helper/` requires event membership and concerns only the person themselves; `manager/` also the manager flag, `owner/` the owner flag, `platform/` the platform admin. Owner implies manager implies helper.
-- **Handler wrapper** per role (`defineManagerHandler` etc.) makes the check visible in the route, not only in the middleware.
+- **Handler wrapper** per role (`defineManagerHandler` etc.) makes the check visible in the route, not only in the middleware. Routes without a session use `definePublicHandler` (with rate limit) and live only under `server/api/auth/`. Public pages are marked explicitly in the page meta; a test pins the list.
 - **Lock from slot start** applies only to the helper path; `manager/` can always change things. The server checks the slot start time, not the UI.
 
 ![Layer model of the application](./images/architecture_layers.svg)
@@ -87,7 +87,7 @@ Statuses: `concept` (managers fill the event with slots and stations), `ongoing`
 - **Validity**: 30 days from the last interaction; timestamp updated at most hourly. Session ID is renewed at login.
 - **No access/refresh token pair**: not needed while UI, API and PWA share one origin.
 - **CSRF**: `SameSite` plus an origin check on writing calls.
-- **Codes**: 6 digits, valid a few minutes, single use, locked after a few failures; new-code requests limited per address and IP.
+- **Codes**: 8 characters (Crockford Base32), valid a few minutes, single use, locked after a few failures; new-code requests limited per address and IP; verified only together with the address.
 
 ## Background jobs and UI
 
