@@ -18,4 +18,8 @@ export interface IdentityDeps {
   baseUrl: string
   /** Random bytes source (crypto in production, fixed in tests). */
   random: (n: number) => Uint8Array
+  /** Waits for the given milliseconds (`realSleep` in production, a fake in tests). */
+  sleep: (ms: number) => Promise<void>
 }
+
+export const realSleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))

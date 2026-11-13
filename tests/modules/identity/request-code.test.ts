@@ -5,7 +5,7 @@ import { loginCode, ownerAllowlist, person, platformAdmin } from '../../../serve
 import { ValidationError } from '#shared/errors'
 import { LOCALE } from '#shared/domain/locale'
 import { MAIL_PRIORITY, MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
-import { requestCode, TooManyRequestsError, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
+import { requestCode, settlePendingMail, TooManyRequestsError, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
 import { IDENTITY_LIMITS } from '#modules/identity/config'
 import { createRateLimiter, hashCode, normalizeCode } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
@@ -39,6 +39,7 @@ function setup(over: Partial<IdentityDeps> = {}, status: 'sent' | 'failed' = 'se
     limits: { ...IDENTITY_LIMITS },
     baseUrl: 'https://example.test',
     random: () => new Uint8Array(8).fill(++n),
+    sleep: async () => {},
     ...over,
   }
   return { deps, sent, advance(ms: number) {
@@ -72,12 +73,16 @@ describe('requestCode: known addresses', () => {
     if (kind === 'admin') await db.insert(platformAdmin).values({ email: address })
     const { deps, sent } = setup()
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
+    await settlePendingMail()
     expect(sent).toHaveLength(1)
+    await settlePendingMail()
     expect(sent[0]!.priority).toBe(MAIL_PRIORITY.IMMEDIATE)
+    await settlePendingMail()
     expect(sent[0]!.message.to).toBe(address)
     const all = await rows(address)
     expect(all).toHaveLength(1)
     const row = all[0]
+    await settlePendingMail()
     expect(row!.codeHash).toBe(hashCode(SECRET, address, codeOf(sent[0]!.message)))
     expect(row!.expiresAt.getTime()).toBe(T0.getTime() + IDENTITY_LIMITS.codeTtlMs)
   })
@@ -88,6 +93,7 @@ describe('requestCode: known addresses', () => {
     await createPerson(db, { email: plain })
     const { deps, sent } = setup()
     await requestCode(deps, { ip: null, address: `  ${base.toUpperCase()}+TAG@Example.TEST ` })
+    await settlePendingMail()
     expect(sent[0]!.message.to).toBe(plain)
     expect(await rows(plain)).toHaveLength(1)
   })
@@ -97,6 +103,7 @@ describe('requestCode: known addresses', () => {
     for (const address of ['', 'nope', 'a@', 'x'.repeat(260) + '@example.test']) {
       await expect(requestCode(deps, { ip: null, address })).rejects.toBeInstanceOf(ValidationError)
     }
+    await settlePendingMail()
     expect(sent).toHaveLength(0)
   })
 
@@ -119,6 +126,7 @@ describe('requestCode: unknown addresses', () => {
     const address = addr()
     const { deps, sent } = setup()
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
+    await settlePendingMail()
     expect(sent).toHaveLength(0)
     expect(await rows(address)).toHaveLength(0)
   })
@@ -145,9 +153,11 @@ describe('requestCode: limits', () => {
     expect(a.code).toBe(b.code)
     expect(a.retryAfterMs).toBe(50_000)
     expect(b.retryAfterMs).toBe(50_000)
+    await settlePendingMail()
     expect(sent).toHaveLength(1)
     advance(50_000)
     await requestCode(deps, { ip: null, address: known })
+    await settlePendingMail()
     expect(sent).toHaveLength(2)
   })
 
@@ -208,7 +218,9 @@ describe('requestCode: collisions and mail failures', () => {
     const all = await rows(address)
     expect(all).toHaveLength(2)
     expect(new Set(all.map(r => r.codeHash)).size).toBe(2)
+    await settlePendingMail()
     expect(sent).toHaveLength(2)
+    await settlePendingMail()
     expect(all.find(r => r.invalidatedAt === null)!.codeHash).toBe(hashCode(SECRET, address, codeOf(sent[1]!.message)))
   })
 
@@ -232,6 +244,7 @@ describe('requestCode: collisions and mail failures', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { deps } = setup({}, 'failed')
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
+    await settlePendingMail()
   })
 })
 
@@ -240,6 +253,7 @@ describe('requestCode: mail language', () => {
     const address = await setupFn()
     const { deps, sent } = setup()
     await requestCode(deps, { ip: null, address, locale })
+    await settlePendingMail()
     return sent[0]!.message.subject
   }
   const mk = async (loc: 'de' | 'en' | null, kind: 'person' | 'allow' | 'none') => {
@@ -270,12 +284,15 @@ describe('requestCode: no leaks', () => {
     const { deps, sent } = setup({}, 'failed')
     await requestCode(deps, { ip: null, address })
     await requestCode(deps, { ip: null, address: addr() })
+    await settlePendingMail()
     const text = logs.text()
     vi.restoreAllMocks()
+    await settlePendingMail()
     const code = codeOf(sent[0]!.message)
     expect(text).toContain('login code mail failed')
     expect(text).not.toContain(address)
     expect(text).not.toContain(code)
+    await settlePendingMail()
     expect(text).not.toContain(sent[0]!.message.text.match(/[0-9A-Z]{4}-[0-9A-Z]{4}/)![0])
   })
 })
@@ -288,10 +305,12 @@ describe('requestCode: fresh code and mail cap', () => {
     await requestCode(deps, { ip: null, address })
     advance(IDENTITY_LIMITS.minPauseMs)
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
+    await settlePendingMail()
     expect(sent).toHaveLength(1)
     const all = await rows(address)
     expect(all).toHaveLength(1)
     expect(all[0]!.invalidatedAt).toBeNull()
+    await settlePendingMail()
     const result = await verifyCode(deps, { ip: null, address, code: codeOf(sent[0]!.message) })
     expect(result.ok).toBe(true)
   })
@@ -303,9 +322,12 @@ describe('requestCode: fresh code and mail cap', () => {
     await requestCode(deps, { ip: null, address })
     advance(IDENTITY_LIMITS.freshCodeWindowMs)
     await requestCode(deps, { ip: null, address })
+    await settlePendingMail()
     expect(sent).toHaveLength(2)
+    await settlePendingMail()
     const old = await verifyCode(deps, { ip: null, address, code: codeOf(sent[0]!.message) })
     expect(old).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    await settlePendingMail()
     expect((await verifyCode(deps, { ip: null, address, code: codeOf(sent[1]!.message) })).ok).toBe(true)
   })
 
@@ -318,13 +340,16 @@ describe('requestCode: fresh code and mail cap', () => {
       await requestCode(deps, { ip: null, address })
       advance(step)
     }
+    await settlePendingMail()
     expect(sent).toHaveLength(3)
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
+    await settlePendingMail()
     expect(sent).toHaveLength(3)
     expect(await rows(address)).toHaveLength(3)
     // the first mail was at T0; its hour is over at T0 + 60 min
     advance(60 * MIN - 3 * step)
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
+    await settlePendingMail()
     expect(sent).toHaveLength(4)
   })
 
@@ -346,6 +371,7 @@ describe('requestCode: fresh code and mail cap', () => {
         return requestCode(deps, { ip: null, address })
       }))
       expect(results).toEqual(Array.from({ length: 10 }, () => ({ accepted: true })))
+      await settlePendingMail()
       expect(sent).toHaveLength(1)
       const all = await rows(address)
       expect(all).toHaveLength(1)
@@ -380,16 +406,19 @@ describe('requestCode: locale safety', () => {
     const mkFr = async () => (await db.insert(person).values({ email: addr(), locale: 'fr' as 'de' }).returning())[0]!.email
     const a = setup()
     await requestCode(a.deps, { ip: null, address: await mkFr(), locale: LOCALE.EN })
+    await settlePendingMail()
     expect(a.sent[0]!.message.subject).toBe('Your sign-in code')
 
     const b = setup()
     await requestCode(b.deps, { ip: null, address: await mkFr(), locale: 'toString' as 'de' })
+    await settlePendingMail()
     expect(b.sent[0]!.message.subject).toBe('Dein Anmeldecode')
 
     const known = addr()
     await createPerson(db, { email: known })
     const c = setup()
     await requestCode(c.deps, { ip: null, address: known, locale: 'toString' as 'de' })
+    await settlePendingMail()
     expect(c.sent[0]!.message.subject).toBe('Dein Anmeldecode')
   })
 })
@@ -401,8 +430,10 @@ describe('requestCode: neutral failures', () => {
     const logs = captureConsole()
     const { deps } = setup({ mailer: { send: () => Promise.reject(new TypeError(`smtp refused ${address}`)) } })
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
-    expect(logs.text()).toContain('login code request failed: TypeError')
+    await settlePendingMail()
+    expect(logs.text()).toContain('login code mail failed')
     expect(logs.text()).not.toContain(address)
+    expect(logs.text()).not.toContain('smtp refused')
   })
 
   it('a closed database connection on the known path answers accepted, like an unknown address', async () => {
@@ -424,5 +455,125 @@ describe('requestCode: neutral failures', () => {
     const address = addr()
     await requestCode(deps, { ip: null, address })
     await expect(requestCode(deps, { ip: null, address })).rejects.toBeInstanceOf(TooManyRequestsError)
+  })
+})
+
+describe('requestCode: mail is not awaited', () => {
+  it('resolves while the mailer never answers; the mail call was made and settles later', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const calls: MailMessage[] = []
+    let release!: () => void
+    const { deps } = setup({ mailer: { send: (m) => {
+      calls.push(m)
+      return new Promise((resolve) => {
+        release = () => resolve({ status: MAIL_STATUS.SENT })
+      })
+    } } })
+    expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.to).toBe(address)
+    // the never-answering send stays in the module-wide pending set: finish it so later tests can settle
+    release()
+    await settlePendingMail()
+  })
+
+  it('settlePendingMail waits for a slow send and then the mail is in the capture', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const sent: MailMessage[] = []
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { deps } = setup({ mailer: { send: async (m) => {
+      await gate
+      sent.push(m)
+      return { status: MAIL_STATUS.SENT }
+    } } })
+    await requestCode(deps, { ip: null, address })
+    expect(sent).toHaveLength(0)
+    const settled = settlePendingMail()
+    release()
+    await settled
+    expect(sent).toHaveLength(1)
+  })
+
+  it('a throwing mailer rejects neither requestCode nor settlePendingMail and logs no address', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const logs = captureConsole()
+    const { deps } = setup({ mailer: { send: () => {
+      throw new Error(`boom ${address}`)
+    } } })
+    await expect(requestCode(deps, { ip: null, address })).resolves.toEqual({ accepted: true })
+    await expect(settlePendingMail()).resolves.toBeUndefined()
+    expect(logs.text()).not.toContain(address)
+    expect(logs.text()).not.toContain('boom')
+  })
+})
+
+describe('requestCode: response time floor', () => {
+  const floor = IDENTITY_LIMITS.minResponseMs
+
+  /** Clock that advances by `workMs` on every read after the first, imitating work done by the request. */
+  function slowClock(workMs: number) {
+    let t = T0.getTime()
+    let first = true
+    return () => {
+      if (first) {
+        first = false
+        return new Date(t)
+      }
+      t += workMs
+      return new Date(t)
+    }
+  }
+
+  it('known and unknown addresses both sleep up to the floor', async () => {
+    const known = addr()
+    await createPerson(db, { email: known })
+    const sleeps: number[] = []
+    for (const address of [known, addr()]) {
+      const { deps } = setup({ sleep: async ms => void sleeps.push(ms) })
+      await requestCode(deps, { ip: null, address })
+    }
+    expect(sleeps).toEqual([floor, floor])
+  })
+
+  it('sleeps only the rest of the floor, and not at all when the work took longer', async () => {
+    const sleeps: number[] = []
+    const sleep = async (ms: number) => void sleeps.push(ms)
+    // unknown path reads the clock once more at the end: elapsed = workMs
+    await requestCode(setup({ clock: slowClock(100), sleep }).deps, { ip: null, address: addr() })
+    expect(sleeps).toEqual([floor - 100])
+    await requestCode(setup({ clock: slowClock(floor), sleep }).deps, { ip: null, address: addr() })
+    await requestCode(setup({ clock: slowClock(floor + 500), sleep }).deps, { ip: null, address: addr() })
+    expect(sleeps).toEqual([floor - 100])
+  })
+
+  it('pads the early exits and the neutral error path as well', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const sleeps: number[] = []
+    const { deps, advance } = setup({ sleep: async ms => void sleeps.push(ms) })
+    await requestCode(deps, { ip: null, address })
+    advance(IDENTITY_LIMITS.minPauseMs)
+    await requestCode(deps, { ip: null, address }) // fresh code exit
+    const closed = createTestDb(1)
+    await closed.$client.end()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await requestCode(setup({ db: closed, sleep: async ms => void sleeps.push(ms) }).deps, { ip: null, address })
+    expect(sleeps).toEqual([floor, floor, floor])
+  })
+
+  it('refusals and validation errors are not padded', async () => {
+    const sleeps: number[] = []
+    const { deps } = setup({ sleep: async ms => void sleeps.push(ms) })
+    const address = addr()
+    await requestCode(deps, { ip: null, address })
+    await expect(requestCode(deps, { ip: null, address })).rejects.toBeInstanceOf(TooManyRequestsError)
+    await expect(requestCode(deps, { ip: null, address: 'nope' })).rejects.toBeInstanceOf(ValidationError)
+    expect(sleeps).toHaveLength(1)
   })
 })

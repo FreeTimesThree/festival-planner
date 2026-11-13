@@ -256,6 +256,7 @@ describe('IDENTITY_LIMITS', () => {
       mailsPerAddressPerHour: 3,
       verifyFailuresPerIpPerHour: 30,
       requestsPerIpPerHour: 20,
+      minResponseMs: 300,
       sessionTtlMs: 30 * 86_400_000,
       sessionTouchIntervalMs: 3_600_000,
       codeRetentionMs: 86_400_000,

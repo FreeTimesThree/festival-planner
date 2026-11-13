@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { loginCode, ownerAllowlist, person, platformAdmin, session } from '../../../server/database/schema'
 import { MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
-import { getSession, requestCode, signOut, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
+import { getSession, requestCode, settlePendingMail, signOut, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
 import { IDENTITY_LIMITS } from '#modules/identity/config'
 import { createRateLimiter, hashCode, hashToken, normalizeCode } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
@@ -38,6 +38,7 @@ function setup(over: Partial<IdentityDeps> = {}) {
     limits: { ...IDENTITY_LIMITS },
     baseUrl: 'https://example.test',
     random: n => new Uint8Array(randomBytes(n)),
+    sleep: async () => {},
     ...over,
   }
   return {
@@ -49,6 +50,7 @@ function setup(over: Partial<IdentityDeps> = {}) {
     /** Runs requestCode and returns the canonical code from the captured mail. */
     async request(address: string) {
       await requestCode(deps, { ip: null, address })
+      await settlePendingMail()
       return normalizeCode(/[0-9A-Z]{4}-[0-9A-Z]{4}/.exec(sent.at(-1)!.text)![0])!
     },
   }

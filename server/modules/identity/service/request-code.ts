@@ -1,13 +1,14 @@
 import { DEFAULT_LOCALE, isLocale, type Locale } from '#shared/domain/locale'
 import { normalizeAddress } from '#shared/schemas/address'
 import { ValidationError } from '#shared/errors'
-import { buildLoginCodeMail, MAIL_PRIORITY, MAIL_STATUS } from '#modules/messaging'
+import { buildLoginCodeMail, MAIL_PRIORITY, MAIL_STATUS, type MailMessage } from '#modules/messaging'
 import { codeFromBytes, formatCode, hashCode, ipLimiterKey, TooManyRequestsError } from '../entities'
 import { findKnownAddress, hasOpenCodeCreatedSince, insertLoginCode, invalidateOpenCodes, lockAddress } from '../outbound'
 import type { IdentityDeps } from './deps'
 
 const HOUR_MS = 60 * 60_000
 const MAX_DRAWS = 5
+const DUMMY_CODE = '00000000'
 
 /** `ip` is required: `null` skips the per-IP limit and is meant only for tests and scripts. */
 export interface RequestCodeInput { address: string, ip: string | null, locale?: Locale }
@@ -31,6 +32,31 @@ function enforceLimits(deps: IdentityDeps, address: string, ip: string | null): 
   }
 }
 
+/** Sends scheduled but not yet settled; see `settlePendingMail`. */
+const pendingMail = new Set<Promise<void>>()
+
+/**
+ * Sends the mail without making the caller wait for SMTP. The promise never rejects: errors are
+ * logged with a fixed text (neither address nor message, both could contain the address).
+ */
+function scheduleMail(deps: IdentityDeps, mail: MailMessage): void {
+  const task: Promise<void> = (async () => {
+    try {
+      const result = await deps.mailer.send(mail, { priority: MAIL_PRIORITY.IMMEDIATE })
+      if (result.status === MAIL_STATUS.FAILED) console.warn('login code mail failed')
+    }
+    catch {
+      console.warn('login code mail failed')
+    }
+  })().finally(() => pendingMail.delete(task))
+  pendingMail.add(task)
+}
+
+/** Resolves when all mails scheduled before the call have settled. Never rejects. For tests and graceful shutdown. */
+export async function settlePendingMail(): Promise<void> {
+  await Promise.allSettled([...pendingMail])
+}
+
 /** Known person locale if valid, else the request locale if valid, else the default. */
 function mailLocale(stored: unknown, requested: unknown): Locale {
   if (isLocale(stored)) return stored
@@ -44,7 +70,11 @@ function mailLocale(stored: unknown, requested: unknown): Locale {
  */
 async function issueCode(deps: IdentityDeps, address: string, requestLocale: unknown): Promise<void> {
   const known = await findKnownAddress(deps.db, address)
-  if (!known.known) return
+  if (!known.known) {
+    // Same CPU work as the known path, result unused.
+    hashCode(deps.secret, address, DUMMY_CODE)
+    return
+  }
 
   const code = await deps.db.transaction(async (tx) => {
     await lockAddress(tx, address)
@@ -69,25 +99,24 @@ async function issueCode(deps: IdentityDeps, address: string, requestLocale: unk
   })
   if (code === null) return
 
-  const mail = buildLoginCodeMail({
+  scheduleMail(deps, buildLoginCodeMail({
     to: address,
     code: formatCode(code),
     baseUrl: deps.baseUrl,
     locale: mailLocale(known.locale, requestLocale),
     validMinutes: Math.round(deps.limits.codeTtlMs / 60_000),
-  })
-  const result = await deps.mailer.send(mail, { priority: MAIL_PRIORITY.IMMEDIATE })
-  // Only a fixed text: the mailer's reason could contain the address.
-  if (result.status === MAIL_STATUS.FAILED) console.warn('login code mail failed')
+  }))
 }
 
 export async function requestCode(deps: IdentityDeps, input: RequestCodeInput): Promise<{ accepted: true }> {
+  const startedAt = deps.clock()
   const address = normalizeAddress(input.address)
   if (!address) {
     throw new ValidationError([{ code: 'custom', path: ['address'], message: 'invalid_address', input: input.address }])
   }
   enforceLimits(deps, address, input.ip)
 
+  // From here on every path (known, unknown, early exits, neutral error) is padded in one place below.
   try {
     await issueCode(deps, address, input.locale)
   }
@@ -96,5 +125,7 @@ export async function requestCode(deps: IdentityDeps, input: RequestCodeInput): 
     // only: messages of database and mail errors can contain the address.
     console.warn(`login code request failed: ${error instanceof Error ? error.constructor.name : 'unknown error'}`)
   }
+  const remaining = deps.limits.minResponseMs - (deps.clock().getTime() - startedAt.getTime())
+  if (remaining > 0) await deps.sleep(remaining)
   return { accepted: true }
 }

@@ -11,6 +11,8 @@ export const IDENTITY_LIMITS = {
   /** Failed verifications per IP per hour before every attempt from it is refused. */
   verifyFailuresPerIpPerHour: 30,
   requestsPerIpPerHour: 20,
+  /** Floor for the request-code response time, so known and unknown addresses answer alike. */
+  minResponseMs: 300,
   sessionTtlMs: 30 * 24 * 60 * 60_000,
   sessionTouchIntervalMs: 60 * 60_000,
   codeRetentionMs: 24 * 60 * 60_000,
