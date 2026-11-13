@@ -1,0 +1,271 @@
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { loginCode, ownerAllowlist, platformAdmin } from '../../../server/database/schema'
+import { ValidationError } from '#shared/errors'
+import { LOCALE } from '#shared/domain/locale'
+import { MAIL_PRIORITY, MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
+import { requestCode, TooManyRequestsError, type IdentityDeps } from '#modules/identity'
+import { IDENTITY_LIMITS } from '#modules/identity/config'
+import { createRateLimiter, hashCode, normalizeCode } from '#modules/identity/entities'
+import { createTestDb } from '../../helpers/db'
+import { createPerson } from '../../helpers/factories'
+
+const db = createTestDb()
+afterAll(() => db.$client.end())
+afterEach(() => vi.restoreAllMocks())
+
+const SECRET = 'test-secret'
+const T0 = new Date('2026-06-01T12:00:00Z')
+const MIN = 60_000
+const addr = () => `${randomUUID()}@example.test`
+
+function setup(over: Partial<IdentityDeps> = {}, status: 'sent' | 'failed' = 'sent') {
+  let now = T0
+  const sent: { message: MailMessage, priority: string }[] = []
+  const mailer: Mailer = {
+    async send(message, { priority }) {
+      sent.push({ message, priority })
+      return { status: status === 'sent' ? MAIL_STATUS.SENT : MAIL_STATUS.FAILED, reason: 'smtp down' }
+    },
+  }
+  let n = 0
+  const deps: IdentityDeps = {
+    db,
+    clock: () => now,
+    mailer,
+    limiter: createRateLimiter(() => now),
+    secret: SECRET,
+    limits: { ...IDENTITY_LIMITS },
+    baseUrl: 'https://example.test',
+    random: () => new Uint8Array(8).fill(++n),
+    ...over,
+  }
+  return { deps, sent, advance(ms: number) {
+    now = new Date(now.getTime() + ms)
+  } }
+}
+
+const rows = (address: string) => db.select().from(loginCode).where(eq(loginCode.address, address))
+const codeOf = (m: MailMessage) => normalizeCode(/[0-9A-Z]{4}-[0-9A-Z]{4}/.exec(m.text)![0])!
+
+describe('requestCode: known addresses', () => {
+  it.each(['person', 'allowlist', 'admin'])('sends one immediate mail for %s', async (kind) => {
+    const address = addr()
+    if (kind === 'person') await createPerson(db, { email: address })
+    if (kind === 'allowlist') await db.insert(ownerAllowlist).values({ email: address })
+    if (kind === 'admin') await db.insert(platformAdmin).values({ email: address })
+    const { deps, sent } = setup()
+    expect(await requestCode(deps, { address })).toEqual({ accepted: true })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.priority).toBe(MAIL_PRIORITY.IMMEDIATE)
+    expect(sent[0]!.message.to).toBe(address)
+    const all = await rows(address)
+    expect(all).toHaveLength(1)
+    const row = all[0]
+    expect(row!.codeHash).toBe(hashCode(SECRET, address, codeOf(sent[0]!.message)))
+    expect(row!.expiresAt.getTime()).toBe(T0.getTime() + IDENTITY_LIMITS.codeTtlMs)
+  })
+
+  it('normalises address variants', async () => {
+    const base = randomUUID()
+    const plain = `${base}+tag@example.test`
+    await createPerson(db, { email: plain })
+    const { deps, sent } = setup()
+    await requestCode(deps, { address: `  ${base.toUpperCase()}+TAG@Example.TEST ` })
+    expect(sent[0]!.message.to).toBe(plain)
+    expect(await rows(plain)).toHaveLength(1)
+  })
+
+  it('invalid addresses throw ValidationError', async () => {
+    const { deps, sent } = setup()
+    for (const address of ['', 'nope', 'a@', 'x'.repeat(260) + '@example.test']) {
+      await expect(requestCode(deps, { address })).rejects.toBeInstanceOf(ValidationError)
+    }
+    expect(sent).toHaveLength(0)
+  })
+
+  it('a second request invalidates the first code', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const { deps, advance } = setup()
+    await requestCode(deps, { address })
+    advance(2 * MIN)
+    await requestCode(deps, { address })
+    const all = await rows(address)
+    expect(all).toHaveLength(2)
+    expect(all.filter(r => r.invalidatedAt === null)).toHaveLength(1)
+    expect(all.filter(r => r.invalidatedAt !== null)).toHaveLength(1)
+  })
+})
+
+describe('requestCode: unknown addresses', () => {
+  it('returns the same, sends nothing, writes nothing', async () => {
+    const address = addr()
+    const { deps, sent } = setup()
+    expect(await requestCode(deps, { address })).toEqual({ accepted: true })
+    expect(sent).toHaveLength(0)
+    expect(await rows(address)).toHaveLength(0)
+  })
+})
+
+describe('requestCode: limits', () => {
+  async function refusal(promise: Promise<unknown>) {
+    const e = await promise.then(() => null, (err: unknown) => err)
+    expect(e).toBeInstanceOf(TooManyRequestsError)
+    return e as TooManyRequestsError
+  }
+
+  it('pause: same refusal for known and unknown, allowed again after the window', async () => {
+    const known = addr()
+    const unknown = addr()
+    await createPerson(db, { email: known })
+    const { deps, advance, sent } = setup()
+    await requestCode(deps, { address: known })
+    await requestCode(deps, { address: unknown })
+    advance(10_000)
+    const a = await refusal(requestCode(deps, { address: known }))
+    const b = await refusal(requestCode(deps, { address: unknown }))
+    expect(a.code).toBe(b.code)
+    expect(a.retryAfterMs).toBe(50_000)
+    expect(b.retryAfterMs).toBe(50_000)
+    expect(sent).toHaveLength(1)
+    advance(50_000)
+    await requestCode(deps, { address: known })
+    expect(sent).toHaveLength(2)
+  })
+
+  it('hourly: the 13th request is refused, for known and unknown alike', async () => {
+    for (const isKnown of [true, false]) {
+      const address = addr()
+      if (isKnown) await createPerson(db, { email: address })
+      const { deps, advance } = setup()
+      for (let i = 0; i < 12; i++) {
+        await requestCode(deps, { address })
+        advance(MIN + 1)
+      }
+      const e = await refusal(requestCode(deps, { address }))
+      expect(e.retryAfterMs).toBeGreaterThan(0)
+      expect(e.retryAfterMs).toBeLessThanOrEqual(60 * MIN)
+      advance(e.retryAfterMs)
+      await requestCode(deps, { address })
+    }
+  })
+
+  it('IP: the 21st request from one IP is refused', async () => {
+    const { deps } = setup()
+    for (let i = 0; i < 20; i++) await requestCode(deps, { address: addr(), ip: '1.2.3.4' })
+    await refusal(requestCode(deps, { address: addr(), ip: '1.2.3.4' }))
+    await requestCode(deps, { address: addr(), ip: '1.2.3.5' })
+    await requestCode(deps, { address: addr() })
+  })
+
+  it('an IP refusal does not burn the address budget', async () => {
+    const address = addr()
+    const { deps } = setup({ limits: { ...IDENTITY_LIMITS, requestsPerIpPerHour: 1 } })
+    await requestCode(deps, { address: addr(), ip: '9.9.9.9' })
+    await refusal(requestCode(deps, { address, ip: '9.9.9.9' }))
+    await requestCode(deps, { address, ip: '9.9.9.8' })
+  })
+
+  it('honours injected limits', async () => {
+    const address = addr()
+    const { deps, advance } = setup({ limits: { ...IDENTITY_LIMITS, minPauseMs: 1000, requestsPerAddressPerHour: 2 } })
+    await requestCode(deps, { address })
+    advance(1000)
+    await requestCode(deps, { address })
+    advance(1000)
+    await refusal(requestCode(deps, { address }))
+  })
+})
+
+describe('requestCode: collisions and mail failures', () => {
+  it('draws again when the hash exists', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const draws = [new Uint8Array(8).fill(1), new Uint8Array(8).fill(1), new Uint8Array(8).fill(2)]
+    const { deps, advance, sent } = setup({ random: () => draws.shift() ?? new Uint8Array(8).fill(9) })
+    await requestCode(deps, { address })
+    advance(2 * MIN)
+    await requestCode(deps, { address })
+    // first call used draw 1, second call collided with it (even though invalidated) and used draw 2
+    const all = await rows(address)
+    expect(all).toHaveLength(2)
+    expect(new Set(all.map(r => r.codeHash)).size).toBe(2)
+    expect(sent).toHaveLength(2)
+    expect(all.find(r => r.invalidatedAt === null)!.codeHash).toBe(hashCode(SECRET, address, codeOf(sent[1]!.message)))
+  })
+
+  it('gives up after five collisions', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const { deps, advance } = setup({ random: () => new Uint8Array(8).fill(1) })
+    await requestCode(deps, { address })
+    advance(2 * MIN)
+    await expect(requestCode(deps, { address })).rejects.toThrow(/no free code/)
+    // the transaction rolled back: the first code is still open
+    expect((await rows(address)).filter(r => r.invalidatedAt === null)).toHaveLength(1)
+  })
+
+  it('a failed mail still answers accepted', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { deps } = setup({}, 'failed')
+    expect(await requestCode(deps, { address })).toEqual({ accepted: true })
+  })
+})
+
+describe('requestCode: mail language', () => {
+  const subjectOf = async (setupFn: () => Promise<string>, locale?: 'de' | 'en') => {
+    const address = await setupFn()
+    const { deps, sent } = setup()
+    await requestCode(deps, { address, locale })
+    return sent[0]!.message.subject
+  }
+  const mk = async (loc: 'de' | 'en' | null, kind: 'person' | 'allow' | 'none') => {
+    const address = addr()
+    if (kind === 'person') await createPerson(db, { email: address, locale: loc })
+    else await db.insert(ownerAllowlist).values({ email: address })
+    return address
+  }
+
+  it('uses person locale, then request locale, then German', async () => {
+    const en = await subjectOf(() => mk(LOCALE.EN, 'person'), LOCALE.DE)
+    const de = await subjectOf(() => mk(LOCALE.DE, 'person'), LOCALE.EN)
+    expect(en).not.toBe(de)
+    expect(await subjectOf(() => mk(null, 'person'), LOCALE.EN)).toBe(en)
+    expect(await subjectOf(() => mk(null, 'person'), LOCALE.DE)).toBe(de)
+    expect(await subjectOf(() => mk(null, 'allow'), LOCALE.EN)).toBe(en)
+    expect(await subjectOf(() => mk(null, 'allow'), LOCALE.DE)).toBe(de)
+    expect(await subjectOf(() => mk(null, 'allow'))).toBe(de)
+    expect(await subjectOf(() => mk(null, 'person'))).toBe(de)
+  })
+})
+
+describe('requestCode: no leaks', () => {
+  it('writes neither address nor code to stdout or stderr', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const out: string[] = []
+    const spies = [
+      vi.spyOn(process.stdout, 'write').mockImplementation((c: unknown) => {
+        out.push(String(c))
+        return true
+      }),
+      vi.spyOn(process.stderr, 'write').mockImplementation((c: unknown) => {
+        out.push(String(c))
+        return true
+      }),
+    ]
+    const { deps, sent } = setup({}, 'failed')
+    await requestCode(deps, { address })
+    await requestCode(deps, { address: addr() })
+    spies.forEach(s => s.mockRestore())
+    const code = codeOf(sent[0]!.message)
+    const text = out.join('')
+    expect(text).not.toContain(address)
+    expect(text).not.toContain(code)
+    expect(text).not.toContain(sent[0]!.message.text.match(/[0-9A-Z]{4}-[0-9A-Z]{4}/)![0])
+  })
+})
