@@ -1,0 +1,20 @@
+import nodemailer from 'nodemailer'
+import { MAIL_STATUS, type Mailer } from '../entities'
+
+export type SmtpTransport = { sendMail(options: { from: string, to: string, subject: string, text: string }): Promise<unknown> }
+
+/** SMTP via nodemailer; pass `transport` to inject one (tests use nodemailer's JSON transport). */
+export function createSmtpMailer(options: { url: string, from: string, transport?: SmtpTransport }): Mailer {
+  const transport = options.transport ?? nodemailer.createTransport(options.url)
+  return {
+    async send(message) {
+      try {
+        await transport.sendMail({ from: options.from, to: message.to, subject: message.subject, text: message.text })
+        return { status: MAIL_STATUS.SENT }
+      }
+      catch {
+        return { status: MAIL_STATUS.FAILED, reason: 'transport_error' }
+      }
+    },
+  }
+}
