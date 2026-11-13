@@ -13,3 +13,4 @@ node_modules
 .output
 .env
 public/licenses.html
+.data/
