@@ -16,7 +16,7 @@ import {
 import { OverlapError, SlotNotFoundError, SlotStartedError, signUp } from '#modules/assignments'
 import { deleteSlot, SlotChangeConflictError, SlotHasAssignmentsError, updateSlot } from '#modules/slots'
 
-const POOL_SIZE = 15
+const POOL_SIZE = 8
 const ROUNDS = 20
 
 let db: ReturnType<typeof createTestDb>

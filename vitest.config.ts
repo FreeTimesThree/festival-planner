@@ -16,6 +16,9 @@ const zones = [
 
 export default defineConfig({
   test: {
+    // Connection budget (see tests/helpers/db.ts): at most 4 test files run at once, so the peak stays
+    // around 35 database connections instead of ~60 with one worker per core; the run takes ~4 s longer.
+    maxWorkers: 4,
     projects: zones.map(({ name, tz }) => ({
       resolve: { alias },
       test: {

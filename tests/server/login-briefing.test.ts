@@ -20,7 +20,7 @@ import { createEvent, createMember } from '../helpers/factories'
 import { createHttpHarness } from '../helpers/http'
 import { createMailbox } from '../helpers/mail'
 
-const db = createTestDb(15)
+const db = createTestDb(8)
 const ORIGIN = 'http://localhost:3000'
 const MIN = 60_000
 const BATCH = 25

@@ -12,7 +12,7 @@ import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
 import { createRecordingSignals } from '../../helpers/signals'
 
-const POOL_SIZE = 15
+const POOL_SIZE = 10
 const ROUNDS = 20
 const SECRET = 'test-secret'
 const T0 = new Date('2026-06-01T12:00:00Z')

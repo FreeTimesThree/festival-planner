@@ -11,7 +11,7 @@ import { createTestDb } from '../../helpers/db'
 import { AlreadySignedUpError, OverlapError, signUp, StationFullError } from '#modules/assignments'
 import { listSlotsWithPhase } from '#modules/slots'
 
-const POOL_SIZE = 20
+const POOL_SIZE = 8
 const MAX_DURATION_MS = 60_000
 
 let db: ReturnType<typeof createTestDb>

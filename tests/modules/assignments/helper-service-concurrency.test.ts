@@ -16,7 +16,7 @@ import {
 } from '../../helpers/factories'
 import { changeStation, OverlapError, signUp, StationFullError } from '#modules/assignments'
 
-const POOL_SIZE = 15
+const POOL_SIZE = 10
 const ROUNDS = 20
 
 let db: ReturnType<typeof createTestDb>

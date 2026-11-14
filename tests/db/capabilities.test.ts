@@ -5,7 +5,7 @@ import { createTestPool } from '../helpers/db'
 let pool: pg.Pool
 
 beforeAll(() => {
-  pool = createTestPool(15)
+  pool = createTestPool(10)
 })
 
 afterAll(async () => {
