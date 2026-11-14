@@ -23,11 +23,11 @@ note over P, A
 end note
 
 P -> A : open app, enter email address
-A -> M : send 6-digit code (and link)
+A -> M : send 8-character code (and link)
 M --> P : mail
-P -> A : enter code
+P -> A : enter code (or open link and confirm)
 alt code valid
-  A --> P : session (30 days sliding)
+  A --> P : session (30 days sliding, 90 days at most)
   opt first login
     P -> A : enter name
     P -> A : enable push, send test message

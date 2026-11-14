@@ -15,18 +15,28 @@ entity owner_allowlist {
   *email
 }
 
+entity platform_admin {
+  *email
+}
+
 entity person {
   *id
   --
   *email <<unique>>
   name <<empty until first login>>
+  locale <<de | en, empty until chosen>>
 }
 
-entity credential {
+entity login_code {
   *id
   --
-  *person_id
-  *kind <<email code, later passkey>>
+  *address
+  *code_hash
+  *expires_at
+  *attempts
+  consumed_at
+  invalidated_at
+  *created_at
 }
 
 entity session {
@@ -34,6 +44,7 @@ entity session {
   --
   *person_id
   *token_hash
+  *created_at
   *last_active_at
 }
 
@@ -148,7 +159,6 @@ entity helper_pool {
   last_participation
 }
 
-person ||--o{ credential
 person ||--o{ session
 person ||--o{ membership
 person ||--o{ assignment
@@ -204,5 +214,17 @@ end note
 note bottom of helper_pool
   Only with consent,
   deleted after 24 months (deferred).
+end note
+
+note bottom of login_code
+  Only an HMAC hash of the code is stored.
+  No foreign key: the person may not exist yet.
+  Unique per address and hash.
+end note
+
+note bottom of session
+  Only a hash of the token is stored.
+  No IP, no user agent.
+  Sliding 30 days from last activity, at most 90 days after sign-in.
 end note
 @enduml
