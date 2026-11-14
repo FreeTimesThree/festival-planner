@@ -11,6 +11,7 @@ import {
 import { ValidationError } from '#shared/errors'
 import { createTestDb } from '../../helpers/db'
 import { createEvent, createMember, createPerson } from '../../helpers/factories'
+import { createRecordingSignals } from '../../helpers/signals'
 
 const db = createTestDb()
 afterAll(() => db.$client.end())
@@ -33,6 +34,7 @@ function setup() {
     clock: () => T0,
     mailer,
     limiter: createRateLimiter(() => T0),
+    signals: createRecordingSignals(),
     secret: 'test-secret',
     limits: { ...IDENTITY_LIMITS },
     baseUrl: 'https://example.test',

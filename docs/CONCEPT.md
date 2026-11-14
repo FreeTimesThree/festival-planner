@@ -126,6 +126,7 @@ Personal data is deleted automatically after archiving; only people who explicit
 - **Deletion period**: after the owner archives, all personal data (sign-ups, messages, sessions, helper data) is deleted after a fixed period (proposal: 30 days). Only anonymous statistics remain (slots, helpers, staffing level).
 - **Helpers can delete their account** any time.
 - **Pool with consent**: checkbox "ask me again next year" in profile and invitation mail, off by default. Only consenting people stay with email and name; the owner can "invite last year's helpers" (invitation has an opt-out link). Withdrawal deletes the entry immediately; maximum 24 months after the last event.
+- **Logs**: contain no IP addresses, e-mail addresses or names.
 - **Controller**: the pool belongs to the owner who created the event, not the platform; last year's managers have no access unless wanted. Clarify with someone who knows GDPR before the beta's privacy policy.
 
 ## Data model

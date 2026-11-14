@@ -2,7 +2,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { defineEventHandler, type H3Event } from 'h3'
 import { IDENTITY_LIMITS } from '#modules/identity'
 import { ConfigError, readAuthConfig } from '../../server/utils/auth-config'
-import { buildAppRuntime, getAppDeps, getAppRuntime, setAppRuntimeForTests, startPurgeJob } from '../../server/utils/app-deps'
+import { buildAppRuntime, getAppDeps, getAppRuntime, setAppRuntimeForTests, startPurgeJob, startSignalsSummary } from '../../server/utils/app-deps'
 import { clientIp } from '../../server/utils/client-ip'
 import { resolveRequestLocale } from '../../server/utils/request-locale'
 import { clearSessionCookie, setSessionCookie } from '../../server/utils/session-cookie'
@@ -220,7 +220,7 @@ describe('composition root', () => {
     expect(deps.limits).toEqual({ ...IDENTITY_LIMITS, requestsPerIpPerHour: 600, verifyFailuresPerIpPerHour: 250 })
   })
 
-  it('is memoised and starts the purge job once, with an unreferenced timer', () => {
+  it('is memoised and starts the purge job and the signals summary once, with unreferenced timers', () => {
     vi.stubEnv('AUTH_SECRET', SECRET)
     vi.stubEnv('APP_BASE_URL', 'http://localhost:3000')
     vi.stubEnv('TRUST_PROXY', 'false')
@@ -231,8 +231,9 @@ describe('composition root', () => {
     expect(getAppDeps()).toBe(getAppDeps())
     expect(getAppRuntime().deps).toBe(getAppDeps())
     const hourly = spy.mock.calls.map((c, i) => ({ ms: c[1], timer: spy.mock.results[i]!.value as NodeJS.Timeout })).filter(c => c.ms === 3_600_000)
-    expect(hourly).toHaveLength(1)
-    expect(hourly[0]!.timer.hasRef()).toBe(false)
+    // purge job and signals summary, each started once
+    expect(hourly).toHaveLength(2)
+    expect(hourly.every(h => !h.timer.hasRef())).toBe(true)
     expect(purgeExpiredMock).toHaveBeenCalledTimes(1)
   })
 
@@ -246,6 +247,38 @@ describe('composition root', () => {
       await vi.advanceTimersByTimeAsync(1000)
       expect(purge).toHaveBeenCalledTimes(2)
       expect(JSON.stringify(err.mock.calls)).not.toContain('person@example.test')
+      expect(timer.hasRef()).toBe(false)
+      clearInterval(timer)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('signals wiring', () => {
+  it('builds signals that warn through console.warn with a fixed line', () => {
+    vi.spyOn(globalThis, 'setInterval')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { deps } = buildAppRuntime(env())
+    for (let i = 0; i < 3; i++) deps.signals.record('code_locked', '203.0.113.7')
+    expect(warn).toHaveBeenCalledWith('login abuse signal: code_locked=3 distinct_sources=1 top_source_failures=3 window=10min')
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('203.0.113.7')
+  })
+
+  it('startSignalsSummary logs hourly, only when a count is above zero, on an unreferenced timer', async () => {
+    vi.useFakeTimers()
+    try {
+      const log = vi.fn()
+      const counts = { code_locked: 0, code_expired: 0, verify_ip_limited: 0, request_limited: 0, mail_cap_reached: 0, request_error: 0 }
+      const summary = vi.fn(() => ({ counts: { ...counts }, distinctSources: 0, topSourceFailures: 0 }))
+      const timer = startSignalsSummary({ summary }, log, 1000)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(log).not.toHaveBeenCalled()
+      counts.code_expired = 2
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(log).toHaveBeenCalledTimes(1)
+      expect(log.mock.calls[0]![0]).toBe('login signals last hour: code_locked=0 code_expired=2 verify_ip_limited=0 request_limited=0 mail_cap_reached=0 request_error=0 distinct_sources=0 top_source_failures=0')
       expect(timer.hasRef()).toBe(false)
       clearInterval(timer)
     }

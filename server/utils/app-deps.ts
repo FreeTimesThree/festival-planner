@@ -1,5 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { createRateLimiter, IDENTITY_LIMITS, purgeExpired, realSleep, type IdentityDeps } from '#modules/identity'
+import {
+  ABUSE_THRESHOLDS, createAbuseSignals, createRateLimiter, formatSignalsSummary, IDENTITY_LIMITS, purgeExpired, realSleep,
+  type AbuseSignals, type IdentityDeps,
+} from '#modules/identity'
 import { createMailer } from '#modules/messaging'
 import { createDb } from '../database'
 import { createPool } from '../database/client'
@@ -15,6 +18,7 @@ export interface AppRuntime {
 }
 
 const PURGE_INTERVAL_MS = 60 * 60_000
+const SUMMARY_INTERVAL_MS = 60 * 60_000
 
 /**
  * Purges expired codes and sessions once now and then hourly, until the job model is decided.
@@ -32,7 +36,22 @@ export function startPurgeJob(
   return setInterval(run, intervalMs).unref()
 }
 
-/** Composition root: builds the production dependencies from the environment and starts the purge job. */
+/**
+ * Logs the counters of the last hour once per hour, only when at least one is above zero.
+ * Unreferenced timer, like the purge job. The line carries counters only.
+ */
+export function startSignalsSummary(
+  signals: Pick<AbuseSignals, 'summary'>,
+  log: (line: string) => void = line => console.warn(line),
+  intervalMs = SUMMARY_INTERVAL_MS,
+): NodeJS.Timeout {
+  return setInterval(() => {
+    const summary = signals.summary()
+    if (Object.values(summary.counts).some(count => count > 0)) log(formatSignalsSummary(summary))
+  }, intervalMs).unref()
+}
+
+/** Composition root: builds the production dependencies from the environment and starts the purge job and the hourly signals summary. */
 export function buildAppRuntime(env: Record<string, string | undefined>): AppRuntime {
   const config = readAuthConfig(env)
   const clock = () => new Date()
@@ -41,6 +60,7 @@ export function buildAppRuntime(env: Record<string, string | undefined>): AppRun
     clock,
     mailer: createMailer(config.mail),
     limiter: createRateLimiter(clock),
+    signals: createAbuseSignals({ now: clock, log: line => console.warn(line), thresholds: ABUSE_THRESHOLDS }),
     secret: config.secret,
     limits: { ...IDENTITY_LIMITS, ...config.limitOverrides },
     baseUrl: config.baseUrl,
@@ -48,6 +68,7 @@ export function buildAppRuntime(env: Record<string, string | undefined>): AppRun
     sleep: realSleep,
   }
   startPurgeJob(deps)
+  startSignalsSummary(deps.signals)
   return {
     deps,
     config: { baseUrl: config.baseUrl, secureCookies: config.secureCookies, trustProxy: config.trustProxy },

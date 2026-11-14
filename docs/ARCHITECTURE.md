@@ -88,6 +88,7 @@ Statuses: `concept` (managers fill the event with slots and stations), `ongoing`
 - **No access/refresh token pair**: not needed while UI, API and PWA share one origin.
 - **CSRF**: `SameSite` plus an origin check on writing calls.
 - **Codes**: 8 characters (Crockford Base32), valid 5 minutes, single use, locked after 5 failures; new-code requests limited per address and IP; verified only together with the address. `login_code` uses a row lock (`FOR UPDATE`) on the newest open code, so parallel guesses are counted one after another.
+- **Login signals**: login limits and aggregated in-memory counters write only fixed warning lines without identifiers (counts, number of distinct sources, busiest source); nothing is stored. The platform admin can list affected addresses from `login_code` with `pnpm admin:login-report [--hours N]`.
 
 ## Background jobs and UI
 

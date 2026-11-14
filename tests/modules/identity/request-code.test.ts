@@ -5,11 +5,12 @@ import { loginCode, ownerAllowlist, person, platformAdmin } from '../../../serve
 import { ValidationError } from '#shared/errors'
 import { LOCALE } from '#shared/domain/locale'
 import { MAIL_PRIORITY, MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
-import { requestCode, settlePendingMail, TooManyRequestsError, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
+import { ABUSE_SIGNAL, requestCode, settlePendingMail, TooManyRequestsError, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
 import { IDENTITY_LIMITS } from '#modules/identity/config'
-import { createRateLimiter, hashCode, normalizeCode } from '#modules/identity/entities'
+import { createRateLimiter, hashCode, ipLimiterKey, normalizeCode } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
+import { createRecordingSignals } from '../../helpers/signals'
 
 const db = createTestDb()
 afterAll(() => db.$client.end())
@@ -35,6 +36,7 @@ function setup(over: Partial<IdentityDeps> = {}, status: 'sent' | 'failed' = 'se
     clock: () => now,
     mailer,
     limiter: createRateLimiter(() => now),
+    signals: createRecordingSignals(),
     secret: SECRET,
     limits: { ...IDENTITY_LIMITS },
     baseUrl: 'https://example.test',
@@ -576,5 +578,87 @@ describe('requestCode: response time floor', () => {
     await expect(requestCode(deps, { ip: null, address })).rejects.toBeInstanceOf(TooManyRequestsError)
     await expect(requestCode(deps, { ip: null, address: 'nope' })).rejects.toBeInstanceOf(ValidationError)
     expect(sleeps).toHaveLength(1)
+  })
+})
+
+describe('requestCode: abuse signals', () => {
+  const refused = (p: Promise<unknown>) => p.then(() => 'ok', (e: unknown) => (e instanceof TooManyRequestsError ? 'refused' : 'other'))
+
+  it('a normal request records nothing', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const signals = createRecordingSignals()
+    await requestCode(setup({ signals }).deps, { ip: '203.0.113.7', address })
+    await settlePendingMail()
+    expect(signals.calls).toEqual([])
+  })
+
+  it('records REQUEST_LIMITED once per refusal (pause, hourly, IP) with the source key', async () => {
+    const signals = createRecordingSignals()
+    const address = addr()
+    const { deps, advance } = setup({ signals, limits: { ...IDENTITY_LIMITS, minPauseMs: 1000, requestsPerAddressPerHour: 2, requestsPerIpPerHour: 4 } })
+    await requestCode(deps, { ip: '203.0.113.7', address })
+    expect(await refused(requestCode(deps, { ip: '203.0.113.7', address }))).toBe('refused') // pause
+    advance(1000)
+    await requestCode(deps, { ip: '203.0.113.7', address })
+    advance(1000)
+    expect(await refused(requestCode(deps, { ip: '203.0.113.7', address }))).toBe('refused') // hourly
+    await requestCode(deps, { ip: '2001:db8:1:2:3:4:5:6', address: addr() })
+    expect(await refused(requestCode(deps, { ip: '203.0.113.7', address: addr() }))).toBe('refused') // IP
+    expect(signals.calls).toEqual([
+      { signal: ABUSE_SIGNAL.REQUEST_LIMITED, source: '203.0.113.7' },
+      { signal: ABUSE_SIGNAL.REQUEST_LIMITED, source: '203.0.113.7' },
+      { signal: ABUSE_SIGNAL.REQUEST_LIMITED, source: '203.0.113.7' },
+    ])
+  })
+
+  it('passes the ipLimiterKey of the IP, and null when the IP is null', async () => {
+    const signals = createRecordingSignals()
+    const address = addr()
+    const { deps } = setup({ signals, limits: { ...IDENTITY_LIMITS, minPauseMs: 1000_000 } })
+    await requestCode(deps, { ip: '2001:db8:1:2:aaaa:bbbb:cccc:dddd', address })
+    await refused(requestCode(deps, { ip: '2001:db8:1:2:aaaa:bbbb:cccc:dddd', address }))
+    await refused(requestCode(deps, { ip: null, address }))
+    expect(signals.calls.map(c => c.source)).toEqual([ipLimiterKey('2001:db8:1:2::'), null])
+    expect(signals.calls[0]!.source).toBe('2001:db8:1:2::/64')
+  })
+
+  it('records MAIL_CAP_REACHED for the fourth code within an hour', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const signals = createRecordingSignals()
+    const { deps, advance } = setup({ signals })
+    for (let i = 0; i < 3; i++) {
+      await requestCode(deps, { ip: '203.0.113.7', address })
+      advance(IDENTITY_LIMITS.freshCodeWindowMs)
+    }
+    expect(signals.calls).toEqual([])
+    await requestCode(deps, { ip: '203.0.113.7', address })
+    await settlePendingMail()
+    expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.MAIL_CAP_REACHED, source: '203.0.113.7' }])
+  })
+
+  it('records REQUEST_ERROR for a closed database connection and answers accepted', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const closed = createTestDb(1)
+    await closed.$client.end()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const signals = createRecordingSignals()
+    expect(await requestCode(setup({ signals, db: closed }).deps, { ip: null, address })).toEqual({ accepted: true })
+    expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.REQUEST_ERROR, source: null }])
+  })
+
+  it.each([
+    ['throwing', { send: () => Promise.reject(new Error('smtp')) } satisfies Mailer],
+    ['failing', { send: () => Promise.resolve({ status: MAIL_STATUS.FAILED }) } satisfies Mailer],
+  ])('records REQUEST_ERROR for a %s mailer and answers accepted', async (_name, mailer) => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const signals = createRecordingSignals()
+    expect(await requestCode(setup({ signals, mailer }).deps, { ip: '203.0.113.7', address })).toEqual({ accepted: true })
+    await settlePendingMail()
+    expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.REQUEST_ERROR, source: '203.0.113.7' }])
   })
 })

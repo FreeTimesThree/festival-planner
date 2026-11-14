@@ -3,11 +3,12 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { loginCode, ownerAllowlist, person, platformAdmin, session } from '../../../server/database/schema'
 import { MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
-import { getSession, requestCode, settlePendingMail, signOut, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
+import { ABUSE_SIGNAL, getSession, requestCode, settlePendingMail, signOut, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
 import { IDENTITY_LIMITS } from '#modules/identity/config'
 import { createRateLimiter, hashCode, hashToken, normalizeCode } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
+import { createRecordingSignals } from '../../helpers/signals'
 
 const db = createTestDb()
 afterAll(() => db.$client.end())
@@ -34,6 +35,7 @@ function setup(over: Partial<IdentityDeps> = {}) {
     clock: () => now,
     mailer,
     limiter: createRateLimiter(() => now),
+    signals: createRecordingSignals(),
     secret: SECRET,
     limits: { ...IDENTITY_LIMITS },
     baseUrl: 'https://example.test',
@@ -482,5 +484,57 @@ describe('no leaks', () => {
     expect(text).not.toContain(code)
     expect(text).not.toContain(wrong(code))
     expect(text).not.toContain(result.token)
+  })
+})
+
+describe('verifyCode: abuse signals', () => {
+  it('a normal login records nothing', async () => {
+    const p = await createPerson(db)
+    const signals = createRecordingSignals()
+    const { deps, request } = setup({ signals })
+    const code = await request(p.email)
+    expect((await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code })).ok).toBe(true)
+    expect(signals.calls).toEqual([])
+  })
+
+  it('five wrong guesses record CODE_LOCKED exactly once, the sixth guess does not', async () => {
+    const p = await createPerson(db)
+    const signals = createRecordingSignals()
+    const { deps, request } = setup({ signals })
+    const code = await request(p.email)
+    for (let i = 0; i < 4; i++) await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code: wrong(code) })
+    expect(signals.calls).toEqual([])
+    await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code: wrong(code) })
+    expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.CODE_LOCKED, source: '203.0.113.7' }])
+    expect(await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code: wrong(code) })).toEqual({ ok: false, reason: VERIFY_FAILURE.LOCKED })
+    expect(signals.signals()).toEqual([ABUSE_SIGNAL.CODE_LOCKED])
+  })
+
+  it('passes null as source when the IP is null', async () => {
+    const p = await createPerson(db)
+    const signals = createRecordingSignals()
+    const { deps, request } = setup({ signals })
+    const code = await request(p.email)
+    for (let i = 0; i < 5; i++) await verifyCode(deps, { ip: null, address: p.email, code: wrong(code) })
+    expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.CODE_LOCKED, source: null }])
+  })
+
+  it('records VERIFY_IP_LIMITED for the attempt after the failure budget is used up', async () => {
+    const signals = createRecordingSignals()
+    const { deps } = setup({ signals, limits: { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 5 } })
+    for (let i = 0; i < 5; i++) await verifyCode(deps, { ip: '2001:db8:1:2:aaaa::1', address: addr(), code: 'ABCD2345' })
+    expect(signals.calls).toEqual([])
+    expect(await verifyCode(deps, { ip: '2001:db8:1:2:bbbb::2', address: addr(), code: 'ABCD2345' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
+    expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.VERIFY_IP_LIMITED, source: '2001:db8:1:2::/64' }])
+  })
+
+  it('records CODE_EXPIRED once for an expired code', async () => {
+    const p = await createPerson(db)
+    const signals = createRecordingSignals()
+    const { deps, request, advance } = setup({ signals })
+    const code = await request(p.email)
+    advance(IDENTITY_LIMITS.codeTtlMs + 1)
+    expect(await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code })).toEqual({ ok: false, reason: VERIFY_FAILURE.EXPIRED })
+    expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.CODE_EXPIRED, source: '203.0.113.7' }])
   })
 })

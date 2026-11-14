@@ -72,8 +72,11 @@ export async function lockNewestOpenCode(tx: DbOrTx, address: string): Promise<L
   return row ?? null
 }
 
-export async function incrementAttempts(tx: DbOrTx, id: string): Promise<void> {
-  await tx.update(loginCode).set({ attempts: sql`${loginCode.attempts} + 1` }).where(eq(loginCode.id, id))
+/** Returns the attempts after the increment. */
+export async function incrementAttempts(tx: DbOrTx, id: string): Promise<number> {
+  const [row] = await tx.update(loginCode).set({ attempts: sql`${loginCode.attempts} + 1` }).where(eq(loginCode.id, id))
+    .returning({ attempts: loginCode.attempts })
+  return row!.attempts
 }
 
 export async function consumeCode(tx: DbOrTx, id: string, now: Date): Promise<void> {

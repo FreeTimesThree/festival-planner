@@ -4,3 +4,5 @@ export {
   listOwnerAllowlist, addOwnerAllowlist, removeOwnerAllowlist, isPlatformAdmin, addPlatformAdmin,
   resolveEventAccess, purgeExpired,
 } from '../service/access'
+export { loginAbuseReport } from '../service/login-report'
+export type { LoginAbuseReport } from '../service/login-report'

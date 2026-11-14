@@ -1,7 +1,7 @@
 import type { Database } from '../../../database'
 import type { Mailer } from '#modules/messaging'
 import type { IdentityLimits } from '../config'
-import type { createRateLimiter } from '../entities'
+import type { AbuseSignals, createRateLimiter } from '../entities'
 
 export type RateLimiter = ReturnType<typeof createRateLimiter>
 
@@ -11,6 +11,8 @@ export interface IdentityDeps {
   clock: () => Date
   mailer: Mailer
   limiter: RateLimiter
+  /** Aggregated in-memory abuse counters (fixed warning lines, no identifiers). */
+  signals: AbuseSignals
   /** HMAC secret for code hashes. Session tokens are plain SHA-256 (they carry 256 bits of randomness). */
   secret: string
   limits: IdentityLimits

@@ -10,6 +10,7 @@ import { IDENTITY_LIMITS } from '#modules/identity/config'
 import { createRateLimiter, hashCode } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
+import { createRecordingSignals } from '../../helpers/signals'
 
 const POOL_SIZE = 15
 const ROUNDS = 20
@@ -33,6 +34,7 @@ const deps = (): VerifyCodeDeps => ({
   secret: SECRET,
   limits: { ...IDENTITY_LIMITS },
   limiter: createRateLimiter(() => T0),
+  signals: createRecordingSignals(),
   random: n => new Uint8Array(randomBytes(n)),
 })
 
