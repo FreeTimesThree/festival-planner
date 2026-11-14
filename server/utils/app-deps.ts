@@ -4,8 +4,11 @@ import {
   type AbuseSignals, type IdentityDeps,
 } from '#modules/identity'
 import { createMailer } from '#modules/messaging'
+import type pg from 'pg'
 import { createDb } from '../database'
 import { createPool } from '../database/client'
+import { readDatabaseConfig } from '../database/config'
+import { createPoolStats, type PoolCounters } from '../database/pool-stats'
 import { createProxyWarningDetector, type ProxyWarningDetector } from './client-ip'
 import { readAuthConfig, type AuthConfig } from './auth-config'
 
@@ -19,6 +22,8 @@ export interface AppRuntime {
 
 const PURGE_INTERVAL_MS = 60 * 60_000
 const SUMMARY_INTERVAL_MS = 60 * 60_000
+const POOL_SAMPLE_INTERVAL_MS = 1000
+const POOL_SAMPLES_PER_REPORT = 3600
 
 /**
  * Purges expired codes and sessions once now and then hourly, until the job model is decided.
@@ -51,12 +56,30 @@ export function startSignalsSummary(
   }, intervalMs).unref()
 }
 
-/** Composition root: builds the production dependencies from the environment and starts the purge job and the hourly signals summary. */
-export function buildAppRuntime(env: Record<string, string | undefined>): AppRuntime {
+/**
+ * Samples the pool counters every second and logs the peaks of the last hour (3,600 samples).
+ * Unreferenced timer, like the other hourly jobs.
+ */
+export function startPoolStats(
+  pool: PoolCounters,
+  max: number,
+  log: { warn: (line: string) => void, info: (line: string) => void } = { warn: line => console.warn(line), info: line => console.info(line) },
+  intervalMs = POOL_SAMPLE_INTERVAL_MS,
+): NodeJS.Timeout {
+  const stats = createPoolStats({ pool, max, log })
+  let samples = 0
+  return setInterval(() => {
+    stats.sample()
+    if (++samples % POOL_SAMPLES_PER_REPORT === 0) stats.report()
+  }, intervalMs).unref()
+}
+
+/** Composition root: builds the production dependencies from the environment and starts the purge job, the hourly signals summary and the pool statistics. `pool` is injectable for tests. */
+export function buildAppRuntime(env: Record<string, string | undefined>, pool: pg.Pool = createPool(env)): AppRuntime {
   const config = readAuthConfig(env)
   const clock = () => new Date()
   const deps: IdentityDeps = {
-    db: createDb(createPool(env)),
+    db: createDb(pool),
     clock,
     mailer: createMailer(config.mail),
     limiter: createRateLimiter(clock),
@@ -69,6 +92,7 @@ export function buildAppRuntime(env: Record<string, string | undefined>): AppRun
   }
   startPurgeJob(deps)
   startSignalsSummary(deps.signals)
+  startPoolStats(pool, readDatabaseConfig(env).poolMax)
   return {
     deps,
     config: { baseUrl: config.baseUrl, secureCookies: config.secureCookies, trustProxy: config.trustProxy },

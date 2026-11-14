@@ -3,6 +3,7 @@ import { defineEventHandler, type H3Event } from 'h3'
 import { IDENTITY_LIMITS } from '#modules/identity'
 import { ConfigError, readAuthConfig } from '../../server/utils/auth-config'
 import { buildAppRuntime, getAppDeps, getAppRuntime, setAppRuntimeForTests, startPurgeJob, startSignalsSummary } from '../../server/utils/app-deps'
+import { createPool } from '../../server/database/client'
 import { clientIp } from '../../server/utils/client-ip'
 import { resolveRequestLocale } from '../../server/utils/request-locale'
 import { clearSessionCookie, setSessionCookie } from '../../server/utils/session-cookie'
@@ -234,7 +235,29 @@ describe('composition root', () => {
     // purge job and signals summary, each started once
     expect(hourly).toHaveLength(2)
     expect(hourly.every(h => !h.timer.hasRef())).toBe(true)
+    // plus the 1 second pool sampler
+    const sampler = spy.mock.calls.map((c, i) => ({ ms: c[1], timer: spy.mock.results[i]!.value as NodeJS.Timeout })).filter(c => c.ms === 1000)
+    expect(sampler).toHaveLength(1)
+    expect(sampler.every(h => !h.timer.hasRef())).toBe(true)
     expect(purgeExpiredMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('samples the real counters of the injected pool and reports them hourly', async () => {
+    vi.useFakeTimers()
+    try {
+      const pool = Object.assign(createPool({ DATABASE_URL: 'postgres://u:p@localhost:1/none' }), {})
+      const fake = new Proxy(pool, {
+        get: (t, k) => (k === 'totalCount' ? 6 : k === 'idleCount' ? 2 : k === 'waitingCount' ? 0 : Reflect.get(t, k)),
+      })
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+      buildAppRuntime(env(), fake)
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(info).toHaveBeenCalledWith('database pool last hour: in_use_max=4 waiting_max=0 total_max=6 max=10')
+      await pool.end()
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 
   it('startPurgeJob runs at startup and then on each tick, and survives a failing purge', async () => {

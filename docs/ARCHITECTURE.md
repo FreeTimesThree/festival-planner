@@ -1,6 +1,6 @@
 # Architecture – Helper Planning (Beta)
 
-Modular monolith: one Nuxt process with clear layers and module boundaries, no separate services; a module can be split out later. Business rules, roles and privacy: see the [Concept](./CONCEPT.md). One PostgreSQL database from Uberspace; Node and Postgres share the account's RAM/CPU limits, so keep the connection pool small.
+Modular monolith: one Nuxt process with clear layers and module boundaries, no separate services; a module can be split out later. Business rules, roles and privacy: see the [Concept](./CONCEPT.md). One PostgreSQL database from Uberspace; Node and Postgres share the account's RAM/CPU limits, so keep the connection pool small: `DATABASE_POOL_MIN=1` and `DATABASE_POOL_MAX=10` are the defaults and the pool grows and shrinks between them on demand. The hourly log line `database pool last hour: in_use_max=… waiting_max=… total_max=… max=…` (a warning when requests had to queue or the maximum was reached) shows the pool peak so the maximum can be tuned; it is to be checked against the Uberspace RAM and CPU limits in the spike.
 
 ## Directory structure
 
