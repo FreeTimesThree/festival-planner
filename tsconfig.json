@@ -1,6 +1,9 @@
 {
   // https://nuxt.com/docs/guide/concepts/typescript
   "files": [],
+  // Only for tools that read the root tsconfig and not Nuxt's generated ones: drizzle-kit (esbuild-register) and plain tsx
+  // need this to resolve `#shared/*` (drizzle-kit has no --tsconfig flag). Keep in sync with nuxt.config.ts.
+  "compilerOptions": { "baseUrl": ".", "paths": { "#shared/*": ["./shared/*"] } },
   "references": [
     {
       "path": "./.nuxt/tsconfig.app.json"

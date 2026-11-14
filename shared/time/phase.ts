@@ -1,4 +1,4 @@
-import type { ObjectValues } from '../types'
+import type { ObjectValues } from '#shared/types'
 import type { TimeRange } from './range'
 
 export const PHASE = { SETUP: 'setup', EVENT: 'event', TEARDOWN: 'teardown' } as const

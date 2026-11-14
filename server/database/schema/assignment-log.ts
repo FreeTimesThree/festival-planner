@@ -1,7 +1,7 @@
 import { index, pgEnum, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import { ASSIGNMENT_ACTION } from '../../../shared/domain/assignment-action'
-import { objectValues } from '../../../shared/types'
+import { ASSIGNMENT_ACTION } from '#shared/domain/assignment-action'
+import { objectValues } from '#shared/types'
 import { event } from './event'
 
 export const assignmentAction = pgEnum('assignment_action', objectValues(ASSIGNMENT_ACTION))

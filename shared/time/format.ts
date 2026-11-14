@@ -1,4 +1,4 @@
-import { LOCALE, type Locale } from '../domain/locale'
+import { LOCALE, type Locale } from '#shared/domain/locale'
 
 /** Day first and 24 hours in both languages (European festival). */
 const INTL_TAG = { [LOCALE.DE]: 'de-DE', [LOCALE.EN]: 'en-GB' } as const satisfies Record<Locale, string>

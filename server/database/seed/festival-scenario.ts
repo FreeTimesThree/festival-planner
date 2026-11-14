@@ -4,10 +4,10 @@
 // Deterministic: nothing here is random; the e-mail addresses carry a caller-chosen tag so the scenario
 // can be built several times in one database (person.email is unique).
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
-import { EVENT_STATUS } from '../../../shared/domain/event-status'
-import { STATION_KIND } from '../../../shared/domain/station-kind'
-import { addDays, zonedToInstant } from '../../../shared/time'
-import { DEFAULT_ZONE } from '../../../shared/time/zones'
+import { EVENT_STATUS } from '#shared/domain/event-status'
+import { STATION_KIND } from '#shared/domain/station-kind'
+import { addDays, zonedToInstant } from '#shared/time'
+import { DEFAULT_ZONE } from '#shared/time/zones'
 import type * as schema from '../schema'
 import { event, membership, person, slot, station, stationSlot } from '../schema'
 

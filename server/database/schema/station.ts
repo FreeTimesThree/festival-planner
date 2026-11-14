@@ -1,7 +1,7 @@
 import { pgEnum, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import { STATION_KIND } from '../../../shared/domain/station-kind'
-import { objectValues } from '../../../shared/types'
+import { STATION_KIND } from '#shared/domain/station-kind'
+import { objectValues } from '#shared/types'
 import { event } from './event'
 
 // Note: `assignment` tables follow in task 03. The `uuidv7()` default needs PostgreSQL 18.

@@ -1,4 +1,4 @@
-import { objectValues, type ObjectValues } from '../types'
+import { objectValues, type ObjectValues } from '#shared/types'
 
 export const LOCALE = { DE: 'de', EN: 'en' } as const
 export type Locale = ObjectValues<typeof LOCALE>

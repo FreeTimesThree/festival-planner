@@ -1,4 +1,4 @@
-import type { ObjectValues } from '../types'
+import type { ObjectValues } from '#shared/types'
 
 export const ASSIGNMENT_ACTION = {
   SIGNED_UP: 'signed_up',

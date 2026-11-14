@@ -1,4 +1,4 @@
-import type { ObjectValues } from '../types'
+import type { ObjectValues } from '#shared/types'
 
 export const ZONES = { BERLIN: 'Europe/Berlin' } as const
 export type SupportedZone = ObjectValues<typeof ZONES>

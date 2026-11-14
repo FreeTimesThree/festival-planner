@@ -1,9 +1,9 @@
 import { check, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import { EVENT_STATUS } from '../../../shared/domain/event-status'
-import type { SupportedZone } from '../../../shared/time/zones'
-import { DEFAULT_ZONE } from '../../../shared/time/zones'
-import { objectValues } from '../../../shared/types'
+import { EVENT_STATUS } from '#shared/domain/event-status'
+import type { SupportedZone } from '#shared/time/zones'
+import { DEFAULT_ZONE } from '#shared/time/zones'
+import { objectValues } from '#shared/types'
 import { person } from './person'
 
 // Note: `assignment` tables follow in task 03. The `uuidv7()` default needs PostgreSQL 18.

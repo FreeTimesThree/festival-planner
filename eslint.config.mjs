@@ -2,6 +2,7 @@
 import withNuxt from './.nuxt/eslint.config.mjs'
 import { boundariesConfig } from './eslint.boundaries.mjs'
 import { enumConfig } from './eslint.enum.mjs'
+import { sharedAliasConfig } from './eslint.shared-alias.mjs'
 import { i18nConfig, i18nLocalesConfig } from './eslint.i18n.mjs'
 
 export default withNuxt(
@@ -10,4 +11,5 @@ export default withNuxt(
   i18nConfig(),
   ...i18nLocalesConfig(),
   enumConfig(),
+  ...sharedAliasConfig(),
 )
