@@ -42,7 +42,7 @@ export function buildAppRuntime(env: Record<string, string | undefined>): AppRun
     mailer: createMailer(config.mail),
     limiter: createRateLimiter(clock),
     secret: config.secret,
-    limits: { ...IDENTITY_LIMITS },
+    limits: { ...IDENTITY_LIMITS, ...config.limitOverrides },
     baseUrl: config.baseUrl,
     random: n => new Uint8Array(randomBytes(n)),
     sleep: realSleep,

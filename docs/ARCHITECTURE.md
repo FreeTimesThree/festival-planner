@@ -84,7 +84,7 @@ Statuses: `concept` (managers fill the event with slots and stations), `ongoing`
 - **Table `session`**: hash of a random token, person, created and last activity; no IP or user agent. The cookie holds only the token (`HttpOnly`, `SameSite=Lax`, `Path=/`); `Secure` and the `__Host-session` name only on https, plain `session` locally.
 - **Client IP**: the last `X-Forwarded-For` entry only with `TRUST_PROXY=true`, otherwise the socket address. Used only for the in-memory limits, never stored or logged. What the Uberspace proxy sends is still to be verified in the spike.
 - **Individually revocable**: a manager can end a single session (lost phone), which a stateless encrypted cookie could not.
-- **Validity**: 30 days from the last interaction; timestamp updated at most hourly. Session ID is renewed at login.
+- **Validity**: 30 days from the last interaction, but at most 90 days after the sign-in (then a new code is needed); timestamp updated at most hourly, and the cookie is renewed together with that update (Max-Age 30 days, shortened to the time left under the 90-day cap). Session ID is renewed at login.
 - **No access/refresh token pair**: not needed while UI, API and PWA share one origin.
 - **CSRF**: `SameSite` plus an origin check on writing calls.
 - **Codes**: 8 characters (Crockford Base32), valid 5 minutes, single use, locked after 5 failures; new-code requests limited per address and IP; verified only together with the address. `login_code` uses a row lock (`FOR UPDATE`) on the newest open code, so parallel guesses are counted one after another.

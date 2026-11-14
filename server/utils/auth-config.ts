@@ -13,6 +13,8 @@ export interface AuthConfig {
   secureCookies: boolean
   trustProxy: boolean
   mail: MailConfig
+  /** Operator overrides of the two per-IP limits; absent keys keep `IDENTITY_LIMITS`. */
+  limitOverrides: { requestsPerIpPerHour?: number, verifyFailuresPerIpPerHour?: number }
 }
 
 const MIN_SECRET_BYTES = 32
@@ -39,6 +41,13 @@ export function readAuthConfig(env: Record<string, string | undefined>): AuthCon
     throw new ConfigError('APP_BASE_URL must use http or https')
   }
 
+  const host = url.hostname
+  const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1'
+  const devOrTest = env.NODE_ENV === 'development' || env.NODE_ENV === 'test'
+  if (url.protocol === 'http:' && !local && !devOrTest) {
+    throw new ConfigError('APP_BASE_URL must use https (http is allowed only for localhost or with NODE_ENV=development or test)')
+  }
+
   const proxy = env.TRUST_PROXY?.trim()
   if (proxy !== 'true' && proxy !== 'false') {
     throw new ConfigError('TRUST_PROXY must be "true" or "false"')
@@ -58,5 +67,22 @@ export function readAuthConfig(env: Record<string, string | undefined>): AuthCon
     secureCookies: url.protocol === 'https:',
     trustProxy: proxy === 'true',
     mail,
+    limitOverrides: {
+      ...readLimit(env, 'LOGIN_REQUESTS_PER_IP_PER_HOUR', 'requestsPerIpPerHour'),
+      ...readLimit(env, 'LOGIN_FAILURES_PER_IP_PER_HOUR', 'verifyFailuresPerIpPerHour'),
+    },
   }
+}
+
+const OVERRIDE_MIN = 20
+const OVERRIDE_MAX = 5000
+
+function readLimit<K extends string>(env: Record<string, string | undefined>, name: string, key: K): Partial<Record<K, number>> {
+  const raw = env[name]
+  if (raw === undefined) return {}
+  const value = /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN
+  if (!Number.isInteger(value) || value < OVERRIDE_MIN || value > OVERRIDE_MAX) {
+    throw new ConfigError(`${name} must be a whole number between ${OVERRIDE_MIN} and ${OVERRIDE_MAX}`)
+  }
+  return { [key]: value } as Record<K, number>
 }

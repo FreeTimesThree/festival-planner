@@ -30,11 +30,13 @@ export type VerifyCodeDeps = Pick<IdentityDeps, 'db' | 'clock' | 'secret' | 'lim
 const fail = (reason: VerifyFailure): VerifyCodeResult => ({ ok: false, reason })
 
 const HOUR_MS = 60 * 60_000
+const COUNTED_FAILURES: ReadonlySet<VerifyFailure> = new Set([VERIFY_FAILURE.WRONG_CODE, VERIFY_FAILURE.NO_OPEN_CODE])
 
 /**
  * Failures are returned, never thrown: the transaction must commit so that a wrong guess keeps
  * its attempt increment. The raw token is returned once and only its hash is stored.
- * Every failure after the budget check counts against the IP (`verifyfail:` key); successes do not.
+ * Only guesses count against the IP (`verifyfail:` key): wrong and missing codes. Expired, locked, malformed,
+ * not-eligible and successes do not, so a late mail cannot lock a shared network out.
  */
 export async function verifyCode(deps: VerifyCodeDeps, input: VerifyCodeInput): Promise<VerifyCodeResult> {
   const failKey = input.ip === null ? null : `verifyfail:${ipLimiterKey(input.ip)}`
@@ -42,7 +44,7 @@ export async function verifyCode(deps: VerifyCodeDeps, input: VerifyCodeInput): 
     return fail(VERIFY_FAILURE.RATE_LIMITED)
   }
   const result = await attempt(deps, input)
-  if (!result.ok && failKey) deps.limiter.hit(failKey, HOUR_MS)
+  if (!result.ok && failKey && COUNTED_FAILURES.has(result.reason)) deps.limiter.hit(failKey, HOUR_MS)
   return result
 }
 

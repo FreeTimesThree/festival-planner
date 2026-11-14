@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
-import { loginCode, ownerAllowlist, person, platformAdmin } from '../../server/database/schema'
+import { loginCode, ownerAllowlist, person, platformAdmin, session } from '../../server/database/schema'
 import { createRateLimiter, IDENTITY_LIMITS, settlePendingMail } from '#modules/identity'
 import { createFileMailer } from '#modules/messaging/outbound/file'
 import requestCodeRoute from '../../server/api/auth/request-code.post'
@@ -238,6 +238,45 @@ describe('sessions', () => {
     expect((await me(token)).status).toBe(401)
   })
 
+  it('renews the cookie only on the hourly touch, with Max-Age of 30 days', async () => {
+    const p = await createPerson(db)
+    const token = await h.createSessionFor(p.id)
+    advance(59 * MIN)
+    const early = await me(token)
+    expect(early.status).toBe(200)
+    expect(early.setCookie).toEqual([])
+    advance(2 * MIN)
+    const touched = await me(token)
+    expect(touched.status).toBe(200)
+    expect(touched.setCookie).toHaveLength(1)
+    const line = touched.setCookie[0]!
+    expect(line).toMatch(new RegExp(`^session=${token};`))
+    for (const part of ['Max-Age=2592000', 'HttpOnly', 'SameSite=Lax', 'Path=/']) expect(line).toContain(part)
+    expect(line).not.toContain('Secure')
+    expect(touched.body).not.toHaveProperty('cookieMaxAgeSeconds')
+    advance(MIN)
+    expect((await me(token)).setCookie).toEqual([])
+  })
+
+  it('shortens the renewed cookie to the time left under the 90-day cap; dies at 90 days', async () => {
+    const p = await createPerson(db)
+    const token = await h.createSessionFor(p.id)
+    for (let i = 0; i < 8; i++) {
+      advance(10 * DAY)
+      expect((await me(token)).status).toBe(200)
+    }
+    advance(5 * DAY)
+    const res = await me(token)
+    expect(res.status).toBe(200)
+    // 85 days after sign-in: 5 days left, never more than 30
+    expect(res.setCookie[0]).toContain(`Max-Age=${5 * 86_400}`)
+    advance(5 * DAY - MIN)
+    expect((await me(token)).status).toBe(200)
+    advance(MIN)
+    expect((await me(token)).status).toBe(401)
+    expect(await db.select().from(session).where(eq(session.personId, p.id))).toHaveLength(0)
+  })
+
   it('signs out: the old cookie stops working, the cookie is cleared', async () => {
     const p = await createPerson(db)
     const token = await h.createSessionFor(p.id)
@@ -390,7 +429,8 @@ describe('request limits', () => {
     }
     const res = await requestCode(address)
     expect(res.status).toBe(429)
-    expect(res.body).toMatchObject({ code: 'too_many_requests' })
+    expect(res.body).toEqual({ code: 'too_many_requests' })
+    expect(res.headers.get('retry-after')).toBe('60')
   })
 
   it.each(['known', 'unknown'])('refuses a second request within 60 seconds for a %s address', async (kind) => {
@@ -400,27 +440,30 @@ describe('request limits', () => {
     advance(30_000)
     const res = await requestCode(address)
     expect(res.status).toBe(429)
-    expect(res.body).toMatchObject({ code: 'too_many_requests' })
-    expect(res.headers.get('retry-after')).toBeTruthy()
+    expect(res.body).toEqual({ code: 'too_many_requests' })
+    expect(res.headers.get('retry-after')).toBe('60')
   })
 
-  it.each(['known', 'unknown'])('refuses the 21st request from one IP, the 21st address being %s', async (kind) => {
-    for (let i = 0; i < IDENTITY_LIMITS.requestsPerIpPerHour; i++) {
+  it.each(['known', 'unknown'])('refuses the request after the per-IP limit (small injected limit), the address being %s', async (kind) => {
+    h.deps.limits = { ...IDENTITY_LIMITS, requestsPerIpPerHour: 5 }
+    for (let i = 0; i < 5; i++) {
       expect((await requestCode(addr())).status, `request ${i + 1}`).toBe(202)
     }
     const address = addr()
     if (kind === 'known') await createPerson(db, { email: address })
     const res = await requestCode(address)
     expect(res.status).toBe(429)
-    expect(res.body).toMatchObject({ code: 'too_many_requests' })
+    expect(res.body).toEqual({ code: 'too_many_requests' })
+    expect(res.headers.get('retry-after')).toBe('60')
   })
 
-  it('answers the 31st failed verification from one IP like any failure, even with the correct code', async () => {
+  it('answers the failed verification after the per-IP budget like any failure, even with the correct code', async () => {
+    h.deps.limits = { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 5 }
     const address = addr()
     await createPerson(db, { email: address })
     await requestCode(address)
     const code = await codeFor(address)
-    for (let i = 0; i < IDENTITY_LIMITS.verifyFailuresPerIpPerHour; i++) {
+    for (let i = 0; i < 5; i++) {
       const res = await verify(addr(), 'AAAA-AAAA')
       expect(res.status).toBe(401)
       expect(res.body).toEqual({ code: 'invalid_code' })
@@ -484,6 +527,10 @@ describe('secure cookies (https base URL)', () => {
       expect(res.setCookie[0]).toMatch(/Secure/)
       const token = /^__Host-session=([^;]+)/.exec(res.setCookie[0]!)![1]!
       expect((await hs.request('GET', '/api/me', { cookie: token })).status).toBe(200)
+      hs.clock.now = new Date(hs.clock.now.getTime() + 2 * 60 * MIN)
+      const renewed = await hs.request('GET', '/api/me', { cookie: token })
+      expect(renewed.setCookie[0]).toMatch(/^__Host-session=/)
+      for (const part of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/', 'Max-Age=2592000']) expect(renewed.setCookie[0]).toContain(part)
       const out = await hs.request('POST', '/api/auth/sign-out', { headers, cookie: token })
       expect(out.status).toBe(204)
       expect(out.setCookie[0]).toMatch(/^__Host-session=;/)

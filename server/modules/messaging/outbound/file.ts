@@ -8,11 +8,11 @@ export function createFileMailer(dir: string): Mailer {
   return {
     async send(message, { priority }) {
       try {
-        await mkdir(dir, { recursive: true })
+        await mkdir(dir, { recursive: true, mode: 0o700 })
         const now = Date.now()
         const name = `${String(now).padStart(15, '0')}-${String(counter++).padStart(6, '0')}-${Math.random().toString(36).slice(2, 8)}.json`
         const body = { to: message.to, subject: message.subject, text: message.text, priority, at: new Date(now).toISOString() }
-        await writeFile(join(dir, name), JSON.stringify(body, null, 2), { flag: 'wx' })
+        await writeFile(join(dir, name), JSON.stringify(body, null, 2), { flag: 'wx', mode: 0o600 })
         return { status: MAIL_STATUS.SENT }
       }
       catch {

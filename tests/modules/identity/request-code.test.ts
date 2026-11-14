@@ -178,9 +178,10 @@ describe('requestCode: limits', () => {
     }
   })
 
-  it('IP: the 21st request from one IP is refused', async () => {
+  it('IP: 600 requests for 600 different addresses pass, the 601st from one IP is refused', async () => {
+    expect(IDENTITY_LIMITS.requestsPerIpPerHour).toBe(600)
     const { deps } = setup()
-    for (let i = 0; i < 20; i++) await requestCode(deps, { address: addr(), ip: '1.2.3.4' })
+    for (let i = 0; i < 600; i++) await requestCode(deps, { address: addr(), ip: '1.2.3.4' })
     await refusal(requestCode(deps, { address: addr(), ip: '1.2.3.4' }))
     await requestCode(deps, { address: addr(), ip: '1.2.3.5' })
     await requestCode(deps, { ip: null, address: addr() })

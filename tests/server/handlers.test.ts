@@ -218,11 +218,12 @@ describe('input and errors', () => {
     expect((await post('/api/me/echo', undefined, { origin: ORIGIN }, { name: '' })).status).toBe(401)
   })
 
-  it('TooManyRequestsError gives 429 with Retry-After in whole seconds', async () => {
+  it('TooManyRequestsError gives 429 with the minimum pause as Retry-After and no number in the body', async () => {
     const res = await get('/api/me/limited', 'stranger')
     expect(res.status).toBe(429)
-    expect(res.headers.get('retry-after')).toBe('2')
-    expect(res.body).toMatchObject({ code: 'too_many_requests' })
+    // Deliberately coarse: the minimum pause, no exact wait in header or body.
+    expect(res.headers.get('retry-after')).toBe('60')
+    expect(res.body).toEqual({ code: 'too_many_requests' })
   })
 
   it('an unexpected error gives 500 internal_error without message text', async () => {

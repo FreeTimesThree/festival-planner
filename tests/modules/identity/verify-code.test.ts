@@ -205,7 +205,13 @@ describe('verifyCode: failures', () => {
     advance(2 * MIN)
     const newer = await request(p.email)
     expect(older).not.toBe(newer)
+    const rows = await codesOf(p.email)
+    const newestRow = rows.reduce((a, b) => (a.createdAt > b.createdAt ? a : b))
+    const olderRow = rows.find(r => r.id !== newestRow.id)!
     expect(await verifyCode(deps, { ip: null, address: p.email, code: older })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    // The failed attempt is counted on the NEWEST code; the older code is untouched.
+    expect((await codeRow(newestRow.id)).attempts).toBe(1)
+    expect((await codeRow(olderRow.id)).attempts).toBe(0)
     expect((await verifyCode(deps, { ip: null, address: p.email, code: newer })).ok).toBe(true)
   })
 
@@ -258,11 +264,11 @@ describe('verifyCode: failures', () => {
 })
 
 describe('verifyCode: failures per IP', () => {
-  it('30 failures from one IP in an hour block the 31st attempt, even with the right code', async () => {
+  it('100 failures from one IP in an hour block the 101st attempt, even with the right code', async () => {
     const p = await createPerson(db)
     const { deps, request, advance } = setup()
     const code = await request(p.email)
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < IDENTITY_LIMITS.verifyFailuresPerIpPerHour; i++) {
       const r = await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '5.6.7.8' })
       expect(r).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
     }
@@ -288,11 +294,57 @@ describe('verifyCode: failures per IP', () => {
     }
   })
 
-  it('malformed input counts as a failure', async () => {
+  it('uses the decided shared-network budget', () => {
+    expect(IDENTITY_LIMITS.verifyFailuresPerIpPerHour).toBe(100)
+  })
+
+  it('100 EXPIRED results do not block the 101st attempt; a correct code still verifies', async () => {
+    const p = await createPerson(db)
+    const stale = await createPerson(db)
+    await seedCode(stale.email, 'ABCD1234')
+    const { deps, request, advance } = setup()
+    advance(IDENTITY_LIMITS.codeTtlMs)
+    const code = await request(p.email)
+    for (let i = 0; i < IDENTITY_LIMITS.verifyFailuresPerIpPerHour; i++) {
+      expect(await verifyCode(deps, { address: stale.email, code: 'ABCD1234', ip: '4.4.4.4' })).toEqual({ ok: false, reason: VERIFY_FAILURE.EXPIRED })
+    }
+    expect((await verifyCode(deps, { address: p.email, code, ip: '4.4.4.4' })).ok).toBe(true)
+  })
+
+  it('100 WRONG_CODE results block the 101st with RATE_LIMITED', async () => {
+    const p = await createPerson(db)
+    const { deps, request } = setup()
+    const code = await request(p.email)
+    // wrong guesses on distinct addresses, so the code itself never locks
+    for (let i = 0; i < IDENTITY_LIMITS.verifyFailuresPerIpPerHour; i++) {
+      const other = await createPerson(db)
+      await seedCode(other.email, 'ABCD1234')
+      expect(await verifyCode(deps, { address: other.email, code: 'ZZZZ9999', ip: '4.4.4.5' })).toEqual({ ok: false, reason: VERIFY_FAILURE.WRONG_CODE })
+    }
+    expect(await verifyCode(deps, { address: p.email, code, ip: '4.4.4.5' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
+  })
+
+  it('NO_OPEN_CODE counts against the IP budget', async () => {
     const { deps } = setup({ limits: { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 2 } })
-    await verifyCode(deps, { address: 'nope', code: 'x', ip: '3.3.3.3' })
-    await verifyCode(deps, { address: 'nope', code: 'x', ip: '3.3.3.3' })
-    expect(await verifyCode(deps, { address: 'nope', code: 'x', ip: '3.3.3.3' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
+    for (let i = 0; i < 2; i++) await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '3.3.3.1' })
+    expect(await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '3.3.3.1' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
+  })
+
+  it('LOCKED, MALFORMED and NOT_ELIGIBLE do not count', async () => {
+    const { deps } = setup({ limits: { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 2 } })
+    const ip = '3.3.3.2'
+    const locked = await createPerson(db)
+    const row = await seedCode(locked.email, 'ABCD1234')
+    await db.update(loginCode).set({ attempts: IDENTITY_LIMITS.maxAttempts }).where(eq(loginCode.id, row.id))
+    const unknown = [addr(), addr(), addr()]
+    for (const a of unknown) await seedCode(a, 'ABCD1234')
+    for (let i = 0; i < 3; i++) {
+      expect(await verifyCode(deps, { address: locked.email, code: 'ABCD1234', ip })).toEqual({ ok: false, reason: VERIFY_FAILURE.LOCKED })
+      expect(await verifyCode(deps, { address: 'nope', code: 'x', ip })).toEqual({ ok: false, reason: VERIFY_FAILURE.MALFORMED })
+      expect(await verifyCode(deps, { address: unknown[i]!, code: 'ABCD1234', ip })).toEqual({ ok: false, reason: VERIFY_FAILURE.NOT_ELIGIBLE })
+    }
+    // still not blocked: a missing code is judged by the code, not by the budget
+    expect(await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip })).toEqual({ ok: false, reason: VERIFY_FAILURE.NO_OPEN_CODE })
   })
 
   it('reads the clock after the row lock wait', async () => {
@@ -352,6 +404,34 @@ describe('getSession and signOut', () => {
       expect(await getSession(deps, token)).not.toBeNull()
     }
     advance(30 * DAY)
+    expect(await getSession(deps, token)).toBeNull()
+    expect(await sessionsOf(p.id)).toHaveLength(0)
+  })
+
+  it('reports the cookie lifetime only when it touched, shortened by the 90-day cap', async () => {
+    const { deps, token, advance } = await login()
+    advance(HOUR - 1)
+    expect((await getSession(deps, token))!.cookieMaxAgeSeconds).toBeUndefined()
+    advance(1)
+    expect((await getSession(deps, token))!.cookieMaxAgeSeconds).toBe(30 * 86_400)
+    for (let i = 0; i < 8; i++) {
+      advance(10 * DAY)
+      await getSession(deps, token)
+    }
+    advance(5 * DAY - HOUR) // 80 days + 1 hour so far, so now = login + 85 days
+    const s = await getSession(deps, token)
+    expect(s!.cookieMaxAgeSeconds).toBe(5 * 86_400)
+  })
+
+  it('a session older than 90 days is dead even if used a minute ago, and is deleted', async () => {
+    const { deps, token, advance, p } = await login()
+    for (let i = 0; i < 8; i++) {
+      advance(10 * DAY)
+      expect(await getSession(deps, token)).not.toBeNull()
+    }
+    advance(10 * DAY - 60_000)
+    expect(await getSession(deps, token)).not.toBeNull()
+    advance(60_000)
     expect(await getSession(deps, token)).toBeNull()
     expect(await sessionsOf(p.id)).toHaveLength(0)
   })

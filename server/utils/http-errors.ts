@@ -1,4 +1,4 @@
-import { ForbiddenError, InvalidCodeError, TooManyRequestsError, UnauthenticatedError } from '#modules/identity'
+import { ForbiddenError, IDENTITY_LIMITS, InvalidCodeError, TooManyRequestsError, UnauthenticatedError } from '#modules/identity'
 import { ValidationError } from '#shared/errors'
 
 export interface HttpErrorResponse {
@@ -16,8 +16,9 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   if (err instanceof TooManyRequestsError) {
     return {
       status: 429,
-      headers: { 'Retry-After': String(Math.max(1, Math.ceil(err.retryAfterMs / 1000))) },
-      body: { code: 'too_many_requests', retryAfterMs: err.retryAfterMs },
+      // Deliberately coarse: the minimum pause, never the exact wait (which would say which limit was hit).
+      headers: { 'Retry-After': String(Math.ceil(IDENTITY_LIMITS.minPauseMs / 1000)) },
+      body: { code: 'too_many_requests' },
     }
   }
   // No message text: it may contain personal data.

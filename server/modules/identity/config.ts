@@ -8,12 +8,16 @@ export const IDENTITY_LIMITS = {
   freshCodeWindowMs: 2 * 60_000,
   /** Codes mailed per address per hour (checked only when a new code would be created). */
   mailsPerAddressPerHour: 3,
-  /** Failed verifications per IP per hour before every attempt from it is refused. */
-  verifyFailuresPerIpPerHour: 30,
-  requestsPerIpPerHour: 20,
+  /** Wrong or missing code guesses per IP per hour before every attempt from it is refused. */
+  verifyFailuresPerIpPerHour: 100,
+  /** Shared public IPs (festival WiFi, carrier NAT) are normal, so the per-IP values are generous. */
+  requestsPerIpPerHour: 600,
   /** Floor for the request-code response time, so known and unknown addresses answer alike. */
   minResponseMs: 300,
+  /** Idle lifetime: a session unused for this long ends. */
   sessionTtlMs: 30 * 24 * 60 * 60_000,
+  /** Absolute lifetime from sign-in, however active the session is. */
+  sessionMaxAgeMs: 90 * 24 * 60 * 60_000,
   sessionTouchIntervalMs: 60 * 60_000,
   codeRetentionMs: 24 * 60 * 60_000,
 } as const

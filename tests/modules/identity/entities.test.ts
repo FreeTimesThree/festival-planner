@@ -3,7 +3,7 @@ import { IDENTITY_LIMITS } from '#modules/identity/config'
 import {
   CROCKFORD_ALPHABET, ROLE, InvalidCodeError, TooManyRequestsError, UnauthenticatedError, ForbiddenError,
   codeFromBytes, codeIsExpired, codeIsLocked, codesEqual, ipLimiterKey, createRateLimiter, formatCode, hasRole, hashCode, hashToken, isCodeOpen,
-  newToken, normalizeCode, sessionState,
+  newToken, normalizeCode, sessionCookieMaxAgeSeconds, sessionState,
 } from '#modules/identity/entities'
 
 const limits = IDENTITY_LIMITS
@@ -128,13 +128,31 @@ describe('sessions', () => {
   })
 
   it('sessionState', () => {
-    const s = { lastActiveAt: T0 }
+    const s = { createdAt: T0, lastActiveAt: T0 }
     const hour = limits.sessionTouchIntervalMs
     const ttl = limits.sessionTtlMs
     expect(sessionState(s, at(hour - 1), limits)).toEqual({ touch: false })
     expect(sessionState(s, at(hour), limits)).toEqual({ touch: true })
     expect(sessionState(s, at(ttl - 1), limits)).toEqual({ touch: true })
     expect(sessionState(s, at(ttl), limits)).toBe('expired')
+  })
+
+  it('sessionState: absolute cap of 90 days, even when used a minute ago', () => {
+    const day = 86_400_000
+    const s = { createdAt: T0, lastActiveAt: new Date(T0.getTime() + 90 * day - 60_000) }
+    expect(limits.sessionMaxAgeMs).toBe(90 * day)
+    expect(sessionState(s, at(90 * day - 1), limits)).toEqual({ touch: false })
+    expect(sessionState(s, at(90 * day), limits)).toBe('expired')
+    const idle = { createdAt: T0, lastActiveAt: T0 }
+    expect(sessionState(idle, at(30 * day), limits)).toBe('expired')
+  })
+
+  it('sessionCookieMaxAgeSeconds: idle TTL, shortened by the cap, at least 1', () => {
+    const day = 86_400_000
+    expect(sessionCookieMaxAgeSeconds(T0, at(0), limits)).toBe(30 * 86_400)
+    expect(sessionCookieMaxAgeSeconds(T0, at(85 * day), limits)).toBe(5 * 86_400)
+    expect(sessionCookieMaxAgeSeconds(T0, at(90 * day - 400), limits)).toBe(1)
+    expect(sessionCookieMaxAgeSeconds(T0, at(95 * day), limits)).toBe(1)
   })
 })
 
@@ -254,10 +272,11 @@ describe('IDENTITY_LIMITS', () => {
       minPauseMs: 60_000,
       freshCodeWindowMs: 120_000,
       mailsPerAddressPerHour: 3,
-      verifyFailuresPerIpPerHour: 30,
-      requestsPerIpPerHour: 20,
+      verifyFailuresPerIpPerHour: 100,
+      requestsPerIpPerHour: 600,
       minResponseMs: 300,
       sessionTtlMs: 30 * 86_400_000,
+      sessionMaxAgeMs: 90 * 86_400_000,
       sessionTouchIntervalMs: 3_600_000,
       codeRetentionMs: 86_400_000,
     })

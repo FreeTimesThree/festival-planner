@@ -61,6 +61,30 @@ describe('readAuthConfig', () => {
     expect(() => readAuthConfig(env({ AUTH_SECRET: 'ä'.repeat(15) + 'a' }))).toThrow(ConfigError)
   })
 
+  it('accepts an http base URL only for loopback hosts or development/test', () => {
+    const http = (url: string, nodeEnv: string | undefined) => () => readAuthConfig(env({ APP_BASE_URL: url, NODE_ENV: nodeEnv, MAIL_TRANSPORT: 'smtp', SMTP_URL: 'smtp://u:p@h:587', MAIL_FROM: 'a@b.example' }))
+    expect(http('http://example.org', 'production')).toThrow(ConfigError)
+    expect(http('http://example.org', undefined)).toThrow(ConfigError)
+    for (const url of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
+      expect(http(url, 'production'), url).not.toThrow()
+    }
+    for (const nodeEnv of ['development', 'test']) expect(http('http://example.org', nodeEnv)).not.toThrow()
+    for (const nodeEnv of ['production', undefined, 'development', 'test']) expect(http('https://example.org', nodeEnv)).not.toThrow()
+  })
+
+  it('reads the per-IP limit overrides; unset keeps the defaults', () => {
+    expect(readAuthConfig(env()).limitOverrides).toEqual({})
+    expect(readAuthConfig(env({ LOGIN_REQUESTS_PER_IP_PER_HOUR: '20', LOGIN_FAILURES_PER_IP_PER_HOUR: '5000' })).limitOverrides)
+      .toEqual({ requestsPerIpPerHour: 20, verifyFailuresPerIpPerHour: 5000 })
+    expect(readAuthConfig(env({ LOGIN_FAILURES_PER_IP_PER_HOUR: '150' })).limitOverrides).toEqual({ verifyFailuresPerIpPerHour: 150 })
+  })
+
+  it.each(['LOGIN_REQUESTS_PER_IP_PER_HOUR', 'LOGIN_FAILURES_PER_IP_PER_HOUR'])('rejects invalid values for %s', (name) => {
+    for (const bad of ['19', '5001', '12.5', 'abc', '', ' ', '-30', '1e3']) {
+      expect(() => readAuthConfig(env({ [name]: bad })), bad).toThrow(ConfigError)
+    }
+  })
+
   it('rejects the .env.example placeholder', () => {
     expect(() => readAuthConfig(env({ AUTH_SECRET: 'replace-me-with-openssl-rand-base64-32' }))).toThrow(ConfigError)
   })
@@ -189,6 +213,11 @@ describe('composition root', () => {
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(false)
     expect(deps.limits).toEqual(IDENTITY_LIMITS)
     expect(deps.baseUrl).toBe('https://planner.example/')
+  })
+
+  it('applies the per-IP limit overrides on top of IDENTITY_LIMITS', () => {
+    const { deps } = buildAppRuntime(env({ LOGIN_REQUESTS_PER_IP_PER_HOUR: '600', LOGIN_FAILURES_PER_IP_PER_HOUR: '250' }))
+    expect(deps.limits).toEqual({ ...IDENTITY_LIMITS, requestsPerIpPerHour: 600, verifyFailuresPerIpPerHour: 250 })
   })
 
   it('is memoised and starts the purge job once, with an unreferenced timer', () => {

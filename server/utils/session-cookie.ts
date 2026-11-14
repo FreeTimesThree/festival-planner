@@ -10,8 +10,22 @@ const flags = (secure: boolean) => ({ httpOnly: true, sameSite: 'lax', path: '/'
 export const readSessionToken = (event: H3Event, { secure }: { secure: boolean }): string | undefined =>
   getCookie(event, sessionCookieName(secure)) || undefined
 
-export function setSessionCookie(event: H3Event, token: string, { secure }: { secure: boolean }): void {
-  setCookie(event, sessionCookieName(secure), token, { ...flags(secure), maxAge: Math.floor(IDENTITY_LIMITS.sessionTtlMs / 1000) })
+/** `maxAgeSeconds` defaults to the idle TTL (a fresh login); renewals pass the time left under the absolute cap. */
+export function setSessionCookie(
+  event: H3Event,
+  token: string,
+  { secure }: { secure: boolean },
+  maxAgeSeconds: number = Math.floor(IDENTITY_LIMITS.sessionTtlMs / 1000),
+): void {
+  const name = sessionCookieName(secure)
+  // A cookie already queued for this response (renewal by the middleware) must not be sent twice.
+  const queued = event.node.res.getHeader('set-cookie')
+  if (queued !== undefined) {
+    const kept = [queued].flat().map(String).filter(line => !line.startsWith(`${name}=`))
+    if (kept.length) event.node.res.setHeader('set-cookie', kept)
+    else event.node.res.removeHeader('set-cookie')
+  }
+  setCookie(event, name, token, { ...flags(secure), maxAge: maxAgeSeconds })
 }
 
 export function clearSessionCookie(event: H3Event, { secure }: { secure: boolean }): void {

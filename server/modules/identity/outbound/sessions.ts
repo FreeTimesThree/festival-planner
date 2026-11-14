@@ -40,10 +40,11 @@ export async function insertSession(
 export async function findSessionByTokenHash(
   tx: DbOrTx,
   tokenHash: string,
-): Promise<{ sessionId: string, lastActiveAt: Date, person: SessionPerson } | null> {
+): Promise<{ sessionId: string, createdAt: Date, lastActiveAt: Date, person: SessionPerson } | null> {
   const [row] = await tx
     .select({
       sessionId: session.id,
+      createdAt: session.createdAt,
       lastActiveAt: session.lastActiveAt,
       person: { id: person.id, email: person.email, name: person.name },
     })

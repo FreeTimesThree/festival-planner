@@ -1,4 +1,4 @@
-import { mkdtemp, readdir } from 'node:fs/promises'
+import { mkdtemp, readdir, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import nodemailer from 'nodemailer'
@@ -117,6 +117,15 @@ describe('file adapter', () => {
     expect(typeof mails[0]!.at).toBe('string')
     expect((await latestMailTo(dir, 'a@example.org'))?.subject).toBe('two')
     expect(await latestMailTo(dir, 'none@example.org')).toBeUndefined()
+  })
+  it.skipIf(process.platform === 'win32')('creates the directory with mode 0700 and mail files with 0600', async () => {
+    // POSIX modes only; Windows has no such permission bits, so the test is skipped there.
+    const root = await tmp()
+    const dir = join(root, 'fresh', 'mails')
+    expect(await createFileMailer(dir).send(msg, imm)).toEqual({ status: MAIL_STATUS.SENT })
+    expect((await stat(dir)).mode & 0o777).toBe(0o700)
+    const [file] = await readdir(dir)
+    expect((await stat(join(dir, file!))).mode & 0o777).toBe(0o600)
   })
   it('returns failed instead of throwing', async () => {
     const dir = await tmp()
