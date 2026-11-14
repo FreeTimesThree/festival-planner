@@ -2,7 +2,8 @@
 // Internal to the module: not re-exported from index.ts.
 //
 // Lock order, always: person row first, then the touched `station_slot` rows in ascending
-// (station_id, slot_id) order. The floater station takes no lock.
+// (station_id, slot_id) order. The floater station takes no lock. Before the person lock, `requireSlot`
+// takes a share lock on the `slot` row (see there).
 import type { Database, Tx } from '../../../database'
 import { getEvent, type Event } from '#modules/events'
 import { EVENT_STATUS, STATION_KIND } from '#shared/domain'
@@ -90,8 +91,20 @@ export async function requireManager(tx: Tx, eventId: string, actorId: string): 
 }
 
 // Step 3
+/**
+ * Reads the slot under `FOR SHARE`, so its times stay valid until commit: `updateSlot`/`deleteSlot` lock the
+ * slot `FOR UPDATE` and wait for us (or we wait for them and then see their committed times). Without it a
+ * concurrent time change could slip between our overlap check and our insert.
+ *
+ * Deadlock reasoning: the slot share lock is the first row lock of every assignment path (before the
+ * person lock and the `station_slot` locks), so no path holds a person or `station_slot` lock while waiting
+ * for a slot lock. The slots module takes only the slot row `FOR UPDATE` (nothing else is locked while
+ * waiting for it, and it holds no person or `station_slot` lock), so it cannot be part of a cycle. Share
+ * locks do not conflict with each other. A path waiting for the slot holds no other row lock; a path
+ * waiting for person or `station_slot` locks only waits for holders that already own their slot share lock.
+ */
 export async function requireSlot(tx: Tx, eventId: string, slotId: string): Promise<SlotRow> {
-  const slot = await getSlot(tx, eventId, slotId)
+  const slot = await getSlot(tx, eventId, slotId, { lock: 'share' })
   if (!slot) {
     throw new SlotNotFoundError(slotId)
   }

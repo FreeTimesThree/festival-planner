@@ -59,8 +59,19 @@ export async function getMembership(tx: DbOrTx, eventId: string, personId: strin
   return row ?? null
 }
 
-export async function getSlot(tx: DbOrTx, eventId: string, slotId: string): Promise<SlotRow | null> {
-  const [row] = await tx.select().from(slot).where(and(eq(slot.eventId, eventId), eq(slot.id, slotId)))
+/**
+ * Reads the slot. With `lock: 'share'` the row is read `FOR SHARE`: it conflicts with the `FOR UPDATE` of
+ * `updateSlot`/`deleteSlot` (slots module), so a time change and a sign-up serialize, and a statement that
+ * waited re-reads the committed newest row (READ COMMITTED). Several share locks do not block each other.
+ */
+export async function getSlot(
+  tx: DbOrTx,
+  eventId: string,
+  slotId: string,
+  options: { lock?: 'share' } = {},
+): Promise<SlotRow | null> {
+  const query = tx.select().from(slot).where(and(eq(slot.eventId, eventId), eq(slot.id, slotId)))
+  const [row] = options.lock === 'share' ? await query.for('share') : await query
   return row ?? null
 }
 
