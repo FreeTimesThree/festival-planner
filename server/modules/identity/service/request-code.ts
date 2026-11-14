@@ -2,11 +2,11 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from '#shared/domain/locale'
 import { normalizeAddress } from '#shared/schemas/address'
 import { ValidationError } from '#shared/errors'
 import { buildLoginCodeMail, MAIL_PRIORITY, MAIL_STATUS, type MailMessage } from '#modules/messaging'
+import { HOUR_MS } from '../config'
 import { ABUSE_SIGNAL, codeFromBytes, formatCode, hashCode, ipLimiterKey, TooManyRequestsError } from '../entities'
 import { findKnownAddress, hasOpenCodeCreatedSince, insertLoginCode, invalidateOpenCodes, lockAddress } from '../outbound'
 import type { IdentityDeps } from './deps'
 
-const HOUR_MS = 60 * 60_000
 const MAX_DRAWS = 5
 const DUMMY_CODE = '00000000'
 

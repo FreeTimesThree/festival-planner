@@ -137,3 +137,46 @@ describe('privacy guard', () => {
     expect(bad).toEqual([])
   })
 })
+
+describe('login_release', () => {
+  const insertRelease = (actorId: string, personId: string | null) =>
+    pool.query('INSERT INTO login_release (actor_id, person_id) VALUES ($1, $2)', [actorId, personId])
+  const countFor = async (column: 'actor_id' | 'person_id', id: string) =>
+    (await pool.query(`SELECT 1 FROM login_release WHERE ${column} = $1`, [id])).rows.length
+
+  it('has exactly the expected columns', async () => {
+    const { rows } = await pool.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'login_release' ORDER BY column_name`)
+    expect(rows.map(r => r.column_name)).toEqual(['actor_id', 'id', 'person_id', 'released_at'])
+  })
+
+  it('allows a NULL person (network release) and sets the time', async () => {
+    const actor = await newPerson()
+    await insertRelease(actor, null)
+    const { rows } = await pool.query('SELECT person_id, released_at FROM login_release WHERE actor_id = $1', [actor])
+    expect(rows[0].person_id).toBeNull()
+    expect(rows[0].released_at).toBeInstanceOf(Date)
+  })
+
+  it('needs existing persons', async () => {
+    await expect(insertRelease(rnd(), null)).rejects.toMatchObject({ code: '23503' })
+    await expect(insertRelease(await newPerson(), rnd())).rejects.toMatchObject({ code: '23503' })
+  })
+
+  it('is deleted together with the target person', async () => {
+    const actor = await newPerson()
+    const target = await newPerson()
+    await insertRelease(actor, target)
+    await pool.query('DELETE FROM person WHERE id = $1', [target])
+    expect(await countFor('person_id', target)).toBe(0)
+    expect(await countFor('actor_id', actor)).toBe(0)
+  })
+
+  it('is deleted together with the actor', async () => {
+    const actor = await newPerson()
+    await insertRelease(actor, await newPerson())
+    await insertRelease(actor, null)
+    await pool.query('DELETE FROM person WHERE id = $1', [actor])
+    expect(await countFor('actor_id', actor)).toBe(0)
+  })
+})

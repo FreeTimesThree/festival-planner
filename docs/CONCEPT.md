@@ -19,7 +19,7 @@ Platform admin applies to the whole installation, the other roles per event; a p
 | --- | --- | --- |
 | Platform admin | platform | maintain the owner allowlist |
 | Owner | one event | create, archive, delete the event; everything a manager may; use the helper pool |
-| Manager | one event | change event data, slots, stations, staffing; manage manager and helper emails; reassign or remove helpers any time; send messages; end sessions |
+| Manager | one event | change event data, slots, stations, staffing; manage manager and helper emails; reassign or remove helpers any time; send messages; end sessions; release a locked login of a member |
 | Helper | one event | sign up, change, sign out (until slot start); inbox; messages to managers or own station |
 
 The owner is always a manager, and every manager is also a helper: they can sign up like anyone else and count as a floater or as a helper of their station, with no exception for the "not signed up" list and reminders. Managers and helpers are invited by email address and sign in without a password.
@@ -138,6 +138,7 @@ Every event-related table carries the event ID and every query filters by it.
 | `owner_allowlist` | email | only these may create events (beta) |
 | `person` | email, name (empty until first login), locale (`de` or `en`, empty until chosen) | email unique |
 | `login_code` | address, code hash, expires, attempts, consumed, invalidated | HMAC hash only, bound to the address; no foreign key (the person may not exist yet); deleted about 24 hours after expiry |
+| `login_release` | actor, person, time | log of manual login releases; person empty for a network release; deleted with actor or person |
 | `session` | person, token hash, created, last active | no IP or user agent; 30 days after last interaction; managers can end |
 | `platform_admin` | email | created with `pnpm admin:add` |
 | `event` | owner, name, start, end, timezone (IANA, default Europe/Berlin), status | `concept`, `ongoing`, `archived` |

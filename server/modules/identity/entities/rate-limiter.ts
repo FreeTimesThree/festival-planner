@@ -91,6 +91,14 @@ export function createRateLimiter(now: () => Date, options: RateLimiterOptions =
       hits.push(t)
       record(key, hits, windowMs, true)
     },
+    /** Forgets one key: it has its full budget again. */
+    reset(key: string): void {
+      entries.delete(key)
+    },
+    /** Forgets every key that starts with the prefix (for example `ip:`). */
+    resetPrefix(prefix: string): void {
+      for (const key of [...entries.keys()]) if (key.startsWith(prefix)) entries.delete(key)
+    },
     /** Number of tracked keys (for tests and metrics). */
     size(): number {
       return entries.size

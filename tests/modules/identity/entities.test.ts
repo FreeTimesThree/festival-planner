@@ -159,6 +159,33 @@ describe('sessions', () => {
 describe('rate limiter', () => {
   const rule = { max: 2, windowMs: 1000 }
 
+  it('reset removes one key and gives it its full budget again', () => {
+    const rl = createRateLimiter(() => T0)
+    rl.check('a', rule)
+    rl.check('a', rule)
+    rl.check('b', rule)
+    rl.check('b', rule)
+    expect(rl.peek('a', rule).allowed).toBe(false)
+    rl.reset('a')
+    expect(rl.check('a', rule).allowed).toBe(true)
+    expect(rl.check('a', rule).allowed).toBe(true)
+    expect(rl.peek('b', rule).allowed).toBe(false)
+    expect(rl.size()).toBe(2)
+  })
+
+  it('resetPrefix removes only keys with that prefix', () => {
+    const rl = createRateLimiter(() => T0)
+    for (const key of ['ip:1', 'ip:2', 'pause:x', 'verifyfail:ip:1']) {
+      rl.check(key, rule)
+      rl.check(key, rule)
+    }
+    rl.resetPrefix('ip:')
+    expect(rl.size()).toBe(2)
+    expect(rl.peek('ip:1', rule).allowed).toBe(true)
+    expect(rl.peek('pause:x', rule).allowed).toBe(false)
+    expect(rl.peek('verifyfail:ip:1', rule).allowed).toBe(false)
+  })
+
   it('slides and reports retryAfterMs until the oldest hit leaves', () => {
     let now = T0
     const rl = createRateLimiter(() => now)

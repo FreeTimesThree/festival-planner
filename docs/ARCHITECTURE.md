@@ -89,6 +89,7 @@ Statuses: `concept` (managers fill the event with slots and stations), `ongoing`
 - **CSRF**: `SameSite` plus an origin check on writing calls.
 - **Codes**: 8 characters (Crockford Base32), valid 5 minutes, single use, locked after 5 failures; new-code requests limited per address and IP; verified only together with the address. `login_code` uses a row lock (`FOR UPDATE`) on the newest open code, so parallel guesses are counted one after another.
 - **Login signals**: login limits and aggregated in-memory counters write only fixed warning lines without identifiers (counts, number of distinct sources, busiest source); nothing is stored. The platform admin can list affected addresses from `login_code` with `pnpm admin:login-report [--hours N]`.
+- **Login release**: a manager (for a member of the event) or the platform admin (for any address) can release a locked login: open codes are invalidated and the address counters (pause, hourly, mail cap) are reset; a network release clears the per-IP counters. Both are logged in `login_release`. They are API calls because the counters live in the server process, not in the database.
 
 ## Background jobs and UI
 

@@ -1,5 +1,8 @@
 import { ABUSE_SIGNAL, type AbuseSignal } from './entities/abuse-signals'
 
+/** Window of the hourly request and mail-cap limits (shared by the services that check or reset them). */
+export const HOUR_MS = 60 * 60_000
+
 /** Decided limits for login codes, rate limiting and sessions. Services take them from `deps.limits`. */
 export const IDENTITY_LIMITS = {
   codeTtlMs: 5 * 60_000,
