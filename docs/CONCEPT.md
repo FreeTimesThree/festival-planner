@@ -11,7 +11,7 @@ Replaces Excel lists and WhatsApp groups for events with many helpers (first: a 
 - **No tracking, no ads**: no analytics, third-party maps or fonts, no personal IPs in logs, data stays in the EU.
 - **Cheap**: one Node process with PostgreSQL on Uberspace, mail via its SMTP.
 
-Beta frame: multi-tenant model (event ID in every table). Only people on an allowlist (kept by the platform admin) may create events; no limit on active events per owner until after the beta. The allowlist can later become open registration with a rate limit. UI is German only, with an i18n structure.
+Beta frame: multi-tenant model (event ID in every table). Only people on an allowlist (kept by the platform admin) may create events; no limit on active events per owner until after the beta. The allowlist can later become open registration with a rate limit. UI is German and English from the start, more languages later via translation files.
 
 ## Roles
 
@@ -102,7 +102,8 @@ Clean and functional; usability before looks.
 - **Lean accessibility**: no screen reader goal. Minimums: text contrast 4.5:1 (WCAG AA), body text at least 16 px, tap targets at least 44 px (outdoors, sun, wet or gloved hands).
 - **Helper flow**: sign in, pick a day, see its slots, pick a slot, pick a station or floater. The start page can show "Today" and the next own slot with station and place.
 - **Staffing matrix**: table of stations × slots on the laptop; on the phone a list per slot with actual/target staffing per station.
-- **Date and time**: one central component for date, time and date-time. 24-hour German format, no AM/PM.
+- **Date and time**: one central component for date, time and date-time. 24-hour format in both languages, no AM/PM.
+- **Languages**: German and English from the start, more later via translation files. The event owner chooses the supported languages when creating the event (step 3); every user picks one of them in the menu (step 3), stored on the person (`person.locale`). Mails go out in the recipient's language. Invitation mail templates are data with `{{placeholders}}` per kind and language, editable by managers per event later (the login-code mail is fixed). Imprint and privacy notice are authoritative in German.
 - **Manager slot input (draft, still open)**: day picked from the event days (plus setup/teardown days), time typed ("14:30" or "1430"); end before start suggests the next day; duration shortcuts (+30 min, +1 h, +4 h); last used day stays preselected; copy slots to other days; preview of duration and phase. Not for helpers.
 
 ## Login and sessions
@@ -110,13 +111,15 @@ Clean and functional; usability before looks.
 Passwordless via email address, which is the identity.
 
 - **Code as main path**: mail with an 8-character code and a link. The helper installs the PWA, opens it, enters address and code (an installed iPhone PWA has storage separate from Safari, so a link opened in the browser does not sign in the app). The link is a supplement for browser users and carries the same code (see Codes).
-- **Codes**: 8 characters from Crockford Base32 (`0-9`, `A-Z` without `I L O U`, 40 bits), shown in two groups (`K7QM-4TXD`); input ignores case, spaces and hyphens and reads `O` as `0` and `I`/`L` as `1`. Valid a few minutes, single use, locked after a few failed attempts, new-code requests limited per address. Stored only as an HMAC hash with a server secret, bound to the address, unique per `(address, hash)` while kept (a collision draws a new code), deleted after about 24 hours. The code is always verified together with the address, never alone. The link holds address and code in the URL fragment (`#`, never sent to the server or logged); opening it does not use the code up, the page submits it with a POST, so mail scanners that prefetch links cannot spend it. Mail link tracking off.
+- **Codes**: 8 characters from Crockford Base32 (`0-9`, `A-Z` without `I L O U`, 40 bits), shown in two groups (`K7QM-4TXD`); input ignores case, spaces and hyphens and reads `O` as `0` and `I`/`L` as `1`. Valid 5 minutes, single use, locked after 5 failed attempts. Stored only as an HMAC hash with a server secret, bound to the address, unique per `(address, hash)` while kept (a collision draws a new code), deleted after about 24 hours. The code is always verified together with the address, never alone. The link holds address and code in the URL fragment (`#`, never sent to the server or logged); opening it does not use the code up, the page submits it with a POST, so mail scanners that prefetch links cannot spend it. Mail link tracking off.
+- **Limits and answers**: at most 12 code requests per address and hour, a 60-second pause per address, 20 requests per IP and hour. A request within about 2 minutes of a still-valid code creates no new code and sends no mail. Every new code invalidates the earlier ones. At most 3 login mails per address and hour. Failed verifications are also limited per IP (30 per hour). Entering an older code after a newer one counts as a failed attempt on the newest code. Only known addresses (a person, an allowlist entry or a platform admin) get a mail; all addresses get the same answer, after a fixed minimum time. Mails are sent asynchronously, so timing does not reveal who exists.
+- **Login page** (step 3): it does not sign in on page load. It shows "Sign in as …" and posts only after a click, and removes the fragment from the address bar right after reading it, so scanners that run scripts cannot spend the code.
 - **Public pages**: landing page, login, code entry, imprint and privacy notice are reachable without a session; every other page and API route needs one.
 - **Session**: server-side, 30 days from the last interaction (timestamp updated at most hourly); a received push is not an interaction. Then the helper requests a new code.
 - **Managers can end single sessions** (e.g. lost phone).
 - **Names**: managers enter only emails; helpers enter their name at first login (until then the address is shown).
 - **No OAuth/OpenID Connect**: it would route every login through third parties, not everyone has such an account, and an own identity provider only pays off with several apps.
-- **Later**: passkeys as optional second method (table `credential` allows several methods per person).
+- **Later**: passkeys as optional second method (they add a `credential` table, so several methods per person are possible then).
 
 ## Privacy and helper pool
 
@@ -134,9 +137,10 @@ Every event-related table carries the event ID and every query filters by it.
 | Table | Fields | Rules |
 | --- | --- | --- |
 | `owner_allowlist` | email | only these may create events (beta) |
-| `person` | email, name (empty until first login) | email unique |
-| `credential` | person, kind (email code, later passkey) | several per person |
-| `session` | person, last active | 30 days after last interaction; managers can end |
+| `person` | email, name (empty until first login), locale (`de` or `en`, empty until chosen) | email unique |
+| `login_code` | address, code hash, expires, attempts, consumed, invalidated | HMAC hash only, bound to the address; no foreign key (the person may not exist yet); deleted about 24 hours after expiry |
+| `session` | person, token hash, created, last active | no IP or user agent; 30 days after last interaction; managers can end |
+| `platform_admin` | email | created with `pnpm admin:add` |
 | `event` | owner, name, start, end, timezone (IANA, default Europe/Berlin), status | `concept`, `ongoing`, `archived` |
 | `membership` | event, person, manager flag, owner flag | unique per event and person; every member is a helper |
 | `slot` | event, name, start, end | end after start; phase derived, not stored |
@@ -166,7 +170,7 @@ The project is licensed under GPL-3.0-or-later, see [LICENSE](../LICENSE).
 | PWA | Vite PWA plugin, `injectManifest` | own service worker with push handler; offline shows last state only, no offline writes |
 | Push | `web-push`, VAPID | subscription per device |
 | Email | Relay (SMTP) behind an own interface; Uberspace SMTP as fallback | spike tests an external relay first, alternatives below; link tracking off |
-| Language | German, i18n from the start | French later via translation files |
+| Language | German and English from the start (i18n) | more languages later via translation files |
 
 **Mail limit**: Uberspace SMTP allows 60 mails per hour per account (1,440 per day), 25 MB per mail. Support confirmed on 11 Nov 2026 that paid accounts cannot get a higher limit; mails over the limit go out with a delay. An invitation wave to 300 helpers takes about 5 hours, and login codes share the limit with invitations, reminders and manager mails. Invitations go through a queue with rate limit. Strategy proposal: a **mail router** in front of several providers (adapters behind one interface). Each provider has a configured budget (per second, hour, day) and a priority; the router sends over the first provider with budget left and moves on to the next when a send fails. Login codes go first. Scaleway or Brevo is the main path, Uberspace SMTP (60/hour) one more provider; adding a provider is configuration plus an adapter, so the setup scales to the real event (summer 2027). Separate sender addresses for codes and for invitations/reminders protect the reputation of the codes. The spike tests an external relay first (e.g. a Brevo account with our sender domain, SPF/DKIM/DMARC) and deliverability at Gmail, Outlook, GMX/web.de. The UI still shows a plain "try again later" message when a send fails or the per-address limit hits, but no one-hour wait notice is planned.
 
