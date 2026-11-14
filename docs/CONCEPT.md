@@ -1,7 +1,5 @@
 # Festival Planner – Concept
 
-[Deutsche Version](./CONCEPT.de.md)
-
 ## Goals
 
 Replaces Excel lists and WhatsApp groups for events with many helpers (first: a bike festival in Freiburg).
@@ -169,7 +167,7 @@ The project is licensed under GPL-3.0-or-later, see [LICENSE](../LICENSE).
 | Data access | Drizzle ORM, `drizzle-kit` SQL migrations, driver `pg` (per-query type parsers) | `FOR UPDATE` and exclusion constraints as raw SQL if needed |
 | PWA | Vite PWA plugin, `injectManifest` | own service worker with push handler; offline shows last state only, no offline writes |
 | Push | `web-push`, VAPID | subscription per device |
-| Email | Relay (SMTP) behind an own interface; Uberspace SMTP as fallback | spike tests an external relay first, alternatives below; link tracking off |
+| Email | Scaleway TEM (SMTP) as default, Uberspace SMTP as fallback, behind an own interface | provisional until the delivery test; sender domain `fest-plan.eu`; alternatives below; link tracking off |
 | Language | German and English from the start (i18n) | more languages later via translation files |
 
 **Mail limit**: Uberspace SMTP allows 60 mails per hour per account (1,440 per day), 25 MB per mail. Support confirmed on 11 Nov 2026 that paid accounts cannot get a higher limit; mails over the limit go out with a delay. An invitation wave to 300 helpers takes about 5 hours, and login codes share the limit with invitations, reminders and manager mails. Invitations go through a queue with rate limit. Strategy proposal: a **mail router** in front of several providers (adapters behind one interface). Each provider has a configured budget (per second, hour, day) and a priority; the router sends over the first provider with budget left and moves on to the next when a send fails. Login codes go first. Scaleway or Brevo is the main path, Uberspace SMTP (60/hour) one more provider; adding a provider is configuration plus an adapter, so the setup scales to the real event (summer 2027). Separate sender addresses for codes and for invitations/reminders protect the reputation of the codes. The spike tests an external relay first (e.g. a Brevo account with our sender domain, SPF/DKIM/DMARC) and deliverability at Gmail, Outlook, GMX/web.de. The UI still shows a plain "try again later" message when a send fails or the per-address limit hits, but no one-hour wait notice is planned.
@@ -210,7 +208,7 @@ Undecided. Figures from search results and third-party sites (November 2026), no
 
 ## Open points and order
 
-- [ ] **Mail relay**: test an external relay as main path (Uberspace SMTP fallback, 60/hour fixed), check deliverability, pick the provider, and settle how background jobs (mail queue, deletion run) run: persistent worker or cron.
+- [ ] **Mail relay**: Scaleway TEM is the default (account and sender domain `fest-plan.eu` set up, user, Nov 2026), Uberspace SMTP the fallback (60/hour fixed). Still to do: SPF/DKIM/DMARC records (DMARC starting with `p=none`), delivery test at Gmail, Outlook and GMX/web.de, and a check whether Scaleway treats invitation mails (for example to last year's helpers) as promotional, which may force those onto another route; also settle how background jobs (mail queue, deletion run) run: persistent worker or cron.
 - [ ] **Hosting decision** (Uberspace vs. Hetzner VPS, see Hosting options) after the spike. **PostgreSQL on Uberspace**: check version and access, watch the Uberspace changelog for `btree_gist` (announced, not yet available), and the RAM/CPU limits Node and the database share.
 - [ ] **Privacy**: clarify pool responsibility and the beta privacy policy with a GDPR-savvy person.
 

@@ -1,7 +1,5 @@
 # Architecture – Helper Planning (Beta)
 
-[Deutsche Version](./ARCHITECTURE.de.md)
-
 Modular monolith: one Nuxt process with clear layers and module boundaries, no separate services; a module can be split out later. Business rules, roles and privacy: see the [Concept](./CONCEPT.md). One PostgreSQL database from Uberspace; Node and Postgres share the account's RAM/CPU limits, so keep the connection pool small.
 
 ## Directory structure
@@ -32,7 +30,7 @@ tests/          Vitest: db, lint, scripts, helpers
 Routes are thin; business logic lives in services; the path prefix decides who may call a route.
 
 - **Layers**: a route validates input with Zod, hands the actor (person, event, role) to a service and returns the result. Services know no HTTP and are tested against a real PostgreSQL (PGlite or a test container).
-- **Capacity in one transaction with a lock**: the capacity and overlap check lives in `assignments` (`service/steps.ts`). With default isolation, two simultaneous sign-ups can both read "one place free", so the transaction locks the person row first, then the `station_slot` rows of the touched normal stations in ascending (station_id, slot_id) order (`SELECT ... FOR UPDATE`). The floater has no staffing row and takes no lock. `SERIALIZABLE` with retry was rejected (needs retry logic). Helper and manager paths share these steps (event, membership, overlap, capacity); a manager locks the target person, never itself.
+- **Capacity in one transaction with a lock**: the capacity and overlap check lives in `assignments` (`service/steps.ts`). With default isolation, two simultaneous sign-ups can both read "one place free", so the transaction first reads the slot row `FOR SHARE` (its times stay valid until commit and `updateSlot`/`deleteSlot`, which lock the slot `FOR UPDATE`, serialize with sign-ups), then locks the person row, then the `station_slot` rows of the touched normal stations in ascending (station_id, slot_id) order (`SELECT ... FOR UPDATE`). The floater has no staffing row and takes no lock. `SERIALIZABLE` with retry was rejected (needs retry logic). The lock order is slot (share), person, `station_slot` rows; the slots module takes only the slot row, so no cycle is possible. Helper and manager paths share these steps (event, membership, overlap, capacity); a manager locks the target person, never itself.
 - **Overlap**: the service checks that a person has no overlapping slot under the person lock. An exclusion constraint on `assignment` (time range per person, `btree_gist`) is planned as a safety net. `btree_gist` is **not yet available on Uberspace** (announced by support); when the constraint comes, the slot's time range is copied onto the assignment and a slot move must update it.
 - **Default deny**: middleware requires a valid session for everything except `auth`.
 - **Checks per prefix**: `helper/` requires event membership and concerns only the person themselves; `manager/` also the manager flag, `owner/` the owner flag, `platform/` the platform admin. Owner implies manager implies helper.
