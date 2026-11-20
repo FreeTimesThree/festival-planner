@@ -10,6 +10,8 @@ export default defineNuxtConfig({
   // Nitro scans server/modules/ for Nitro modules; ours are plain code, and re-exporting files clash on its `setup` patching.
   nitro: { ignore: ['modules/**'] },
   typescript: { strict: true },
+  // Appended to Nuxt's own PostCSS plugins; Nuxt's default order keeps cssnano last, so the wrapper runs before minification.
+  postcss: { plugins: { [fileURLToPath(new URL('./scripts/postcss-component-layer.ts', import.meta.url))]: {} } },
   eslint: { config: { stylistic: true } },
   i18n: {
     locales: [
