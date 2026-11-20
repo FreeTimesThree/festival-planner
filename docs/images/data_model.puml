@@ -84,6 +84,7 @@ entity station {
   *event_id
   *name <<empty for floater>>
   location <<free text>>
+  description <<free text>>
   *kind <<normal | floater>>
 }
 

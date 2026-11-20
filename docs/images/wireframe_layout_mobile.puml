@@ -1,0 +1,40 @@
+@startuml wireframe_layout_mobile
+title Wireframe: mobile layout, logged out and logged in (German UI terms)
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+salt
+{
+  {+
+    { "<b>Festival Planner</b>" | [Login] }
+    ---
+    "Landingpage: was es ist,"
+    "warum, wie man Zugang bekommt"
+    "(Issue auf Codeberg)"
+    .
+    ---
+    { [Impressum] | [Datenschutz] }
+    { [Lizenzen] | [Codeberg] }
+    "freetimesthree software"
+  }
+  .
+  {+
+    { [Menü] | "<b>Festival Planner</b>" | [Profil] }
+    "Sommerfest 2027 (Tipp: Event wechseln)"
+    ---
+    { [ < ] | "<b>Sa 13</b>" | [ > ] }
+    ---
+    "Vormittag 9-13"
+    "Bar 3/4  Parkplatz 2/2  Springer 1"
+    [+ Schicht]
+    .
+    ---
+    { [Nachrichten (2)] | [Heute] | [Live] }
+  }
+}
+legend
+  Header and bottom bar are fixed (safe areas respected). The bottom bar shows only when logged in.
+  Impressum, Datenschutz, licenses and the Codeberg link sit at the end of every page, not fixed.
+  Edge buttons < >: 44 px wide, full height.
+end legend
+@enduml

@@ -1,0 +1,163 @@
+@startuml
+title Journey: owner and manager in the frontend (views and actions)
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam activity {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+skinparam partition {
+  BackgroundColor #FFFFFF
+  BorderColor #8A8F98
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #FFF8E1
+  BorderColor #C9A227
+}
+
+start
+
+partition "View: Login (public)" {
+  :Enter email address;
+  :Click "Sign in as ..." and enter the code;
+}
+
+partition "View: My events (start page)" {
+  :See own events with status and role;
+  if (Owner on the allowlist?) then (yes)
+    :Click "Create event";
+  else (no)
+    :Open an event\n(invited as manager);
+  endif
+}
+
+partition "View: Create event (owner)" {
+  :Enter name, start date, end date, time zone;
+  :Choose the languages of the event;
+  :Save: the day overview opens;
+}
+
+partition "Event area (menu: Overview, Members, Days and slots, Stations, Staffing, Messages, Log, Settings)" {
+
+  partition "View: Event overview" {
+    :See status (concept / ongoing / archived),\nopen understaffing, next steps;
+  }
+
+  partition "View: Members" {
+    :Invite managers and helpers by email\n(single address or pasted list);
+    :See per person: name, role, login status,\npush active, signed up?;
+    :Release a locked login, end a session,\nresend invitation, remove member;
+  }
+
+  repeat
+    partition "View: Day overview (desktop: all days as columns, mobile: one column at a time)" {
+      :See every event day with its slots\n(name and times), also setup and teardown days;
+      :Mobile: the selected day (default: today) fills the screen;\nswipe, or tap the 44 px edge buttons for the previous or next day;
+      :Click [add slot] on a day;
+    }
+
+    partition "Dialog: Slot (add or edit)" {
+      :Fields are prefilled, all editable:\ndate of the clicked day, 00:00 to 24:00;
+      :Optional name, prefilled with date and times\n(e.g. "<date> 9.00-13.30"), rename e.g. "Morning";
+      if (Slots already exist on other days?) then (yes)
+        :Offer to copy one of them (shows the name of the copy\nsource); checkbox "also copy stations and numbers", on by default;
+      endif
+      :Save: the dialog closes,\nthe day is updated;
+      note right: Name collisions are\nnot checked for now
+    }
+  repeat while (More slots?) is (yes) not (no)
+
+  repeat
+    partition "View: Slot (open from the day overview)" {
+      :See the stations of this slot\nand how many helpers each needs;
+      :Click "Add station";
+      if (Stations exist in the event?) then (yes)
+        :Pick an existing station\nor create a new one;
+      else (no)
+        :Create the first station;
+      endif
+      :Create station: name, place, description;
+      :Set required helpers for this slot;
+      note right
+        Every slot automatically contains
+        the built-in floater station
+        (no setup, no capacity limit).
+      end note
+    }
+  repeat while (More slots to staff?) is (yes) not (no)
+
+  partition "View: Stations (all stations of the event)" {
+    :See every station;
+    :Add, edit (name, place, description) or delete a station;
+    note right: Delete rules as already agreed\n(see concept)
+  }
+
+  partition "View: Staffing matrix (laptop)" {
+    :Overview and quick edit of required helpers\nper station and slot;
+    :Check the grid for gaps and overstaffing;
+    note right
+      Per slot one extra "Floater" row:
+      shows who is floater, no target number.
+    end note
+  }
+
+  partition "View: Event settings" {
+    :Edit invitation mail templates\nper language (later);
+    if (Owner?) then (yes)
+      :Open the event for helpers\n(concept -> ongoing);
+    endif
+  }
+}
+
+note right
+  From here helpers sign up.
+  Planning views stay available;
+  managers keep changing slots,
+  stations and numbers any time.
+end note
+
+partition "While the event runs" {
+  repeat
+    partition "View: Live overview (phone)" {
+      :Pick a slot (default: the active one);
+      :See per station of that slot: planned, signed up,\n(later) present, missing; plus the floaters;
+    }
+
+    if (Gap or problem?) then (yes)
+      partition "View: Slot detail (stations incl. floater)" {
+        fork
+          :Move a helper from the slot's floater station\nto a short station (confirm if over the number);
+        fork again
+          :Assign a helper directly to a station,\nor put someone on the floater station;
+        fork again
+          :Remove a helper from the slot;
+        fork again
+          :Open "Not signed up" list\nand send a reminder;
+        end fork
+      }
+      partition "View: Messages" {
+        :Write a message to a station,\na slot, a day or everyone;
+        :Read helper messages,\nfilter, delete if needed;
+      }
+    endif
+
+    partition "View: Change log" {
+      :Look up who changed which sign-up and when;
+    }
+  repeat while (Event still running?) is (yes) not (no)
+}
+
+partition "View: Event settings (owner)" {
+  :Archive the event (read-only,\ndeletion period starts);
+  :Invite last year's helpers\nfrom the pool (consent only);
+}
+
+partition "Menu on every view" {
+  :Choose language, edit own name,\nenable push, sign out;
+  :Own helper view: sign up like anyone else;
+}
+
+stop
+@enduml

@@ -1,0 +1,29 @@
+@startuml wireframe_layout_desktop
+title Wireframe: desktop layout, logged out and logged in (German UI terms)
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+salt
+{
+  {+
+    { "<b>Festival Planner</b>" | . | . | . | . | [Login] }
+    ---
+    { "<b>Landingpage</b>: was es ist, warum, wie man Zugang bekommt" }
+    { "Zugang anfragen: Issue auf Codeberg eröffnen" }
+    { "(keine E-Mail-Adresse ins Issue, sondern an die Kontaktadresse aus dem Impressum)" }
+    ---
+    { [Impressum] | [Datenschutz] | [Lizenzen] | [Codeberg] | "freetimesthree software, von Dominik Schopper" }
+  }
+  .
+  {+
+    { [Übersicht] | [Mitglieder] | [Tage und Schichten] | [Stationen] | [Besetzung] | [Nachrichten] | "<b>Festival Planner</b> / Sommerfest 2027 (Event wechseln)" | [Profil] }
+    ---
+    { . | "<b>Fr 12</b>" | "<b>Sa 13</b>" | "<b>So 14</b>" }
+    { . | [+ Schicht] | [+ Schicht] | [+ Schicht] }
+    { . | "Vormittag 9-13" | "Vormittag 9-13" | . }
+    { . | [+ Schicht] | [+ Schicht] | . }
+    ---
+    { [Impressum] | [Datenschutz] | [Lizenzen] | [Codeberg] | "freetimesthree software" }
+  }
+}
+@enduml
