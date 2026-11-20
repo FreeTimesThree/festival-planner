@@ -1,1 +1,72 @@
-/* Raw tokens (palette, scales); filled by task 03. */
+/*
+ * Raw tokens: literal values only (palette and scales). Components and pages use the semantic tokens, not these.
+ * Theme "Terra": warm, earthy, desaturated. Steps run from 1 (light) to 9 (dark).
+ */
+:root {
+  --white: #ffffff;
+
+  /* Green (primary): 6 forest green, 7 strong green for text and links, 2 soft green */
+  --green-1: #f1f6ee;
+  --green-2: #e3ecdf;
+  --green-3: #c5d8c0;
+  --green-4: #9bbb98;
+  --green-5: #6f9c78;
+  --green-6: #4a7c59;
+  --green-7: #3b6347;
+  --green-8: #2d4b37;
+  --green-9: #1f3326;
+
+  /* Sand (warm neutral): 1 cream, 3 soft border, 5 border, 6 muted text, 8 text */
+  --sand-1: #faf6f0;
+  --sand-2: #efe9dd;
+  --sand-3: #ddd6c7;
+  --sand-4: #bdb7a8;
+  --sand-5: #8d8a7e;
+  --sand-6: #5a5f55;
+  --sand-7: #454a42;
+  --sand-8: #2e3230;
+  --sand-9: #1c1f1d;
+
+  /* Amber (accent): 6 is the text-safe amber, 2 soft amber */
+  --amber-1: #faf5ea;
+  --amber-2: #efe6d2;
+  --amber-3: #ddcda8;
+  --amber-4: #c4ad7c;
+  --amber-5: #9a8350;
+  --amber-6: #705c30;
+  --amber-7: #5a4a26;
+  --amber-8: #44371c;
+  --amber-9: #2e2512;
+
+  /* Red (danger): 6 is the danger colour */
+  --red-1: #faf0ee;
+  --red-2: #f1d9d5;
+  --red-3: #e3b7b0;
+  --red-4: #cf8c82;
+  --red-5: #b8645a;
+  --red-6: #9b3b2f;
+  --red-7: #7e2f25;
+  --red-8: #5f231b;
+  --red-9: #411811;
+
+  /* Spacing scale */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+
+  /* Type scale */
+  --size-xs: 0.75rem;
+  --size-sm: 0.875rem;
+  --size-md: 1rem;
+  --size-lg: 1.25rem;
+  --size-xl: 1.5rem;
+  --size-2xl: 2rem;
+  --size-3xl: 2.5rem;
+
+  --radius-md: 12px;
+  --shadow-soft-md: 0 4px 20px rgba(46, 50, 48, 0.06);
+
+  --font-stack-system: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}

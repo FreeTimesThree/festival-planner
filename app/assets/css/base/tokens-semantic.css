@@ -1,1 +1,55 @@
-/* Semantic tokens (roles pointing to raw tokens); filled by task 03. */
+/* Semantic tokens: roles that point to raw tokens. Only the fixed measures below are literals. */
+:root {
+  color-scheme: light;
+
+  --color-bg: var(--sand-1);
+  --color-surface: var(--white);
+  --color-text: var(--sand-8);
+  --color-text-muted: var(--sand-6);
+  --color-border: var(--sand-5);
+  --color-border-soft: var(--sand-3);
+
+  --color-primary: var(--green-6);
+  --color-primary-strong: var(--green-7);
+  --color-primary-soft: var(--green-2);
+  --color-on-primary: var(--white);
+
+  --color-accent: var(--amber-6);
+  --color-accent-soft: var(--amber-2);
+
+  --color-danger: var(--red-6);
+
+  --spacing-xs: var(--space-xs);
+  --spacing-sm: var(--space-sm);
+  --spacing-md: var(--space-md);
+  --spacing-lg: var(--space-lg);
+  --spacing-xl: var(--space-xl);
+
+  --text-xs: var(--size-xs);
+  --text-sm: var(--size-sm);
+  --text-md: var(--size-md);
+  --text-lg: var(--size-lg);
+  --text-xl: var(--size-xl);
+  --text-2xl: var(--size-2xl);
+  --text-3xl: var(--size-3xl);
+
+  --heading-1-size: var(--text-2xl);
+  --heading-2-size: var(--text-xl);
+  --heading-3-size: var(--text-lg);
+  --heading-4-size: var(--text-md);
+  --heading-5-size: var(--text-md);
+  --heading-6-size: var(--text-sm);
+
+  --radius: var(--radius-md);
+  --shadow-soft: var(--shadow-soft-md);
+  --font-sans: var(--font-stack-system);
+
+  /* Fixed measures (see docs/CONCEPT.md, UI and UX) */
+  --tap-target: 44px;
+  --header-height: 60px;
+  --bottom-bar-height: 56px;
+}
+
+/* Dark theme hook: dark values would only change this file (override the roles above here). */
+:root[data-theme='dark'] {
+}
