@@ -95,6 +95,7 @@ Statuses: `concept` (managers fill the event with slots and stations), `ongoing`
 
 - **Module `jobs`**: mail queue with priorities (codes first) and a mail router over several providers (budget per provider, failover, see the [Concept](./CONCEPT.md)); staggered invitations, deletion run after archiving, helper pool expiry after 24 months, push sending. How jobs run on Uberspace (persistent worker or cron) is open, see the [Concept](./CONCEPT.md).
 - **Pages by role** mirror the API prefixes. **Composables per domain module** wrap that module's typed API calls; Zod schemas from `shared/` serve server validation and forms. Nuxt layers only pay off with a second frontend.
+- **Frontend CSS**: our own CSS, no UI library (Nuxt UI was rejected: it brings Tailwind with its own layers, reset and colour system next to ours, and pulls in many dependencies). Cascade layers in this order: `reset`, `base`, `components`, `utilities`; `app/assets/css/main.css` holds no rules, it only declares the order and imports the files into their layers. Variables come in three groups: raw (palette and scales), semantic (roles that point to raw values, so a later dark theme only swaps this group) and component (defined in the component's own styles where needed). The `<style>` blocks of Vue components are wrapped into `@layer components` at build time; styles that must stay unlayered go into a separate plain `.css` file. Breakpoints are fixed values, mobile first with `min-width`: `40rem` and `64rem` (CSS variables do not work in media queries). If a headless helper is needed for dialogs or dropdowns, Reka UI is the candidate (decide when the first dialog is built).
 - **Date and time**: one central component for date, time and date-time everywhere. Stored as UTC, displayed in the event's zone. The date helpers `formatDate`, `formatTime` and `formatDateTime` take `(instant, zone, locale)`. Tests cover the clock changes in March and October, midnight crossings and end before start.
 
 ## Decisions
@@ -105,7 +106,7 @@ Provisional, 8 November 2026; review after the beta.
 
 **Decision**: Nuxt/Vue web app, installable as PWA. Message delivery sits behind a channel interface (inbox, web push, email, later native push). A Capacitor shell around the same app can follow if needed.
 
-**For**: distribution by mail link and code without a store; planning on the laptop is easier with HTML, Nuxt UI and keyboard than with a Flutter canvas; one stack with shared Zod schemas; no store review, developer accounts or review rounds.
+**For**: distribution by mail link and code without a store; planning on the laptop is easier with HTML, our own CSS and the keyboard than with a Flutter canvas; one stack with shared Zod schemas; no store review, developer accounts or review rounds.
 
 **Accepted drawbacks**: web push on iPhone only after adding to the home screen with a tap-granted permission (no automatic install prompt); delivery not guaranteed; less OS integration; depends on Apple's treatment of web apps.
 
