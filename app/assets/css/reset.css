@@ -52,3 +52,11 @@ h1, h2, h3, h4, h5, h6 {
 #root, #__next, #__nuxt {
   isolation: isolate;
 }
+
+/* 11. Headings look like plain text: their look comes from classes, the markup stays semantic */
+h1, h2, h3, h4, h5, h6 {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  margin: 0;
+}

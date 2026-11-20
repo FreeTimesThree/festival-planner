@@ -1,0 +1,55 @@
+/*
+ * Theme "Terra": warm, earthy, desaturated (no pure hues). Values from the design hints in docs/design.
+ * Contrast (WCAG): text, muted text and links on the cream background are at least 4.5:1; borders at least 3:1.
+ * Use --color-primary-strong for text and links on cream (--color-primary alone is 4.5:1 there, fine for buttons with white text).
+ */
+:root {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --color-bg: #faf6f0;
+  --color-surface: #ffffff;
+  --color-text: #2e3230;
+  --color-text-muted: #5a5f55;
+  --color-border: #8d8a7e;
+  --color-border-soft: #ddd6c7;
+
+  --color-primary: #4a7c59;
+  --color-primary-strong: #3b6347;
+  --color-primary-soft: #e3ecdf;
+  --color-on-primary: #ffffff;
+
+  --color-accent: #705c30;
+  --color-accent-soft: #efe6d2;
+
+  --color-danger: #9b3b2f;
+
+  --radius: 12px;
+  --shadow-soft: 0 4px 20px rgba(46, 50, 48, 0.06);
+
+  /* Tap targets and fixed bars (see docs/CONCEPT.md, UI and UX) */
+  --tap-target: 44px;
+  --header-height: 60px;
+  --bottom-bar-height: 56px;
+}
+
+html {
+  font-size: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+a {
+  color: var(--color-primary-strong);
+}
+
+.page {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+}

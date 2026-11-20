@@ -4,7 +4,7 @@ interface AtRuleLike extends Node { append: (node: Node) => void }
 interface PluginApi { AtRule: new (props: { name: string, params: string }) => AtRuleLike }
 interface Root { nodes: Node[], source?: { input: { file?: string, from?: string } } }
 
-// Single source of the layer order. app/assets/css/main.css must declare exactly this statement.
+// Single source of the layer order. Keep in sync with the layer order statement in app/assets/css/main.css.
 export const LAYER_ORDER = '@layer reset, base, components, utilities;'
 
 const ORDER_PARAMS = LAYER_ORDER.slice('@layer '.length, -1)
