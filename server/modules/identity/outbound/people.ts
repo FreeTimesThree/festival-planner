@@ -26,6 +26,14 @@ export async function listOwnerAllowlistEmails(tx: DbOrTx): Promise<string[]> {
   return rows.map(r => r.email)
 }
 
+export async function ownerAllowlistHasPerson(tx: DbOrTx, personId: string): Promise<boolean> {
+  const rows = await tx.select({ email: ownerAllowlist.email }).from(ownerAllowlist)
+    .innerJoin(person, eq(person.email, ownerAllowlist.email))
+    .where(eq(person.id, personId))
+    .limit(1)
+  return rows.length > 0
+}
+
 export async function insertOwnerAllowlist(tx: DbOrTx, email: string): Promise<void> {
   await tx.insert(ownerAllowlist).values({ email }).onConflictDoNothing()
 }

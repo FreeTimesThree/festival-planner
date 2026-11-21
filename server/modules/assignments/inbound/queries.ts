@@ -1,4 +1,5 @@
 export {
+  countAssignmentsForEvent,
   countAssignmentsForSlot,
   countAssignmentsForStation,
   countAssignmentsForStationSlot,

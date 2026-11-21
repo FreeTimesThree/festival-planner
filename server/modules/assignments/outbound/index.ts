@@ -179,6 +179,11 @@ export async function countForSlot(tx: DbOrTx, slotId: string): Promise<number> 
   return row?.n ?? 0
 }
 
+export async function countForEvent(tx: DbOrTx, eventId: string): Promise<number> {
+  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, eventId))
+  return row?.n ?? 0
+}
+
 export async function countForStation(tx: DbOrTx, stationId: string): Promise<number> {
   const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.stationId, stationId))
   return row?.n ?? 0

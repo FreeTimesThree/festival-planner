@@ -23,6 +23,15 @@ export class EventArchivedError extends Error {
   }
 }
 
+export class EventHasAssignmentsError extends Error {
+  readonly code = 'event_has_assignments'
+
+  constructor(readonly count: number) {
+    super(`Event still has ${count} assignment(s)`)
+    this.name = 'EventHasAssignmentsError'
+  }
+}
+
 export async function getEvent(tx: DbOrTx, eventId: string): Promise<Event> {
   const [row] = await tx.select().from(event).where(eq(event.id, eventId)).limit(1)
   if (!row) {

@@ -1,14 +1,18 @@
+import type { DbOrTx } from '../../../database'
 import { parseOrThrow } from '#shared/errors'
 import { addressSchema, normalizeAddress } from '#shared/schemas'
 import {
   deleteCodesExpiredBefore, deleteOwnerAllowlist, deleteSessionsIdleSince, findMembership, insertOwnerAllowlist,
-  insertPlatformAdmin, listOwnerAllowlistEmails, platformAdminExists,
+  insertPlatformAdmin, listOwnerAllowlistEmails, ownerAllowlistHasPerson, platformAdminExists,
 } from '../outbound'
 import type { IdentityDeps } from './deps'
 
 type DbDeps = Pick<IdentityDeps, 'db'>
 
 export const listOwnerAllowlist = (deps: DbDeps): Promise<string[]> => listOwnerAllowlistEmails(deps.db)
+
+/** Whether the person's address is on the owner allowlist (may create events). Takes the database or a transaction. */
+export const isOwnerAllowlisted = (tx: DbOrTx, personId: string): Promise<boolean> => ownerAllowlistHasPerson(tx, personId)
 
 /** Idempotent; an invalid address throws `ValidationError`. Returns the stored (lower-case) address. */
 export async function addOwnerAllowlist(deps: DbDeps, input: { email: string }): Promise<string> {

@@ -1,5 +1,6 @@
 export * from './timezone'
 export * from './slot'
+export * from './event'
 export * from './station'
 export * from './station-slot'
 export * from './assignment'
