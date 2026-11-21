@@ -1,4 +1,5 @@
 import { ForbiddenError, IDENTITY_LIMITS, InvalidCodeError, TooManyRequestsError, UnauthenticatedError } from '#modules/identity'
+import { EventArchivedError, EventHasAssignmentsError, EventNotFoundError } from '#modules/events'
 import { ValidationError } from '#shared/errors'
 
 export interface HttpErrorResponse {
@@ -13,6 +14,10 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   if (err instanceof UnauthenticatedError) return { status: 401, headers: {}, body: { code: 'unauthenticated' } }
   if (err instanceof InvalidCodeError) return { status: 401, headers: {}, body: { code: 'invalid_code' } }
   if (err instanceof ForbiddenError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  // An unknown event looks like "not a member": no hint whether it exists.
+  if (err instanceof EventNotFoundError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  if (err instanceof EventArchivedError) return { status: 409, headers: {}, body: { code: 'event_archived' } }
+  if (err instanceof EventHasAssignmentsError) return { status: 409, headers: {}, body: { code: 'event_has_assignments' } }
   if (err instanceof TooManyRequestsError) {
     return {
       status: 429,
