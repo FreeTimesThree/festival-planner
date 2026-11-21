@@ -43,6 +43,13 @@
       "when": 1794660949531,
       "tag": "0005_graceful_the_twelve",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795280889221,
+      "tag": "0006_secret_rhino",
+      "breakpoints": true
     }
   ]
 }

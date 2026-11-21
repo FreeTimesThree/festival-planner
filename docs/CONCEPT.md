@@ -145,7 +145,7 @@ Every event-related table carries the event ID and every query filters by it.
 | `login_release` | actor, person, time | log of manual login releases; person empty for a network release; deleted with actor or person |
 | `session` | person, token hash, created, last active | no IP or user agent; 30 days after last interaction; managers can end |
 | `platform_admin` | email | created with `pnpm admin:add` |
-| `event` | owner, name, start, end, timezone (IANA, default Europe/Berlin), status | `concept`, `ongoing`, `archived` |
+| `event` | owner, name, start, end, timezone (IANA, default Europe/Berlin), status, `locales` (supported languages, at least one, default de and en), `default_locale` (one of `locales`, default de) | `concept`, `ongoing`, `archived` |
 | `membership` | event, person, manager flag, owner flag | unique per event and person; every member is a helper |
 | `slot` | event, name, start, end | end after start; phase derived, not stored |
 | `station` | event, name, location, description, kind (normal/floater) | one floater station per event, created automatically; the floater's name is empty (label via i18n) |

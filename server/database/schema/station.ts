@@ -13,6 +13,7 @@ export const station = pgTable('station', {
   // may be the empty string for the floater station
   name: text('name').notNull(),
   location: text('location'),
+  description: text('description'),
   kind: stationKind('kind').notNull().default(STATION_KIND.NORMAL),
 }, t => [
   unique('station_event_id_id_unique').on(t.eventId, t.id),

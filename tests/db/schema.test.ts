@@ -88,6 +88,34 @@ describe('checks', () => {
   })
 })
 
+describe('event languages and station description', () => {
+  const insEventFor = async (locales: string[], defaultLocale: string) => pool.query(
+    'INSERT INTO event (owner_id, name, starts_at, ends_at, locales, default_locale) VALUES ($1, $2, $3, $4, $5, $6)',
+    [await newPerson(), 'x', T0, T1, locales, defaultLocale],
+  )
+
+  it('defaults to de and en with de as default', async () => {
+    const { rows } = await pool.query('SELECT locales, default_locale FROM event WHERE id = $1', [await newEvent()])
+    expect(rows[0]).toEqual({ locales: ['de', 'en'], default_locale: 'de' })
+  })
+
+  it('accepts a single supported language', async () => {
+    await insEventFor(['en'], 'en')
+  })
+
+  it('rejects an empty list, an unknown language and a default outside the list', async () => {
+    await expect(insEventFor([], 'de')).rejects.toMatchObject({ code: '23514' })
+    await expect(insEventFor(['de', 'fr'], 'de')).rejects.toMatchObject({ code: '23514' })
+    await expect(insEventFor(['de'], 'en')).rejects.toMatchObject({ code: '23514' })
+  })
+
+  it('allows a station without description', async () => {
+    const eid = await newEvent()
+    const sid = await newStation(eid)
+    expect((await pool.query('SELECT description FROM station WHERE id = $1', [sid])).rows[0]).toEqual({ description: null })
+  })
+})
+
 describe('foreign keys', () => {
   const ins = 'INSERT INTO station_slot (event_id, station_id, slot_id, required) VALUES ($1, $2, $3, 1)'
 

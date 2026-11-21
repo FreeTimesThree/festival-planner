@@ -58,6 +58,8 @@ entity event {
   *end_at
   *timezone <<IANA name, default Europe/Berlin>>
   *status <<concept | ongoing | archived>>
+  *locales <<supported languages, at least one>>
+  *default_locale <<one of locales>>
 }
 
 entity membership {
