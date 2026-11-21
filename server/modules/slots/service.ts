@@ -1,12 +1,13 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import type { Database, DbOrTx } from '../../database'
-import { slot } from '../../database/schema'
+import { slot, station, stationSlot } from '../../database/schema'
 import { assertEventWritable, getEvent } from '#modules/events'
 import {
   countAssignmentsForSlot,
   listConflictsForSlotTimeChange,
   SlotNotFoundError,
 } from '#modules/assignments'
+import { STATION_KIND } from '#shared/domain'
 import { parseOrThrow } from '#shared/errors'
 import { slotInputSchema } from '#shared/schemas'
 import { derivePhase } from '#shared/time'
@@ -87,6 +88,55 @@ export async function updateSlot(
       .where(eq(slot.id, current.id))
       .returning()
     return row!
+  })
+}
+
+/**
+ * Copies a shift to a new start. DST rule: the length is kept in real time (milliseconds), so the end is
+ * `targetStartsAt + (source end - source start)`. Across a DST change the clock time of the end therefore
+ * shifts by an hour while the shift stays exactly as long; callers who want the same clock time pass
+ * explicit start and end to `createSlot` instead. With `copyStations` the staffing numbers are copied; the
+ * floater has no staffing and is never copied.
+ */
+export async function copySlot(
+  deps: Deps,
+  input: { eventId: string, sourceSlotId: string, targetStartsAt: DateInput, name?: string, copyStations: boolean },
+): Promise<Slot> {
+  return deps.db.transaction(async (tx) => {
+    await assertWritableEvent(tx, input.eventId)
+    const source = await loadSlotForUpdate(tx, input.eventId, input.sourceSlotId)
+    const lengthMs = source.endsAt.getTime() - source.startsAt.getTime()
+    const startsAt = new Date(toIso(input.targetStartsAt))
+    const data = parseOrThrow(slotInputSchema, {
+      name: input.name ?? source.name,
+      startsAt: toIso(input.targetStartsAt),
+      endsAt: Number.isNaN(startsAt.getTime()) ? '' : new Date(startsAt.getTime() + lengthMs).toISOString(),
+    })
+    const [copy] = await tx.insert(slot).values({
+      eventId: input.eventId,
+      name: data.name,
+      startsAt: data.startsAt,
+      endsAt: data.endsAt,
+    }).returning()
+    if (input.copyStations) {
+      const rows = await tx.select({ stationId: stationSlot.stationId, required: stationSlot.required })
+        .from(stationSlot)
+        .innerJoin(station, eq(station.id, stationSlot.stationId))
+        .where(and(
+          eq(stationSlot.eventId, input.eventId),
+          eq(stationSlot.slotId, source.id),
+          ne(station.kind, STATION_KIND.FLOATER),
+        ))
+      if (rows.length > 0) {
+        await tx.insert(stationSlot).values(rows.map(r => ({
+          eventId: input.eventId,
+          stationId: r.stationId,
+          slotId: copy!.id,
+          required: r.required,
+        })))
+      }
+    }
+    return copy!
   })
 }
 

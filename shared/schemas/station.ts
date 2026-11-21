@@ -12,6 +12,12 @@ export const stationInputSchema = z.object({
     .max(200, { error: 'station.locationTooLong' })
     .optional()
     .transform(value => (value ? value : undefined)),
+  description: z
+    .string({ error: 'station.descriptionInvalid' })
+    .trim()
+    .max(2000, { error: 'station.descriptionTooLong' })
+    .optional()
+    .transform(value => (value ? value : undefined)),
 })
 
 export type StationInput = z.input<typeof stationInputSchema>

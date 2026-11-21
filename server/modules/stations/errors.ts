@@ -42,3 +42,12 @@ export class StationSlotHasAssignmentsError extends Error {
     this.name = 'StationSlotHasAssignmentsError'
   }
 }
+
+export class StationSelectionError extends Error {
+  readonly code = 'station_selection_invalid'
+
+  constructor() {
+    super('Give exactly one of stationId and newStation')
+    this.name = 'StationSelectionError'
+  }
+}
