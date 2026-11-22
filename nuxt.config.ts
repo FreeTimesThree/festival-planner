@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 export default defineNuxtConfig({
   modules: ['@nuxt/eslint', '@nuxtjs/i18n'],
   devtools: { enabled: false },
-  devServer: { port: 3100 },
   css: ['~/assets/css/main.css'],
   alias: { '#modules': fileURLToPath(new URL('./server/modules', import.meta.url)) },
+  devServer: { port: 3100 },
   compatibilityDate: '2025-07-15',
   // Nitro scans server/modules/ for Nitro modules; ours are plain code, and re-exporting files clash on its `setup` patching.
   nitro: { ignore: ['modules/**'] },

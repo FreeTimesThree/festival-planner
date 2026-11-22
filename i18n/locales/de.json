@@ -20,6 +20,20 @@
   "auth": {
     "login": "Anmelden",
     "profile": "Profil",
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "title": "Anmelden",
+    "signInAs": "Anmelden als {address}",
+    "signIn": "Anmelden",
+    "otherAddress": "Andere Adresse verwenden",
+    "address": "E-Mail-Adresse",
+    "sendCode": "Code senden",
+    "codeSent": "Falls diese Adresse bekannt ist, wurde ein Code gesendet.",
+    "code": "Code (8 Zeichen)",
+    "error": {
+      "invalidAddress": "Bitte gib eine gültige E-Mail-Adresse ein.",
+      "invalidCode": "Der Code ist falsch, abgelaufen oder gesperrt. Bitte fordere einen neuen Code an.",
+      "tooMany": "Zu viele Anfragen. Bitte versuche es später noch einmal.",
+      "generic": "Das hat nicht geklappt. Bitte versuche es später noch einmal."
+    }
   }
 }
