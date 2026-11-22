@@ -111,5 +111,32 @@
     "save": "Save",
     "open": "Open for helpers",
     "backToConcept": "Back to concept"
+  },
+  "shifts": {
+    "dialog": {
+      "titleNew": "Add timeslot",
+      "titleEdit": "Edit timeslot",
+      "copyTitle": "Copy an existing timeslot",
+      "copySource": "Timeslot",
+      "copyNone": "None, new timeslot",
+      "copyFrom": "Copy of: {name}",
+      "copyStations": "Also copy stations and numbers",
+      "name": "Name",
+      "date": "Day",
+      "startTime": "Start (time)",
+      "endTime": "End (time)",
+      "timeHint": "Without an end the timeslot ends at 24:00 (00:00 of the next day).",
+      "sameLength": "The copy is as long as the original.",
+      "zone": "Time zone: {zone}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteConfirm": "Really delete timeslot"
+    },
+    "error": {
+      "nameTooLong": "The name can be at most 100 characters long.",
+      "dateTimeInvalid": "Please enter a valid date and time.",
+      "endBeforeStart": "The end must be after the start."
+    }
   }
 }

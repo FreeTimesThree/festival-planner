@@ -111,5 +111,32 @@
     "save": "Speichern",
     "open": "Für Helfer öffnen",
     "backToConcept": "Zurück ins Konzept"
+  },
+  "shifts": {
+    "dialog": {
+      "titleNew": "Schicht hinzufügen",
+      "titleEdit": "Schicht bearbeiten",
+      "copyTitle": "Bestehende Schicht kopieren",
+      "copySource": "Schicht",
+      "copyNone": "Keine, neue Schicht",
+      "copyFrom": "Kopie von: {name}",
+      "copyStations": "Stationen und Sollzahlen mitkopieren",
+      "name": "Name",
+      "date": "Tag",
+      "startTime": "Beginn (Uhrzeit)",
+      "endTime": "Ende (Uhrzeit)",
+      "timeHint": "Ohne Ende endet die Schicht um 24:00 (00:00 des nächsten Tages).",
+      "sameLength": "Die Kopie dauert so lang wie die Vorlage.",
+      "zone": "Zeitzone: {zone}",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "delete": "Löschen",
+      "deleteConfirm": "Schicht wirklich löschen"
+    },
+    "error": {
+      "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
+      "dateTimeInvalid": "Bitte gib ein gültiges Datum und eine gültige Uhrzeit ein.",
+      "endBeforeStart": "Das Ende muss nach dem Beginn liegen."
+    }
   }
 }
