@@ -13,7 +13,8 @@
     "types": ["node"],
     "paths": {
       "#shared/*": ["../shared/*"],
-      "#modules/*": ["../server/modules/*"]
+      "#modules/*": ["../server/modules/*"],
+      "~/*": ["../app/*"]
     }
   },
   "include": ["./**/*.ts"],
