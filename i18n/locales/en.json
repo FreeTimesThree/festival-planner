@@ -167,6 +167,16 @@
     "floaterHint": "No number, cannot be changed",
     "none": "This timeslot has no stations yet.",
     "add": "Add station",
+    "create": "Create station",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteQuestion": "Really delete this station?",
+    "deleteConfirm": "Yes, delete station",
+    "emptyEvent": "This event has no stations yet.",
+    "form": {
+      "editTitle": "Edit station",
+      "save": "Save"
+    },
     "dialog": {
       "title": "Add station",
       "existing": "Choose an existing station",

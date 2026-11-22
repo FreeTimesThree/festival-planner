@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import StationFields from '~/components/StationFields.vue'
 import type { SlotStationDto, StationDto } from '~/composables/api-types'
 import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control'
 import { createStationAddForm } from '~/utils/station-form'
@@ -91,49 +92,12 @@ function onBackdrop(e: MouseEvent) {
       </template>
 
       <template v-else>
-        <label for="station-name">{{ $t('stations.dialog.name') }}</label>
-        <input
-          id="station-name"
-          v-model="values.name"
-          type="text"
-          maxlength="100"
-          data-test="name"
-        >
-        <p
-          v-if="flow.shownErrors.value.name"
-          class="error"
-          data-test="name-error"
-        >
-          {{ $t(`stations.error.${flow.shownErrors.value.name}`) }}
-        </p>
-        <label for="station-location">{{ $t('stations.dialog.location') }}</label>
-        <input
-          id="station-location"
-          v-model="values.location"
-          type="text"
-          maxlength="200"
-          data-test="location"
-        >
-        <p
-          v-if="flow.shownErrors.value.location"
-          class="error"
-        >
-          {{ $t(`stations.error.${flow.shownErrors.value.location}`) }}
-        </p>
-        <label for="station-description">{{ $t('stations.dialog.description') }}</label>
-        <textarea
-          id="station-description"
-          v-model="values.description"
-          rows="3"
-          maxlength="2000"
-          data-test="description"
+        <StationFields
+          v-model:name="values.name"
+          v-model:location="values.location"
+          v-model:description="values.description"
+          :errors="flow.shownErrors.value"
         />
-        <p
-          v-if="flow.shownErrors.value.description"
-          class="error"
-        >
-          {{ $t(`stations.error.${flow.shownErrors.value.description}`) }}
-        </p>
         <button
           v-if="available.length > 0"
           type="button"
@@ -235,10 +199,8 @@ function onBackdrop(e: MouseEvent) {
   gap: var(--spacing-md);
 }
 
-input[type='text'],
 input[type='number'],
-select,
-textarea {
+select {
   min-height: var(--tap-target);
   padding: var(--spacing-sm) var(--spacing-md);
   border: 1px solid var(--color-border);

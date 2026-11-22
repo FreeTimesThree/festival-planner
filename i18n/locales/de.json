@@ -167,6 +167,16 @@
     "floaterHint": "Ohne Anzahl, nicht änderbar",
     "none": "In dieser Schicht gibt es noch keine Station.",
     "add": "Station hinzufügen",
+    "create": "Station anlegen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "deleteQuestion": "Station wirklich löschen?",
+    "deleteConfirm": "Ja, Station löschen",
+    "emptyEvent": "In diesem Event gibt es noch keine Station.",
+    "form": {
+      "editTitle": "Station bearbeiten",
+      "save": "Speichern"
+    },
     "dialog": {
       "title": "Station hinzufügen",
       "existing": "Vorhandene Station wählen",
