@@ -91,5 +91,25 @@
     "floater_has_no_staffing": "Die Springer-Station hat keine Besetzung.",
     "floater_station_exists": "Es gibt bereits eine Springer-Station.",
     "station_selection_invalid": "Die Stationsauswahl ist ungültig."
+  },
+  "overview": {
+    "dates": "Zeitraum",
+    "languages": "Sprachen",
+    "languageList": "{list} (Standard: {default})",
+    "status": "Status",
+    "language": {
+      "de": "Deutsch",
+      "en": "English"
+    },
+    "nextSteps": {
+      "title": "Nächste Schritte",
+      "shifts": "Tage und Schichten anlegen.",
+      "stations": "Stationen anlegen.",
+      "open": "Das Event für Helfer öffnen."
+    },
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "open": "Für Helfer öffnen",
+    "backToConcept": "Zurück ins Konzept"
   }
 }

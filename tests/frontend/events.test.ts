@@ -1,7 +1,10 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import NewEventPage from '~/pages/manager/events/new.vue'
+import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import EventList from '~/components/EventList.vue'
+import EventOverview from '~/components/EventOverview.vue'
+import { eventActions } from '~/utils/event-overview'
 import type { EventDto } from '~/composables/api-types'
 import { eventInputSchema } from '#shared/schemas'
 import { createEventForm, instantsToFormValues, validateEventForm, type EventFormValues } from '~/utils/event-form'
@@ -204,5 +207,63 @@ describe('client validation against the shared schema', () => {
     for (const field of ['name', 'locales', 'defaultLocale'] as const) expect(mine.errors[field]).toBe(theirs[field])
     if (!values.startDate) expect(mine.errors.startDate).toBe(theirs.startDate)
     if (!values.endDate || mine.errors.endDate === 'endBeforeStart') expect(mine.errors.endDate).toBe(theirs.endDate)
+  })
+})
+
+describe('event overview', () => {
+  const update = vi.fn()
+  const setStatus = vi.fn()
+  vi.stubGlobal('useEventApi', () => ({ update, setStatus }))
+  vi.stubGlobal('useI18n', () => ({ locale: ref('de') }))
+  vi.stubGlobal('refreshNuxtData', vi.fn())
+  const render = (over: Partial<EventDto> = {}) => mount(EventOverview, { props: { event: event(over) }, global: { mocks: { $t: t } } })
+
+  it('decides the buttons by role and status', () => {
+    expect(eventActions(event({ isOwner: true, isManager: true }))).toEqual({ edit: true, open: true, backToConcept: false, nextSteps: true })
+    expect(eventActions(event({ isOwner: false, status: 'concept' }))).toMatchObject({ edit: true, open: false, backToConcept: false })
+    expect(eventActions(event({ isOwner: true, status: 'ongoing' }))).toMatchObject({ open: false, backToConcept: true, nextSteps: false })
+    expect(eventActions(event({ isOwner: true, isManager: true, status: 'archived' }))).toEqual({ edit: false, open: false, backToConcept: false, nextSteps: false })
+  })
+
+  it('shows status and dates, the owner button only for the owner', () => {
+    const manager = render()
+    expect(manager.get('[data-test="status"]').text()).toBe('events.status.concept')
+    expect(manager.get('[data-test="dates"]').text()).toBe('10.07.2026 – 12.07.2026')
+    expect(manager.find('[data-test="open"]').exists()).toBe(false)
+    expect(manager.find('[data-test="next-steps"]').exists()).toBe(true)
+    expect(render({ isOwner: true }).find('[data-test="open"]').exists()).toBe(true)
+  })
+
+  it('offers no editing buttons for an archived event', () => {
+    const wrapper = render({ isOwner: true, status: 'archived' })
+    expect(wrapper.get('[data-test="status"]').text()).toBe('events.status.archived')
+    expect(wrapper.findAll('button')).toHaveLength(0)
+  })
+
+  it('opens the event and shows a refusal when going back to concept', async () => {
+    setStatus.mockResolvedValueOnce(event({ isOwner: true, status: 'ongoing' }))
+    const wrapper = render({ isOwner: true })
+    await wrapper.get('[data-test="open"]').trigger('click')
+    await flushPromises()
+    expect(setStatus).toHaveBeenCalledWith('e1', 'ongoing')
+    expect(wrapper.get('[data-test="status"]').text()).toBe('events.status.ongoing')
+    setStatus.mockRejectedValueOnce({ code: 'event_has_assignments' })
+    await wrapper.get('[data-test="back-to-concept"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="status-error"]').text()).toBe('errors.event_has_assignments')
+    expect(wrapper.get('[data-test="status"]').text()).toBe('events.status.ongoing')
+  })
+
+  it('edits through the shared form, prefilled from the event, and saves with update', async () => {
+    update.mockImplementation(async (_id: string, input: { name: string }) => event({ name: input.name }))
+    const wrapper = render({ startsAt: '2026-07-10T08:00:00.000Z', endsAt: '2026-07-10T18:00:00.000Z' })
+    await wrapper.get('[data-test="edit"]').trigger('click')
+    expect((wrapper.get('#event-name').element as HTMLInputElement).value).toBe('Bike Fest')
+    expect((wrapper.get('[data-test="start-time"]').element as HTMLInputElement).value).toBe('10:00')
+    await wrapper.get('#event-name').setValue('Night Ride')
+    await wrapper.get('[data-test="form"]').trigger('submit')
+    await flushPromises()
+    expect(update).toHaveBeenCalledWith('e1', expect.objectContaining({ name: 'Night Ride', startsAt: '2026-07-10T08:00:00.000Z', endsAt: '2026-07-10T18:00:00.000Z' }))
+    expect(wrapper.find('[data-test="form"]').exists()).toBe(false)
   })
 })

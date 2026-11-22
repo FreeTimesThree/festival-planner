@@ -91,5 +91,25 @@
     "floater_has_no_staffing": "The floater station has no staffing.",
     "floater_station_exists": "A floater station already exists.",
     "station_selection_invalid": "The station selection is invalid."
+  },
+  "overview": {
+    "dates": "Period",
+    "languages": "Languages",
+    "languageList": "{list} (default: {default})",
+    "status": "Status",
+    "language": {
+      "de": "Deutsch",
+      "en": "English"
+    },
+    "nextSteps": {
+      "title": "Next steps",
+      "shifts": "Add days and shifts.",
+      "stations": "Add stations.",
+      "open": "Open the event for helpers."
+    },
+    "edit": "Edit",
+    "save": "Save",
+    "open": "Open for helpers",
+    "backToConcept": "Back to concept"
   }
 }

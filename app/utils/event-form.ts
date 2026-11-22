@@ -111,11 +111,23 @@ export interface EventFormApi {
   create: (input: EventCreateInput) => Promise<Pick<EventDto, 'id'>>
 }
 
-/** State and save action of the create-event form. */
-export function createEventForm(api: EventFormApi) {
-  const values = reactive<EventFormValues>({
-    name: '', startDate: '', endDate: '', startTime: '', endTime: '', locales: [LOCALE.DE, LOCALE.EN], defaultLocale: LOCALE.DE,
-  })
+const EMPTY_VALUES: EventFormValues = {
+  name: '', startDate: '', endDate: '', startTime: '', endTime: '', locales: [LOCALE.DE, LOCALE.EN], defaultLocale: LOCALE.DE,
+}
+
+/** The form values of a stored event (for the edit form), dates and times in the event's zone. */
+export function eventToFormValues(event: Pick<EventDto, 'name' | 'startsAt' | 'endsAt' | 'timezone' | 'locales' | 'defaultLocale'>): EventFormValues {
+  return {
+    name: event.name,
+    ...instantsToFormValues(event.startsAt, event.endsAt, event.timezone),
+    locales: [...event.locales],
+    defaultLocale: event.defaultLocale,
+  }
+}
+
+/** State and save action of the event form; `create` is the submit call (creating, or updating in the edit form). */
+export function createEventForm(api: EventFormApi, initial: EventFormValues = EMPTY_VALUES) {
+  const values = reactive<EventFormValues>({ ...initial, locales: [...initial.locales] })
   const busy = ref(false)
   /** i18n key of the failed save, or null. */
   const errorKey = ref<string | null>(null)
@@ -131,7 +143,7 @@ export function createEventForm(api: EventFormApi) {
     if (!values.locales.includes(values.defaultLocale) && values.locales.length > 0) values.defaultLocale = values.locales[0]!
   }
 
-  /** Resolves to the new event's id, or null when the save was refused or failed (`errorKey` says why). */
+  /** Resolves to the saved event's id, or null when the save was refused or failed (`errorKey` says why). */
   async function save(): Promise<string | null> {
     const input = result.value.input
     if (!input || busy.value) return null
