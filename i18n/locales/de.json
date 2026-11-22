@@ -149,5 +149,46 @@
       "setup": "Aufbau",
       "teardown": "Abbau"
     }
+  },
+  "shiftView": {
+    "edit": "Schicht bearbeiten",
+    "delete": "Schicht löschen",
+    "deleteQuestion": "Schicht wirklich löschen?",
+    "deleteConfirm": "Ja, Schicht löschen",
+    "deleteCancel": "Abbrechen",
+    "back": "Zurück zu Tage und Schichten"
+  },
+  "stations": {
+    "title": "Stationen",
+    "required": "Benötigte Helfer",
+    "saveRequired": "Speichern",
+    "remove": "Aus der Schicht entfernen",
+    "floater": "Springer",
+    "floaterHint": "Ohne Anzahl, nicht änderbar",
+    "none": "In dieser Schicht gibt es noch keine Station.",
+    "add": "Station hinzufügen",
+    "dialog": {
+      "title": "Station hinzufügen",
+      "existing": "Vorhandene Station wählen",
+      "choose": "Bitte wählen",
+      "createNew": "Neue Station anlegen",
+      "chooseExisting": "Vorhandene Station wählen",
+      "name": "Name",
+      "location": "Ort (optional)",
+      "description": "Beschreibung (optional)",
+      "required": "Benötigte Helfer",
+      "save": "Hinzufügen",
+      "cancel": "Abbrechen"
+    },
+    "error": {
+      "requiredInvalid": "Bitte gib eine ganze Zahl ein.",
+      "requiredTooLow": "Es wird mindestens 1 Helfer benötigt.",
+      "requiredTooHigh": "Es sind höchstens 1000 Helfer möglich.",
+      "nameRequired": "Bitte gib einen Namen ein.",
+      "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
+      "locationTooLong": "Der Ort darf höchstens 200 Zeichen lang sein.",
+      "descriptionTooLong": "Die Beschreibung darf höchstens 2000 Zeichen lang sein.",
+      "stationRequired": "Bitte wähle eine Station."
+    }
   }
 }

@@ -149,5 +149,46 @@
       "setup": "Setup",
       "teardown": "Teardown"
     }
+  },
+  "shiftView": {
+    "edit": "Edit timeslot",
+    "delete": "Delete timeslot",
+    "deleteQuestion": "Really delete this timeslot?",
+    "deleteConfirm": "Yes, delete timeslot",
+    "deleteCancel": "Cancel",
+    "back": "Back to days and timeslots"
+  },
+  "stations": {
+    "title": "Stations",
+    "required": "Helpers needed",
+    "saveRequired": "Save",
+    "remove": "Remove from timeslot",
+    "floater": "Floater",
+    "floaterHint": "No number, cannot be changed",
+    "none": "This timeslot has no stations yet.",
+    "add": "Add station",
+    "dialog": {
+      "title": "Add station",
+      "existing": "Choose an existing station",
+      "choose": "Please choose",
+      "createNew": "Create a new station",
+      "chooseExisting": "Choose an existing station",
+      "name": "Name",
+      "location": "Place (optional)",
+      "description": "Description (optional)",
+      "required": "Helpers needed",
+      "save": "Add",
+      "cancel": "Cancel"
+    },
+    "error": {
+      "requiredInvalid": "Please enter a whole number.",
+      "requiredTooLow": "At least 1 helper is needed.",
+      "requiredTooHigh": "At most 1000 helpers are possible.",
+      "nameRequired": "Please enter a name.",
+      "nameTooLong": "The name can be at most 100 characters long.",
+      "locationTooLong": "The place can be at most 200 characters long.",
+      "descriptionTooLong": "The description can be at most 2000 characters long.",
+      "stationRequired": "Please choose a station."
+    }
   }
 }
