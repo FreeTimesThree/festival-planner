@@ -138,5 +138,16 @@
       "dateTimeInvalid": "Please enter a valid date and time.",
       "endBeforeStart": "The end must be after the start."
     }
+  },
+  "days": {
+    "previous": "Previous day",
+    "next": "Next day",
+    "addShift": "+ Shift",
+    "addSetup": "+ Setup",
+    "addTeardown": "+ Teardown",
+    "phase": {
+      "setup": "Setup",
+      "teardown": "Teardown"
+    }
   }
 }

@@ -138,5 +138,16 @@
       "dateTimeInvalid": "Bitte gib ein gültiges Datum und eine gültige Uhrzeit ein.",
       "endBeforeStart": "Das Ende muss nach dem Beginn liegen."
     }
+  },
+  "days": {
+    "previous": "Vorheriger Tag",
+    "next": "Nächster Tag",
+    "addShift": "+ Schicht",
+    "addSetup": "+ Aufbau",
+    "addTeardown": "+ Abbau",
+    "phase": {
+      "setup": "Aufbau",
+      "teardown": "Abbau"
+    }
   }
 }
