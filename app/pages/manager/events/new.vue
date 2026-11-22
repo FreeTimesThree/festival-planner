@@ -44,6 +44,13 @@ async function onSubmit() {
         type="date"
         required
       >
+      <label for="event-start-time">{{ $t('events.new.startTime') }}</label>
+      <input
+        id="event-start-time"
+        v-model="values.startTime"
+        type="time"
+        data-test="start-time"
+      >
       <label for="event-end">{{ $t('events.new.endDate') }}</label>
       <input
         id="event-end"
@@ -51,6 +58,16 @@ async function onSubmit() {
         type="date"
         required
       >
+      <label for="event-end-time">{{ $t('events.new.endTime') }}</label>
+      <input
+        id="event-end-time"
+        v-model="values.endTime"
+        type="time"
+        data-test="end-time"
+      >
+      <p class="text-muted text-sm">
+        {{ $t('events.new.timeHint') }}
+      </p>
       <p class="text-muted text-sm">
         {{ $t('events.new.zone', { zone: EVENT_ZONE }) }}
       </p>
@@ -129,6 +146,7 @@ async function onSubmit() {
 
 input[type='text'],
 input[type='date'],
+input[type='time'],
 select {
   min-height: var(--tap-target);
   padding: 0 var(--spacing-md);

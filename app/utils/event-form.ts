@@ -1,6 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { LOCALE, isLocale, type Locale } from '#shared/domain'
-import { localToInstant } from '#shared/time'
+import { instantToLocal, localToInstant } from '#shared/time'
 import type { EventCreateInput, EventDto } from '~/composables/api-types'
 import { errorMessageKey } from './error-message-key'
 
@@ -12,6 +12,13 @@ export interface EventFormValues {
   /** YYYY-MM-DD from the native date input (empty while unset). */
   startDate: string
   endDate: string
+  /**
+   * Optional HH:MM from the native time inputs, empty = whole-day default (no checkbox: the native input cannot show
+   * 24:00): an empty start time means 00:00 of the start day, an empty end time means the end of the end day (24:00).
+   * Each field can be filled on its own.
+   */
+  startTime: string
+  endTime: string
   locales: Locale[]
   defaultLocale: Locale
 }
@@ -37,15 +44,39 @@ function toInstant(date: string, time: string): string | null {
   }
 }
 
+/** Start and end instants of the form values (null when unparseable); empty times fall back to 00:00 / 24:00. */
+function instantsOf(values: EventFormValues): { startsAt: string | null, endsAt: string | null } {
+  return {
+    startsAt: toInstant(values.startDate, values.startTime === '' ? '00:00' : values.startTime),
+    endsAt: toInstant(values.endDate, values.endTime === '' ? '24:00' : values.endTime),
+  }
+}
+
 /**
- * Start = 00:00 of the start day, end = end of the end day (24:00, i.e. 00:00 of the next day), both in the event zone;
- * a one-day event has the same start and end date. The rules mirror `eventInputSchema` (`#shared/schemas`), which is not
+ * Stored instants to the form fields (for the edit form): a start at 00:00 leaves the start time empty, an end at 00:00
+ * (the end of the previous day) leaves the end time empty and the end day is the day before; other times are filled in.
+ */
+export function instantsToFormValues(startsAt: string, endsAt: string, zone: string = EVENT_ZONE):
+Pick<EventFormValues, 'startDate' | 'endDate' | 'startTime' | 'endTime'> {
+  const start = instantToLocal(new Date(startsAt), zone)
+  const end = instantToLocal(new Date(endsAt), zone)
+  const startTime = start.time === '00:00' ? '' : start.time
+  if (end.time === '00:00') {
+    const lastDay = instantToLocal(new Date(new Date(endsAt).getTime() - 1), zone)
+    return { startDate: start.date, endDate: lastDay.date, startTime, endTime: '' }
+  }
+  return { startDate: start.date, endDate: end.date, startTime, endTime: end.time }
+}
+
+/**
+ * Start and end in the event zone: whole days (default) give 00:00 of the start day and 24:00 of the end day, else the
+ * given times; a one-day event has the same start and end date of the start day, end = end of the end day (24:00, i.e. 00:00 of the next day), both in the event zone;
+ * The rules mirror `eventInputSchema` (`#shared/schemas`), which is not
  * imported here: its Zod build puts `http://[${e}]` and json-schema.org URLs into the bundle, which `pnpm check:build`
  * rejects. `tests/frontend/events.test.ts` compares this function with the schema on sample inputs; the server validates for real.
  */
 export function validateEventForm(values: EventFormValues): EventFormResult {
-  const startsAt = toInstant(values.startDate, '00:00')
-  const endsAt = toInstant(values.endDate, '24:00')
+  const { startsAt, endsAt } = instantsOf(values)
   const errors: EventFormResult['errors'] = {}
   const name = values.name.trim()
   if (name === '') errors.name = 'nameRequired'
@@ -83,7 +114,7 @@ export interface EventFormApi {
 /** State and save action of the create-event form. */
 export function createEventForm(api: EventFormApi) {
   const values = reactive<EventFormValues>({
-    name: '', startDate: '', endDate: '', locales: [LOCALE.DE, LOCALE.EN], defaultLocale: LOCALE.DE,
+    name: '', startDate: '', endDate: '', startTime: '', endTime: '', locales: [LOCALE.DE, LOCALE.EN], defaultLocale: LOCALE.DE,
   })
   const busy = ref(false)
   /** i18n key of the failed save, or null. */

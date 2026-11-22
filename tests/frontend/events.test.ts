@@ -1,9 +1,10 @@
 import { mount } from '@vue/test-utils'
+import NewEventPage from '~/pages/manager/events/new.vue'
 import { describe, expect, it, vi } from 'vitest'
 import EventList from '~/components/EventList.vue'
 import type { EventDto } from '~/composables/api-types'
 import { eventInputSchema } from '#shared/schemas'
-import { createEventForm, validateEventForm, type EventFormValues } from '~/utils/event-form'
+import { createEventForm, instantsToFormValues, validateEventForm, type EventFormValues } from '~/utils/event-form'
 import { eventDateRange } from '~/utils/event-list'
 
 const NuxtLink = { props: ['to'], template: '<a :href="to"><slot /></a>' }
@@ -14,7 +15,7 @@ const event = (over: Partial<EventDto> = {}): EventDto => ({
   timezone: 'Europe/Berlin', status: 'concept', locales: ['de'], defaultLocale: 'de', isManager: true, isOwner: false, ...over,
 })
 
-const valid: EventFormValues = { name: 'Bike Fest', startDate: '2026-07-10', endDate: '2026-07-12', locales: ['de', 'en'], defaultLocale: 'de' }
+const valid: EventFormValues = { name: 'Bike Fest', startDate: '2026-07-10', endDate: '2026-07-12', startTime: '', endTime: '', locales: ['de', 'en'], defaultLocale: 'de' }
 
 describe('event list', () => {
   const render = (events: EventDto[]) => mount(EventList, { props: { events, locale: 'de' }, global: { mocks: { $t: t }, stubs: { NuxtLink } } })
@@ -35,6 +36,13 @@ describe('event list', () => {
     const wrapper = render([])
     expect(wrapper.get('[data-test="empty"]').text()).toBe('events.empty')
     expect(wrapper.find('[data-test="event"]').exists()).toBe(false)
+  })
+
+  it('shows a time only where it differs from the whole-day case', () => {
+    expect(eventDateRange(event({ startsAt: '2026-07-10T08:00:00.000Z', endsAt: '2026-07-10T18:00:00.000Z' }), 'de')).toBe('10.07.2026 10:00 – 20:00')
+    expect(eventDateRange(event({ startsAt: '2026-07-10T08:00:00.000Z', endsAt: '2026-07-12T18:00:00.000Z' }), 'de')).toBe('10.07.2026 10:00 – 12.07.2026 20:00')
+    expect(eventDateRange(event({ endsAt: '2026-07-12T18:00:00.000Z' }), 'de')).toBe('10.07.2026 – 12.07.2026 20:00')
+    expect(eventDateRange(event({ startsAt: '2026-07-10T08:00:00.000Z' }), 'de')).toBe('10.07.2026 10:00 – 12.07.2026')
   })
 
   it('shows a one-day event as one date', () => {
@@ -62,6 +70,48 @@ describe('create form validation', () => {
 
   it('rejects a default language outside the chosen ones', () => {
     expect(validateEventForm({ ...valid, locales: ['de'], defaultLocale: 'en' }).errors.defaultLocale).toBe('defaultLocaleNotInLocales')
+  })
+})
+
+describe('event times in the form', () => {
+  const timed = { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '20:00' }
+
+  it('builds a same-day 10:00-20:00 event and rejects an end not after the start on the same day', () => {
+    expect(validateEventForm(timed).input).toMatchObject({ startsAt: '2026-07-10T08:00:00.000Z', endsAt: '2026-07-10T18:00:00.000Z' })
+    expect(validateEventForm({ ...timed, endTime: '09:00' }).errors.endDate).toBe('endBeforeStart')
+    expect(validateEventForm({ ...timed, endTime: '10:00' }).errors.endDate).toBe('endBeforeStart')
+  })
+
+  it('treats each empty time as the whole-day default, independently', () => {
+    expect(validateEventForm({ ...timed, startTime: '' }).input).toMatchObject({ startsAt: '2026-07-09T22:00:00.000Z', endsAt: '2026-07-10T18:00:00.000Z' })
+    expect(validateEventForm({ ...timed, endTime: '' }).input).toMatchObject({ startsAt: '2026-07-10T08:00:00.000Z', endsAt: '2026-07-10T22:00:00.000Z' })
+    expect(validateEventForm({ ...timed, startTime: 'xx' }).errors.startDate).toBe('dateTimeInvalid')
+  })
+
+  it('turns stored instants back into form values (empty = 00:00 start / end of day)', () => {
+    expect(instantsToFormValues('2026-07-09T22:00:00.000Z', '2026-07-12T22:00:00.000Z')).toEqual({ startDate: '2026-07-10', endDate: '2026-07-12', startTime: '', endTime: '' })
+    expect(instantsToFormValues('2026-07-10T08:00:00.000Z', '2026-07-10T18:00:00.000Z')).toEqual({ startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '20:00' })
+    expect(instantsToFormValues('2026-07-10T08:00:00.000Z', '2026-07-10T22:00:00.000Z')).toEqual({ startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '' })
+    for (const [a, b] of [['2026-07-09T22:00:00.000Z', '2026-07-12T22:00:00.000Z'], ['2026-07-10T08:00:00.000Z', '2026-07-10T18:00:00.000Z'], ['2026-07-10T08:00:00.000Z', '2026-07-10T22:00:00.000Z']] as const) {
+      expect(validateEventForm({ ...valid, ...instantsToFormValues(a, b) }).input).toMatchObject({ startsAt: a, endsAt: b })
+    }
+  })
+})
+
+describe('create form page', () => {
+  vi.stubGlobal('useEventApi', () => ({ create: vi.fn() }))
+
+  it('sends the whole-day instants for empty times, the typed ones otherwise, and blocks an end before the start', async () => {
+    const wrapper = mount(NewEventPage, { global: { mocks: { $t: t } } })
+    await wrapper.get('#event-name').setValue('Bike Fest')
+    await wrapper.get('#event-start').setValue('2026-07-10')
+    await wrapper.get('#event-end').setValue('2026-07-10')
+    expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-test="start-time"]').setValue('10:00')
+    await wrapper.get('[data-test="end-time"]').setValue('20:00')
+    expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-test="end-time"]').setValue('09:00')
+    expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeDefined()
   })
 })
 
@@ -121,6 +171,12 @@ describe('client validation against the shared schema', () => {
     { ...valid, name: '', endDate: '2026-07-09', locales: [] },
     { ...valid, startDate: '2026-03-29', endDate: '2026-03-29' },
     { ...valid, startDate: '2026-12-31', endDate: '2027-01-01' },
+    { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '20:00' },
+    { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '20:00', endTime: '10:00' },
+    { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '10:00' },
+    { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '' },
+    { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '', endTime: '00:00' },
+    { ...valid, startDate: '2026-07-10', endDate: '2026-07-11', startTime: '10:00', endTime: '00:00' },
   ]
 
   it.each(samples.map((s, i) => [i, s] as const))('sample %i gives the same verdict, body and messages as eventInputSchema', (_i, values) => {
