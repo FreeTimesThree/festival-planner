@@ -7,13 +7,8 @@ useHead({ htmlAttrs: { lang: locale } })
 <template>
   <div>
     <NuxtRouteAnnouncer />
-    <NuxtPage />
-    <footer>
-      <a
-        href="/licenses.html"
-        target="_blank"
-        rel="noopener"
-      >{{ $t('footer.licenses') }}</a>
-    </footer>
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
   </div>
 </template>

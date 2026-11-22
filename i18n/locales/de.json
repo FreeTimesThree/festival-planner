@@ -4,6 +4,22 @@
     "intro": "Platzhalter-Startseite."
   },
   "footer": {
-    "licenses": "Lizenzen"
+    "licenses": "Lizenzen",
+    "credit": "freetimesthree software"
+  },
+  "common": {
+    "appTitle": "Festival Planner"
+  },
+  "nav": {
+    "menu": "Menü",
+    "main": "Hauptnavigation",
+    "overview": "Übersicht",
+    "daysAndSlots": "Tage und Schichten",
+    "stations": "Stationen"
+  },
+  "auth": {
+    "login": "Anmelden",
+    "profile": "Profil",
+    "signOut": "Abmelden"
   }
 }

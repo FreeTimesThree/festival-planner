@@ -1,0 +1,38 @@
+<script setup lang="ts">
+const { person, signOut } = useSession()
+const { eventId, eventName } = useOpenEvent()
+
+async function onSignOut() {
+  await signOut()
+  await navigateTo('/')
+}
+</script>
+
+<template>
+  <div class="layout">
+    <AppHeader
+      :signed-in="person !== null"
+      :event-id="eventId"
+      :event-name="eventName"
+      @sign-out="onSignOut"
+    />
+    <div class="layout-content">
+      <slot />
+    </div>
+    <AppFooter />
+  </div>
+</template>
+
+<style scoped>
+.layout {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.layout-content {
+  flex: 1;
+  padding-top: calc(var(--header-height) + env(safe-area-inset-top));
+}
+</style>

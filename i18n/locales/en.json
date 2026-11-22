@@ -4,6 +4,22 @@
     "intro": "Placeholder start page."
   },
   "footer": {
-    "licenses": "Licenses"
+    "licenses": "Licenses",
+    "credit": "freetimesthree software"
+  },
+  "common": {
+    "appTitle": "Festival Planner"
+  },
+  "nav": {
+    "menu": "Menu",
+    "main": "Main navigation",
+    "overview": "Overview",
+    "daysAndSlots": "Days and timeslots",
+    "stations": "Stations"
+  },
+  "auth": {
+    "login": "Sign in",
+    "profile": "Profile",
+    "signOut": "Sign out"
   }
 }
