@@ -35,5 +35,58 @@
       "tooMany": "Zu viele Anfragen. Bitte versuche es später noch einmal.",
       "generic": "Das hat nicht geklappt. Bitte versuche es später noch einmal."
     }
+  },
+  "events": {
+    "title": "Meine Events",
+    "create": "Event anlegen",
+    "empty": "Du bist noch keinem Event zugeordnet.",
+    "status": {
+      "concept": "Konzept",
+      "ongoing": "Laufend",
+      "archived": "Archiviert"
+    },
+    "role": {
+      "owner": "Eigentümer",
+      "manager": "Manager"
+    },
+    "new": {
+      "title": "Event anlegen",
+      "name": "Name",
+      "startDate": "Erster Tag",
+      "endDate": "Letzter Tag",
+      "zone": "Zeitzone: {zone}",
+      "languages": "Sprachen",
+      "defaultLanguage": "Standardsprache",
+      "save": "Event anlegen"
+    },
+    "error": {
+      "nameRequired": "Bitte gib einen Namen ein.",
+      "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
+      "dateTimeInvalid": "Bitte gib ein gültiges Datum ein.",
+      "endBeforeStart": "Der letzte Tag darf nicht vor dem ersten Tag liegen.",
+      "localesRequired": "Wähle mindestens eine Sprache.",
+      "localeUnsupported": "Diese Sprache wird nicht unterstützt.",
+      "defaultLocaleInvalid": "Bitte wähle eine Standardsprache.",
+      "defaultLocaleNotInLocales": "Die Standardsprache muss eine der gewählten Sprachen sein."
+    }
+  },
+  "errors": {
+    "generic": "Das hat nicht geklappt. Bitte versuche es später noch einmal.",
+    "validation_error": "Die Eingaben sind ungültig.",
+    "unauthenticated": "Bitte melde dich an.",
+    "invalid_code": "Der Code ist falsch, abgelaufen oder gesperrt.",
+    "forbidden": "Dafür hast du keine Berechtigung.",
+    "not_found": "Nicht gefunden.",
+    "too_many_requests": "Zu viele Anfragen. Bitte versuche es später noch einmal.",
+    "event_archived": "Das Event ist archiviert.",
+    "event_has_assignments": "Das Event hat bereits Einteilungen.",
+    "slot_change_conflict": "Die Änderung betrifft bestehende Einteilungen.",
+    "slot_has_assignments": "Die Schicht hat bereits Einteilungen.",
+    "station_has_assignments": "Die Station hat bereits Einteilungen.",
+    "station_slot_has_assignments": "Die Station hat in dieser Schicht bereits Einteilungen.",
+    "floater_station_protected": "Die Springer-Station kann nicht geändert werden.",
+    "floater_has_no_staffing": "Die Springer-Station hat keine Besetzung.",
+    "floater_station_exists": "Es gibt bereits eine Springer-Station.",
+    "station_selection_invalid": "Die Stationsauswahl ist ungültig."
   }
 }

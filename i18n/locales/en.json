@@ -35,5 +35,58 @@
       "tooMany": "Too many requests. Please try again later.",
       "generic": "That did not work. Please try again later."
     }
+  },
+  "events": {
+    "title": "My events",
+    "create": "Create event",
+    "empty": "You are not part of any event yet.",
+    "status": {
+      "concept": "Concept",
+      "ongoing": "Ongoing",
+      "archived": "Archived"
+    },
+    "role": {
+      "owner": "Owner",
+      "manager": "Manager"
+    },
+    "new": {
+      "title": "Create event",
+      "name": "Name",
+      "startDate": "First day",
+      "endDate": "Last day",
+      "zone": "Time zone: {zone}",
+      "languages": "Languages",
+      "defaultLanguage": "Default language",
+      "save": "Create event"
+    },
+    "error": {
+      "nameRequired": "Please enter a name.",
+      "nameTooLong": "The name can be at most 100 characters long.",
+      "dateTimeInvalid": "Please enter a valid date.",
+      "endBeforeStart": "The last day cannot be before the first day.",
+      "localesRequired": "Choose at least one language.",
+      "localeUnsupported": "This language is not supported.",
+      "defaultLocaleInvalid": "Please choose a default language.",
+      "defaultLocaleNotInLocales": "The default language must be one of the chosen languages."
+    }
+  },
+  "errors": {
+    "generic": "That did not work. Please try again later.",
+    "validation_error": "The input is invalid.",
+    "unauthenticated": "Please sign in.",
+    "invalid_code": "The code is wrong, expired or locked.",
+    "forbidden": "You do not have permission for this.",
+    "not_found": "Not found.",
+    "too_many_requests": "Too many requests. Please try again later.",
+    "event_archived": "The event is archived.",
+    "event_has_assignments": "The event already has assignments.",
+    "slot_change_conflict": "The change affects existing assignments.",
+    "slot_has_assignments": "The timeslot already has assignments.",
+    "station_has_assignments": "The station already has assignments.",
+    "station_slot_has_assignments": "The station already has assignments in this timeslot.",
+    "floater_station_protected": "The floater station cannot be changed.",
+    "floater_has_no_staffing": "The floater station has no staffing.",
+    "floater_station_exists": "A floater station already exists.",
+    "station_selection_invalid": "The station selection is invalid."
   }
 }
