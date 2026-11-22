@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 export default defineNuxtConfig({
   modules: ['@nuxt/eslint', '@nuxtjs/i18n'],
   devtools: { enabled: false },
+  devServer: { port: 3100 },
   css: ['~/assets/css/main.css'],
   alias: { '#modules': fileURLToPath(new URL('./server/modules', import.meta.url)) },
   compatibilityDate: '2025-07-15',
