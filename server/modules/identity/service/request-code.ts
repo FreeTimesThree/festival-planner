@@ -80,6 +80,8 @@ async function issueCode(deps: IdentityDeps, address: string, requestLocale: unk
   if (!known.known) {
     // Same CPU work as the known path, result unused.
     hashCode(deps.secret, address, DUMMY_CODE)
+    // Operator hint only: the caller gets the same answer as for a known address. Fixed text, no address, no IP.
+    console.info('login code requested for an unknown address, NOOP')
     return
   }
 
