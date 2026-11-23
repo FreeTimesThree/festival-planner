@@ -11,7 +11,7 @@ const body = z
   .refine(b => Object.values(b).some(v => v !== undefined), { message: 'event.nothingToChange' })
 
 export default defineManagerHandler({ body }, async (ctx) => {
-  await updateEvent(ctx.deps, { eventId: ctx.eventId, ...ctx.body })
+  await updateEvent(ctx.deps, { eventId: ctx.eventId, ...ctx.body, now: ctx.deps.clock() })
   const row = await getEventForMember(ctx.deps, { eventId: ctx.eventId, personId: ctx.auth.person.id })
   return eventResponse(row, row)
 })

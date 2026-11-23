@@ -1,5 +1,5 @@
 import { computed, reactive, ref } from 'vue'
-import { LOCALE, isLocale, type Locale } from '#shared/domain'
+import { LOCALE, isInstantInRange, isLocale, type Locale } from '#shared/domain'
 import { instantToLocal, localToInstant } from '#shared/time'
 import type { EventCreateInput, EventDto } from '~/composables/api-types'
 import { errorMessageKey } from './error-message-key'
@@ -37,7 +37,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 function toInstant(date: string, time: string): string | null {
   if (!DATE.test(date)) return null
   try {
-    return localToInstant(date, time, EVENT_ZONE).toISOString()
+    const instant = localToInstant(date, time, EVENT_ZONE)
+    return isInstantInRange(instant) ? instant.toISOString() : null
   }
   catch {
     return null

@@ -1,5 +1,5 @@
 import { ForbiddenError, IDENTITY_LIMITS, InvalidCodeError, TooManyRequestsError, UnauthenticatedError } from '#modules/identity'
-import { EventArchivedError, EventHasAssignmentsError, EventNotFoundError } from '#modules/events'
+import { EventArchivedError, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError } from '#modules/events'
 import { SlotNotFoundError, StationNotFoundError } from '#modules/assignments'
 import { SlotChangeConflictError, SlotHasAssignmentsError } from '#modules/slots'
 import {
@@ -25,6 +25,7 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   if (err instanceof ForbiddenError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
   // An unknown event looks like "not a member": no hint whether it exists.
   if (err instanceof EventNotFoundError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  if (err instanceof EventStartInPastError) return { status: 400, headers: {}, body: { code: 'event_start_in_past' } }
   if (err instanceof EventArchivedError) return { status: 409, headers: {}, body: { code: 'event_archived' } }
   if (err instanceof EventHasAssignmentsError) return { status: 409, headers: {}, body: { code: 'event_has_assignments' } }
   // Unknown id and an id of another event look the same: no leak across events.
@@ -46,8 +47,10 @@ export function toHttpError(err: unknown): HttpErrorResponse {
       body: { code: 'too_many_requests' },
     }
   }
-  // No message text: it may contain personal data.
+  // No message text: it may contain personal data. The first stack frame holds only a function and file
+  // position, so it tells where the error came from without carrying any input.
   const code = typeof (err as { code?: unknown })?.code === 'string' ? (err as { code: string }).code : undefined
-  console.error('Unhandled error', { class: err instanceof Error ? err.constructor.name : typeof err, code })
+  const at = err instanceof Error ? err.stack?.split('\n')[1]?.trim() : undefined
+  console.error('Unhandled error', { class: err instanceof Error ? err.constructor.name : typeof err, code, at })
   return { status: 500, headers: {}, body: { code: 'internal_error' } }
 }

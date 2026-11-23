@@ -4,6 +4,7 @@ export {
   EventArchivedError,
   EventHasAssignmentsError,
   EventNotFoundError,
+  EventStartInPastError,
   getEvent,
 } from './event'
 export type { Event } from './event'

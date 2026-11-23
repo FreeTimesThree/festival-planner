@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { EVENT_STATUS, LOCALE } from '#shared/domain'
+import { EVENT_STATUS, isInstantInRange, LOCALE } from '#shared/domain'
 
 const eventLocaleSchema = z.enum(LOCALE, { error: 'event.localeUnsupported' })
 
 const isoDateTime = z.iso
   .datetime({ offset: true, error: 'event.dateTimeInvalid' })
   .transform(value => new Date(value))
+  .refine(isInstantInRange, { error: 'event.dateTimeInvalid' })
 
 /** Language list: at least one supported language, no duplicates (order kept). */
 export const eventLocalesSchema = z

@@ -4,10 +4,11 @@ import { event, membership, station } from '../../database/schema'
 import { countAssignmentsForEvent } from '#modules/assignments'
 import { ForbiddenError, isOwnerAllowlisted } from '#modules/identity'
 import { EVENT_STATUS, STATION_KIND } from '#shared/domain'
+import { DEFAULT_ZONE } from '#shared/time'
 import type { EventStatus } from '#shared/domain'
 import { parseOrThrow } from '#shared/errors'
 import { eventInputSchema, eventStatusInputSchema } from '#shared/schemas'
-import { assertEventWritable, EventHasAssignmentsError, EventNotFoundError } from './event'
+import { assertEventWritable, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError, isStartInPast } from './event'
 import type { Event } from './event'
 
 interface Deps { db: Database }
@@ -32,7 +33,8 @@ async function loadEventForUpdate(tx: DbOrTx, eventId: string): Promise<Event> {
  */
 export async function createEvent(
   deps: Deps,
-  input: { personId: string, name: string, startsAt: DateInput, endsAt: DateInput, locales: string[], defaultLocale: string },
+  // `now`: when given, a first day before today (event zone) is refused. The routes always pass it; service tests may leave it out.
+  input: { personId: string, name: string, startsAt: DateInput, endsAt: DateInput, locales: string[], defaultLocale: string, now?: Date },
 ): Promise<Event> {
   const data = parseOrThrow(eventInputSchema, {
     name: input.name,
@@ -41,6 +43,9 @@ export async function createEvent(
     locales: input.locales,
     defaultLocale: input.defaultLocale,
   })
+  if (input.now && isStartInPast(data.startsAt, input.now, DEFAULT_ZONE)) {
+    throw new EventStartInPastError()
+  }
   return deps.db.transaction(async (tx) => {
     if (!(await isOwnerAllowlisted(tx, input.personId))) {
       throw new ForbiddenError()
@@ -69,6 +74,8 @@ export async function updateEvent(
     endsAt?: DateInput
     locales?: string[]
     defaultLocale?: string
+    /** When given, a changed start on a day before today (event zone) is refused; an unchanged start always passes. */
+    now?: Date
   },
 ): Promise<Event> {
   return deps.db.transaction(async (tx) => {
@@ -82,6 +89,9 @@ export async function updateEvent(
       locales: input.locales ?? current.locales,
       defaultLocale: input.defaultLocale ?? current.defaultLocale,
     })
+    if (input.now && data.startsAt.getTime() !== current.startsAt.getTime() && isStartInPast(data.startsAt, input.now, current.timezone)) {
+      throw new EventStartInPastError()
+    }
     const [row] = await tx.update(event).set(data).where(eq(event.id, current.id)).returning()
     return row!
   })

@@ -90,6 +90,7 @@ describe('slot routes: list, create, update, delete', () => {
     ['missing times', { name: 'X' }],
     ['end before start', { name: 'X', startsAt: times.endsAt, endsAt: times.startsAt }],
     ['bad date', { name: 'X', startsAt: 'noon', endsAt: times.endsAt }],
+    ['start in the year 0227 (typo)', { name: 'X', startsAt: '0227-04-19T22:00:00Z', endsAt: times.endsAt }],
   ])('answers 400 for create with %s', async (_l, body) => {
     const w = await world()
     const res = await h.request('POST', slots(w.ev.id), { cookie: w.managerToken, headers: WRITE, body })

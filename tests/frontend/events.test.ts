@@ -174,6 +174,8 @@ describe('client validation against the shared schema', () => {
     { ...valid, name: '', endDate: '2026-07-09', locales: [] },
     { ...valid, startDate: '2026-03-29', endDate: '2026-03-29' },
     { ...valid, startDate: '2026-12-31', endDate: '2027-01-01' },
+    { ...valid, startDate: '0227-04-20', endDate: '2027-04-26' },
+    { ...valid, startDate: '2027-04-20', endDate: '2102-04-26' },
     { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '20:00' },
     { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '20:00', endTime: '10:00' },
     { ...valid, startDate: '2026-07-10', endDate: '2026-07-10', startTime: '10:00', endTime: '10:00' },

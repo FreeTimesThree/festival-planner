@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { event, membership, ownerAllowlist, station } from '../../server/database/schema'
@@ -30,6 +30,12 @@ beforeAll(async () => {
       router.post('/api/owner/events/:eventId/status', ownerStatusPost)
     },
   })
+})
+
+// The fixtures use days in July 2026; the harness clock starts in the real present, so move it before them.
+const BEFORE_EVENT = new Date('2026-06-01T10:00:00Z')
+beforeEach(() => {
+  h.clock.now = BEFORE_EVENT
 })
 
 afterAll(async () => {
@@ -136,6 +142,8 @@ describe('POST /api/me/events', () => {
     ['empty language list', { locales: [] }],
     ['default language not in the list', { locales: ['en'], defaultLocale: 'de' }],
     ['bad date', { startsAt: 'tomorrow' }],
+    ['start in the year 0227 (typo)', { startsAt: '0227-04-19T22:00:00Z' }],
+    ['end after the year 2100', { endsAt: '2102-01-01T00:00:00Z' }],
   ])('answers 400 for %s', async (_label, overrides) => {
     const a = await allowlisted()
     const name = `Bad ${randomUUID()}`
@@ -296,5 +304,51 @@ describe('POST /api/owner/events/[eventId]/status', () => {
     const res = await h.request('POST', statusPath(w.ev.id), { cookie: w.ownerToken, headers: WRITE, body })
     expect(res.status).toBe(400)
     expect(res.body).toMatchObject({ code: 'validation_error' })
+  })
+})
+
+describe('an event cannot start in the past', () => {
+  // The default start is 2026-07-10 00:00 in Berlin (2026-07-09T22:00:00Z).
+  const DURING_EVENT = new Date('2026-07-12T10:00:00Z')
+  const START_DAY = new Date('2026-07-10T15:00:00Z')
+
+  it('refuses a creation whose first day is before today (400) and creates nothing', async () => {
+    h.clock.now = DURING_EVENT
+    const a = await allowlisted()
+    const name = `Past ${randomUUID()}`
+    const res = await h.request('POST', '/api/me/events', { cookie: a.token, headers: WRITE, body: validCreate({ name }) })
+    expect(res.status).toBe(400)
+    expect(res.body).toMatchObject({ code: 'event_start_in_past' })
+    expect(await db.select().from(event).where(eq(event.name, name))).toHaveLength(0)
+  })
+
+  it('allows a creation whose first day is today, whatever the time of day', async () => {
+    h.clock.now = START_DAY
+    const a = await allowlisted()
+    const res = await h.request('POST', '/api/me/events', { cookie: a.token, headers: WRITE, body: validCreate({ name: `Today ${randomUUID()}` }) })
+    expect(res.status).toBe(201)
+  })
+
+  it('lets a running event be changed as long as its start stays', async () => {
+    h.clock.now = DURING_EVENT
+    const w = await world()
+    const res = await h.request('PATCH', path(w.ev.id), { cookie: w.managerToken, headers: WRITE, body: { name: 'Still running' } })
+    expect(res.status).toBe(200)
+    const same = await h.request('PATCH', path(w.ev.id), { cookie: w.managerToken, headers: WRITE, body: { startsAt: '2026-07-09T22:00:00Z' } })
+    expect(same.status).toBe(200)
+  })
+
+  it('refuses moving the start to a day in the past and allows moving it to the future', async () => {
+    h.clock.now = DURING_EVENT
+    const w = await world()
+    const past = await h.request('PATCH', path(w.ev.id), { cookie: w.managerToken, headers: WRITE, body: { startsAt: '2026-07-05T22:00:00Z' } })
+    expect(past.status).toBe(400)
+    expect(past.body).toMatchObject({ code: 'event_start_in_past' })
+    const future = await h.request('PATCH', path(w.ev.id), {
+      cookie: w.managerToken, headers: WRITE, body: { startsAt: '2026-07-19T22:00:00Z', endsAt: '2026-07-21T22:00:00Z' },
+    })
+    expect(future.status).toBe(200)
+    const [row] = await db.select().from(event).where(eq(event.id, w.ev.id))
+    expect(row!.startsAt.toISOString()).toBe('2026-07-19T22:00:00.000Z')
   })
 })

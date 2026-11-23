@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '../../database'
 import { event } from '../../database/schema'
 import { EVENT_STATUS } from '#shared/domain'
+import { instantToLocal } from '#shared/time'
 
 export type Event = typeof event.$inferSelect
 
@@ -23,6 +24,15 @@ export class EventArchivedError extends Error {
   }
 }
 
+export class EventStartInPastError extends Error {
+  readonly code = 'event_start_in_past'
+
+  constructor() {
+    super('The first day of the event lies in the past')
+    this.name = 'EventStartInPastError'
+  }
+}
+
 export class EventHasAssignmentsError extends Error {
   readonly code = 'event_has_assignments'
 
@@ -30,6 +40,11 @@ export class EventHasAssignmentsError extends Error {
     super(`Event still has ${count} assignment(s)`)
     this.name = 'EventHasAssignmentsError'
   }
+}
+
+/** True when the start falls on a day before `now`'s day, both read in the event's zone (the start day itself is allowed). */
+export function isStartInPast(startsAt: Date, now: Date, zone: string): boolean {
+  return instantToLocal(startsAt, zone).date < instantToLocal(now, zone).date
 }
 
 export async function getEvent(tx: DbOrTx, eventId: string): Promise<Event> {

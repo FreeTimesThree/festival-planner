@@ -83,6 +83,7 @@
     "too_many_requests": "Zu viele Anfragen. Bitte versuche es später noch einmal.",
     "event_archived": "Das Event ist archiviert.",
     "event_has_assignments": "Das Event hat bereits Einteilungen.",
+    "event_start_in_past": "Der erste Tag darf nicht in der Vergangenheit liegen.",
     "slot_change_conflict": "Die Änderung betrifft bestehende Einteilungen.",
     "slot_has_assignments": "Die Schicht hat bereits Einteilungen.",
     "station_has_assignments": "Die Station hat bereits Einteilungen.",

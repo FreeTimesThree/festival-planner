@@ -1,5 +1,5 @@
 import { computed, reactive, ref, watch } from 'vue'
-import type { Locale } from '#shared/domain'
+import { isInstantInRange, type Locale } from '#shared/domain'
 import { instantToLocal, localToInstant } from '#shared/time'
 import type { SlotCopyInput, SlotCreateInput, SlotDto, SlotUpdateInput } from '~/composables/api-types'
 import { dayAfter } from './calendar-days'
@@ -34,7 +34,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 function toInstant(date: string, time: string, zone: string): Date | null {
   if (!DATE.test(date)) return null
   try {
-    return localToInstant(date, time, zone)
+    const instant = localToInstant(date, time, zone)
+    return isInstantInRange(instant) ? instant : null
   }
   catch {
     return null

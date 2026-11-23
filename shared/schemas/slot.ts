@@ -1,8 +1,10 @@
 import { z } from 'zod'
+import { isInstantInRange } from '#shared/domain'
 
 const isoDateTime = z.iso
   .datetime({ offset: true, error: 'slot.dateTimeInvalid' })
   .transform(value => new Date(value))
+  .refine(isInstantInRange, { error: 'slot.dateTimeInvalid' })
 
 export const slotInputSchema = z
   .object({

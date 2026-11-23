@@ -83,6 +83,7 @@
     "too_many_requests": "Too many requests. Please try again later.",
     "event_archived": "The event is archived.",
     "event_has_assignments": "The event already has assignments.",
+    "event_start_in_past": "The first day cannot be in the past.",
     "slot_change_conflict": "The change affects existing assignments.",
     "slot_has_assignments": "The timeslot already has assignments.",
     "station_has_assignments": "The station already has assignments.",
