@@ -24,6 +24,7 @@
     "db:psql": "docker compose -f docker/postgres-compose.yaml --env-file .env exec postgres psql -U festival",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:setup": "node scripts/db-setup.mjs",
     "db:seed": "tsx scripts/seed-dev.ts",
     "admin:add": "tsx --tsconfig eslint.tsconfig.json scripts/admin-add.ts",
     "admin:login-report": "tsx --tsconfig eslint.tsconfig.json scripts/admin-login-report.ts",
