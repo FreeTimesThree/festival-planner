@@ -226,7 +226,7 @@ Order of implementation:
 
 1. Data model and validation rules (slots, overlap, capacity as a transaction)
 2. Login by email code, sessions, roles, owner allowlist
-3. Manager area: event, slots, stations, staffing matrix. Built: app frame, login page, event list, create and overview, day overview with shift dialog and copy, shift view, station list. Remaining: staffing matrix, members and invites, platform admin screens, the public pages of the frame (landing page, imprint, privacy notice, language menu, bottom bar)
+3. Manager area: event, slots, stations, staffing matrix. Built: app frame, login page, event list, create and overview, day overview with shift dialog and copy, shift view, station list. Remaining: staffing matrix, members and invites (a "Team" page per event: list of members, add managers and helpers by address, a pasted list of many addresses), platform admin screens (owner allowlist; a list of all events with name, dates, status and owner but without their content, since a platform admin sees no event data today; still to decide: whether an admin may join an event and how that is logged), the public pages of the frame (landing page, imprint, privacy notice, language menu, bottom bar)
 4. Helper area: pick slot, sign up, floater, day overview; manager interventions and change log
 5. Messaging, inbox, web push; understaffing notice
 6. Archiving, deletion run, helper pool; `pg_dump` backup (Uberspace backs up only daily, so take an extra dump before the event)
