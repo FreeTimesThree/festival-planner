@@ -41,6 +41,7 @@ async function remove() {
     </div>
     <form
       class="edit"
+      autocomplete="off"
       @submit.prevent="save"
     >
       <label :for="`required-${station.id}`">{{ $t('stations.required') }}</label>

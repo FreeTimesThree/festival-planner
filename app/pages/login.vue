@@ -18,6 +18,7 @@ onMounted(flow.init)
     <form
       v-if="step === LOGIN_STEP.LINK"
       class="stack"
+      autocomplete="off"
       @submit.prevent="flow.signInWithLink"
     >
       <p data-test="link-address">
@@ -43,6 +44,7 @@ onMounted(flow.init)
     <form
       v-else-if="step === LOGIN_STEP.ADDRESS"
       class="stack"
+      autocomplete="off"
       @submit.prevent="flow.requestCode"
     >
       <label for="login-address">{{ $t('auth.address') }}</label>
@@ -51,7 +53,7 @@ onMounted(flow.init)
         v-model="address"
         type="email"
         name="email"
-        autocomplete="username"
+        autocomplete="off"
         inputmode="email"
         autocapitalize="none"
         required
@@ -69,6 +71,7 @@ onMounted(flow.init)
     <form
       v-else
       class="stack"
+      autocomplete="off"
       @submit.prevent="flow.signInWithCode"
     >
       <p
@@ -85,7 +88,7 @@ onMounted(flow.init)
         type="text"
         name="code"
         class="code-input"
-        autocomplete="one-time-code"
+        autocomplete="off"
         autocapitalize="characters"
         autocorrect="off"
         spellcheck="false"

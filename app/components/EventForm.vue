@@ -24,6 +24,7 @@ const languages = [{ code: LOCALE.DE, label: 'Deutsch' }, { code: LOCALE.EN, lab
   <form
     class="stack"
     data-test="form"
+    autocomplete="off"
     @submit.prevent="emit('submit')"
   >
     <label for="event-name">{{ $t('events.new.name') }}</label>

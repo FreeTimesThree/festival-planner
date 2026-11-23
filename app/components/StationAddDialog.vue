@@ -54,6 +54,7 @@ function onBackdrop(e: MouseEvent) {
     <form
       class="stack"
       data-test="form"
+      autocomplete="off"
       @submit.prevent="submit"
     >
       <h2

@@ -75,6 +75,7 @@ const sourceLabel = (s: SlotDto) => `${s.name} (${formatDate(new Date(s.startsAt
     <form
       class="stack"
       data-test="form"
+      autocomplete="off"
       @submit.prevent="submit"
     >
       <h2
