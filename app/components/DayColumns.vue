@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { Locale } from '#shared/domain'
 import type { SlotDay } from '~/utils/group-slots-by-day'
 import { dayAfter, dayBefore } from '~/utils/calendar-days'
 import { dayNavigation } from '~/utils/day-navigation'
-import { dayHeading, indexFromScroll, phaseLabelKey, shiftTimes, type ShiftItem } from '~/utils/day-overview'
+import { dayHeading, indexFromScroll, layoutDay, phaseLabelKey, shiftTimes, type ShiftItem } from '~/utils/day-overview'
 
 // Presentation of the day overview. Desktop (64rem): all days as columns, "+ Aufbau"/"+ Abbau" at the edges.
 // Phone: one day per track width (CSS scroll-snap), 44 px edge buttons to the neighbouring days. Decisions come from
@@ -20,6 +20,12 @@ const emit = defineEmits<{ add: [day: string], select: [index: number] }>()
 const { locale } = useI18n()
 const heading = (date: string) => dayHeading(date, props.event.timezone, locale.value as Locale)
 const shiftLink = (slotId: string) => `/manager/events/${encodeURIComponent(props.event.id)}/slots/${encodeURIComponent(slotId)}`
+
+// Grid lines: row 1 is the header, rows 2 to 97 the quarter hours, row 98 the "after midnight" row (collapsed unless a
+// shift ends after midnight), row 99 the footer. Inside a day's list (a subgrid over rows 2 to 98) the lines start at 1.
+const FOOTER_ROW = 99
+
+const layouts = computed(() => props.days.map(day => layoutDay(day.slots, props.event.timezone)))
 
 const track = ref<HTMLElement | null>(null)
 
@@ -70,38 +76,45 @@ function navigation() {
       ref="track"
       class="track"
       data-test="track"
+      :style="{ '--days': days.length }"
       @scroll.passive="onScroll"
     >
       <section
-        v-for="day in days"
+        v-for="(day, index) in days"
         :key="day.date"
         class="day"
         data-test="day"
+        :style="{ gridColumn: index + 1, gridTemplateColumns: `repeat(${layouts[index]!.lanes}, minmax(0, 1fr))` }"
         :data-date="day.date"
         :aria-label="heading(day.date)"
       >
-        <header class="day-header">
-          <h2 class="h4">
-            {{ heading(day.date) }}
-          </h2>
-          <span
-            v-if="phaseLabelKey(day.phase)"
-            class="label"
-            data-test="day-label"
-          >{{ $t(`days.phase.${phaseLabelKey(day.phase)}`) }}</span>
-        </header>
-        <button
-          type="button"
-          class="add"
-          data-test="add-shift"
-          @click="emit('add', day.date)"
-        >
-          {{ $t('days.addShift') }}
-        </button>
+        <div class="day-top">
+          <header class="day-header">
+            <h2 class="h4">
+              {{ heading(day.date) }}
+            </h2>
+            <span
+              v-if="phaseLabelKey(day.phase)"
+              class="label"
+              data-test="day-label"
+            >{{ $t(`days.phase.${phaseLabelKey(day.phase)}`) }}</span>
+          </header>
+          <button
+            type="button"
+            class="add"
+            data-test="add-shift"
+            @click="emit('add', day.date)"
+          >
+            {{ $t('days.addShift') }}
+          </button>
+        </div>
         <ul class="shifts">
           <li
-            v-for="shift in day.slots"
+            v-for="{ slot: shift, rowStart, rowEnd, lane, laneSpan } in layouts[index]!.items"
             :key="shift.id"
+            class="shift-cell"
+            data-test="shift-cell"
+            :style="{ gridRow: `${rowStart + 1} / ${rowEnd + 1}`, gridColumn: `${lane + 1} / span ${laneSpan}` }"
           >
             <NuxtLink
               :to="shiftLink(shift.id)"
@@ -121,8 +134,9 @@ function navigation() {
         <button
           v-if="day.slots.length > 0"
           type="button"
-          class="add"
+          class="add day-bottom"
           data-test="add-shift-bottom"
+          :style="{ gridRow: FOOTER_ROW }"
           @click="emit('add', day.date)"
         >
           {{ $t('days.addShift') }}
@@ -163,7 +177,11 @@ function navigation() {
 .track {
   grid-column: 2;
   grid-row: 1;
-  display: flex;
+  /* One grid for all days: header row, 96 quarter-hour rows plus one after-midnight row (empty ones collapse), footer row. */
+  display: grid;
+  grid-template-columns: repeat(var(--days), 100%);
+  grid-template-rows: auto repeat(97, auto) auto;
+  align-content: start;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
@@ -174,15 +192,30 @@ function navigation() {
   display: none;
 }
 
+/* Each day is a subgrid over the shared rows (so equal times share a row); its columns are its lanes. */
 .day {
-  flex: 0 0 100%;
+  grid-row: 1 / -1;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+  display: grid;
+  grid-template-rows: subgrid;
+  column-gap: var(--spacing-sm);
+  padding: 0 var(--spacing-sm);
+  box-sizing: border-box;
+}
+
+.day-top {
+  grid-row: 1;
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
-  padding: 0 var(--spacing-sm);
-  box-sizing: border-box;
+  padding-bottom: var(--spacing-sm);
+}
+
+.day-bottom {
+  grid-column: 1 / -1;
+  margin-top: var(--spacing-sm);
 }
 
 .edge {
@@ -248,15 +281,25 @@ function navigation() {
 }
 
 .shifts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
+  grid-row: 2 / 99;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: subgrid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.shift-cell {
+  display: flex;
+  min-width: 0;
+  margin-block: calc(var(--spacing-xs) / 2);
+}
+
 .shift {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -268,6 +311,7 @@ function navigation() {
   background: var(--color-surface);
   color: var(--color-text);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .shift-name {
@@ -282,14 +326,12 @@ function navigation() {
   }
 
   .track {
-    gap: var(--spacing-md);
+    grid-template-columns: repeat(var(--days), minmax(14rem, 1fr));
+    column-gap: var(--spacing-md);
     scroll-snap-type: none;
-    overflow-x: auto;
   }
 
   .day {
-    flex: 1 1 14rem;
-    min-width: 14rem;
     scroll-snap-align: none;
     padding: 0;
   }
