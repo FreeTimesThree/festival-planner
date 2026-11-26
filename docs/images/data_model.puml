@@ -71,31 +71,23 @@ entity membership {
 }
 
 ' Planning
-entity slot {
-  *id
-  --
-  *event_id
-  *name
-  *start_at
-  *end_at
-}
-
 entity station {
   *id
   --
   *event_id
-  *name <<empty for floater>>
+  *name
   location <<free text>>
-  description <<free text>>
-  *kind <<normal | floater>>
+  description <<free text, helpers see it>>
 }
 
-entity station_slot {
-  *station_id
-  *slot_id
+entity shift {
+  *id
   --
   *event_id
-  *required <<integer, at least 1>>
+  *station_id
+  *starts_at
+  *ends_at <<after starts_at>>
+  *capacity <<integer, at least 1>>
 }
 
 ' Sign-up
@@ -103,19 +95,17 @@ entity assignment {
   *id
   --
   *event_id
-  *slot_id
+  *shift_id
   *person_id
-  *station_id
 }
 
 entity assignment_log {
   *id
   --
   *event_id
-  *slot_id
+  *shift_id
   *person_id
-  station_id <<empty for withdrawal>>
-  previous_station_id
+  previous_shift_id
   *action
   *author_id
   *at
@@ -129,7 +119,7 @@ entity message {
   sender_id
   target_type
   station_id
-  slot_id
+  shift_id
   *text
   *timestamp
 }
@@ -169,16 +159,14 @@ person ||--o{ push_subscription
 person ||--o{ message_recipient
 
 event ||--o{ membership
-event ||--o{ slot
+event ||--o{ shift
 event ||--o{ station
 event ||--o{ assignment
 event ||--o{ message
 person ||--o{ event : owner
 
-station ||--o{ station_slot
-slot ||--o{ station_slot
-slot ||--o{ assignment
-station ||--o{ assignment
+station ||--o{ shift
+shift ||--o{ assignment
 
 event ||--o{ assignment_log
 
@@ -186,27 +174,20 @@ message ||--o{ message_recipient
 
 person ||..o{ helper_pool : owner
 
-note right of station
-  Exactly one floater station is created
-  automatically per event.
-  It has no station_slot rows.
-end note
-
-note right of station_slot
-  An empty cell of the matrix means:
-  no row, nobody can sign up there.
-  Composite foreign keys with event_id.
+note right of shift
+  Shifts of one station may overlap.
+  Composite foreign key (event_id, station_id).
+  Phase (setup, event, teardown) is derived, not stored.
 end note
 
 note bottom of assignment
-  Unique per person and slot.
-  Composite foreign keys (event_id, slot_id)
-  and (event_id, station_id).
-  No overlapping slots per person: checked in the service
+  Unique per person and shift.
+  Composite foreign keys (event_id, shift_id).
+  No overlapping shifts per person: checked in the service
   under the person lock; exclusion constraint with
   time range column later (btree_gist).
-  Capacity checked against required in one transaction:
-  person row lock, then station_slot rows (ascending).
+  Capacity (hard maximum) checked against the shift row
+  in one transaction: person row lock, then shift rows (ascending).
 end note
 
 note bottom of assignment_log

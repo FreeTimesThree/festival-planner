@@ -4,7 +4,7 @@
 
 Replaces Excel lists and WhatsApp groups for events with many helpers (first: a bike festival in Freiburg).
 
-- **Managers** plan slots, stations and staffing and see where helpers are missing.
+- **Managers** plan stations and shifts and see where helpers are missing.
 - **Helpers** sign up themselves, see their day and get messages (installable PWA, web push).
 - **No tracking, no ads**: no analytics, third-party maps or fonts, no personal IPs in logs, data stays in the EU.
 - **Cheap**: one Node process with PostgreSQL on Uberspace, mail via its SMTP.
@@ -19,72 +19,74 @@ Platform admin applies to the whole installation, the other roles per event; a p
 | --- | --- | --- |
 | Platform admin | platform | maintain the owner allowlist |
 | Owner | one event | create, archive, delete the event; everything a manager may; use the helper pool |
-| Manager | one event | change event data, slots, stations, staffing; manage manager and helper emails; reassign or remove helpers any time; send messages; end sessions; release a locked login of a member |
-| Helper | one event | sign up, change, sign out (until slot start); inbox; messages to managers or own station |
+| Manager | one event | change event data, stations, shifts; manage manager and helper emails; reassign or remove helpers any time; send messages; end sessions; release a locked login of a member |
+| Helper | one event | sign up, change, sign out (until shift start); inbox; messages to managers or own station |
 
-The owner is always a manager, and every manager is also a helper: they can sign up like anyone else and count as a floater or as a helper of their station, with no exception for the "not signed up" list and reminders. Managers and helpers are invited by email address and sign in without a password.
+The owner is always a manager, and every manager is also a helper: they can sign up like anyone else, with no exception for the "not signed up" list and reminders. Managers and helpers are invited by email address and sign in without a password.
 
-## Event and slots
+## Event and shifts
 
-An event has only a start and an end; everything else is slots.
+An event has only a start and an end; everything else is stations and shifts.
 
-- **Slot**: name, start, end. Managers create slots any time (before, during, after the event).
-- **Phase is a derived label**: starts before event start = *setup* (Aufbau), ends after event end = *teardown* (Abbau), otherwise *event*. Moving event start/end only changes labels.
-- **Validation**: only that end is after start. No maximum length; the manager is responsible.
+- **Shift**: station, start, end, capacity. It has no name of its own (shown as station plus time). Managers create shifts any time (before, during, after the event). Shifts of one station may overlap; the end is exclusive, so 9-11 and 11-13 touch without overlapping.
+- **Phase is a derived label per shift**: starts before event start = *setup* (Aufbau), ends after event end = *teardown* (Abbau), otherwise *event*. Moving event start/end only changes labels.
+- **Validation**: end after start, capacity at least 1, instants within 2000 to 2100. No maximum length; the manager is responsible. The end date is optional in the dialog (default: start date), so a shift may cross midnight; it is listed under its start day.
 - **Time zone**: stored per event (`event.timezone`, IANA name, default Europe/Berlin). Times are stored as UTC in `timestamptz` (never plain `timestamp`) and shown in the event's zone; all time functions take the zone as a parameter. No UI field yet.
 
 **Event status** (stored):
 
 | Status | Meaning |
 | --- | --- |
-| `concept` | managers set up slots, stations, staffing; helpers can be invited but see no sign-up yet |
-| `ongoing` | open for helpers: sign-up, change, sign-out until slot start |
+| `concept` | managers set up stations and shifts; helpers can be invited but see no sign-up yet |
+| `ongoing` | open for helpers: sign-up, change, sign-out until shift start |
 | `archived` | read-only; deletion period runs; only the owner triggers this |
 
 `ongoing` means "open for helpers", not "the event is running"; that is derived from start and end. `ongoing` → `concept` is only possible while there are no sign-ups.
 
-## Stations and staffing
+## Stations and shifts
 
-The number of helpers needed depends on station **and** slot.
+A **station** says where or what, a **shift** says when and how many: a station, a start, an end and a capacity.
 
-- **Station**: belongs to the event, has a name, an optional free-text location ("North entrance") and an optional description. Managers create stations while adding one to a slot (picking an existing station or creating a new one) or in the station list of the event, where they also edit and delete them. OpenStreetMap links come later; no embedded map tiles (they would leak helper IPs).
-- **Staffing** (`station_slot`): how many helpers a station needs in a slot. `required` is mandatory; an empty cell means the station is not staffed in that slot and nobody can sign up there. No default value; entered per cell.
-- **Matrix shortcuts**: fill a row (one number for a station across slots), copy a slot's staffing to other slots.
-- **Changes in operation**: if the number drops below the sign-ups, nobody is removed; the cell shows as overstaffed and the manager decides.
+- **Station**: belongs to the event, has a name, an optional free-text location ("North entrance") and an optional description that helpers will see ("rubber boots needed"; the helper-facing display comes with the helper plan). Managers create, edit and delete stations in the station list of the event. A station with sign-ups cannot be deleted; one without is deleted with its shifts. OpenStreetMap links come later; no embedded map tiles (they would leak helper IPs).
+- **Shift capacity**: the number of helpers a shift takes, at least 1, entered per shift (no default). It is a hard maximum, see Sign-up.
+- **"Wherever needed" helpers**: a station like "Springer" is an ordinary station with a capacity, created by managers when wanted. No special status, nothing is created automatically with the event.
+- **Delete**: a shift with sign-ups cannot be deleted (refused with a message).
 
-| Station | Sat morning | Sat afternoon | Sun morning |
-| --- | --- | --- | --- |
-| Bar | 4 | 6 | 2 |
-| Bicycle parking | 2 | 2 |  |
-| Cash desk |  | 3 | 3 |
+| Station | Shift | Capacity |
+| --- | --- | --- |
+| Bar | Sat 9:00-13:30 | 4 |
+| Bar | Sat 13:30-18:00 | 6 |
+| Bicycle parking | Sat 9:00-13:30 | 2 |
+| Cash desk | Sun 9:00-13:30 | 3 |
 
-Reserve (`max`) comes later; until then `required` is the only number.
+Reserve (`max`) comes later; until then the capacity is the only number.
 
-## Sign-up and floater
+## Sign-up
 
-A helper has exactly one sign-up per slot: at a station or as a floater.
+A helper signs up for a shift; the shift belongs to one station.
 
-- **Floater is a built-in station** in every slot: always present, no capacity limit, not creatable or deletable by managers. If all stations are full, the helper picks the floater station.
-- **No implicit floater, no unassigned state.** The helper picks a slot, then exactly one station or floater. "Not signed up" is the list of event members without a sign-up in a slot (including those who never picked one); managers see it per slot and can send reminders from it.
-- **No waiting list.** A full station rejects the sign-up; the app offers other stations in the slot or the floater station.
-- **No overlap**: never two overlapping slots per helper, for self sign-up and manager assignment. The UI should warn beforehand, but the server decides: it rejects and names the conflicting slot (name, time, station). Capacity and overlap checks run in one transaction.
-- **Helper changes** until slot start only (also for manager-assigned sign-ups); the server checks the start time.
-- **Manager interventions** any time, also in running and past slots: remove, sign up others, put a floater on a station. The overlap rule still applies (remove the helper elsewhere first). Exceeding a staffing number needs confirmation. Affected helpers get a message.
-- **Understaffing**: when a station falls below `required`, all managers are told once (station, slot, how many missing, who dropped out, floater available). Further cancellations at that station send nothing new.
+- **No unassigned state.** "Not signed up" is the list of event members without a sign-up; managers can send reminders from it (later).
+- **No waiting list.** A full shift rejects the sign-up; the app shows other shifts.
+- **Capacity is a hard maximum**, also for managers: no confirmation override. Lowering the capacity below the current sign-ups is rejected with the current count.
+- **No overlap**: never two overlapping shifts per helper, for self sign-up and manager assignment; touching ends (11:00 end, 11:00 start) are allowed. The UI should warn beforehand, but the server decides: it rejects and names the conflicting shift (station, time). Capacity and overlap checks run in one transaction.
+- **Helper changes** until shift start only (also for manager-assigned sign-ups); the server checks the start time.
+- **Manager interventions** any time, also in running and past shifts: remove, sign up others, move to another shift. The overlap rule still applies (remove the helper elsewhere first). Affected helpers get a message.
 - **Change log**: every change is stored with time and author (helper or manager).
 
-Later: role "additional helper at a station" beyond the mandatory staffing.
+Later: role "additional helper at a station" beyond the capacity.
 
-Later: **check-in**. While a slot runs, a helper signed up at a station can check in in the app, and a floater who signed up to a station can too. Fellow helpers of that station and managers (station overview) then see them as present, so the overview can show "5 planned, 4 present". Check-in and check-out work only while the slot is active (`start <= now <= end`): no early check-in, late check-in is fine, nothing after the slot ends. Checking out covers illness or being needed elsewhere. Sketch: check-in/out timestamps on the assignment, checked by the server against the slot's time range. Notifications split by phase: the understaffing notice matters while planning; while a slot is active, a check-out (and a missing check-in) is what managers need to see. Still to decide: a grace period of about 30 minutes before the slot start in which check-in is already allowed (to be discussed with the organisers), whether a manager can check someone in or out, and whether presence stays in the change log after archiving.
+Later: **reminder mails** 5 and 1 day before a shift, and a **team mail** from the manager area.
+
+Later: **check-in**. While a shift runs, a helper signed up at a station can check in in the app. Fellow helpers of that station and managers (station overview) then see them as present, so the overview can show "5 planned, 4 present". Check-in and check-out work only while the shift is active (`start <= now <= end`): no early check-in, late check-in is fine, nothing after the shift ends. Checking out covers illness or being needed elsewhere. Sketch: check-in/out timestamps on the assignment, checked by the server against the shift's time range. While a shift is active, a check-out (and a missing check-in) is what managers need to see. Still to decide: a grace period of about 30 minutes before the shift start in which check-in is already allowed (to be discussed with the organisers), whether a manager can check someone in or out, and whether presence stays in the change log after archiving.
 
 ## Messaging
 
 Single messages without reply chain; a reply is a new message.
 
-- **Directions**: managers send to a group (one station, a day, everyone). Helpers send to the managers or to their own station, only if signed up there in the current or next slot.
-- **Context fields** (all optional): sender, station, slot, filled by the app; managers add target type.
+- **Directions**: managers send to a group (one station, a day, everyone). Helpers send to the managers or to their own station, only if signed up there in the current or next shift.
+- **Context fields** (all optional): sender, station, shift, filled by the app; managers add target type.
 - **Recipient entries**: one per recipient with read status (unread counters, individual hiding).
-- **Filters**: by sender, station, slot, unread/read; managers also by target type and in the event log.
+- **Filters**: by sender, station, shift, unread/read; managers also by target type and in the event log.
 - **Delivery**: app inbox plus web push. Email only for important cases (assignment or removal by a manager, reminders) and as a daily manager digest, not per cancellation.
 - **Moderation**: managers can delete messages. Messages belong to the event and go with the deletion period.
 
@@ -96,21 +98,21 @@ Web push goes through the OS/browser vendor's push service (encrypted). On the i
 
 Clean and functional; usability before looks.
 
-- **Mobile first, desktop for planning**: planning on the laptop, monitoring during the event on the phone. Planning screens (slots, stations, matrix, overviews) must work well on a laptop too.
+- **Mobile first, desktop for planning**: planning on the laptop, monitoring during the event on the phone. Planning screens (stations, shifts, day overview) must work well on a laptop too.
 - **Lean accessibility**: no screen reader goal. Minimums: text contrast 4.5:1 (WCAG AA), body text at least 16 px, tap targets at least 44 px (outdoors, sun, wet or gloved hands).
-- **Helper flow**: sign in, pick a day, see its slots, pick a slot, pick a station or floater. The start page can show "Today" and the next own slot with station and place.
-- **Staffing matrix**: table of stations × slots on the laptop; on the phone a list per slot with actual/target staffing per station.
+- **Helper flow**: sign in, pick a day, see its shifts with their fill status, pick a shift. The start page can show "Today" and the next own shift with station and place.
+- **Fill status**: every shift shows "signed up / capacity" (for example 2/3) as text, never by colour alone; managers see it in the day overview, helpers later in the helper plan.
 - **Date and time**: one central component for date, time and date-time. 24-hour format in both languages, no AM/PM.
 - **Look ("Terra")**: warm and earthy, soft shapes, no pure hues. Colours are raw and semantic CSS variables in `app/assets/css/base`: cream background `#faf6f0`, forest green `#4a7c59` as primary (darker `#3b6347` for links and text on cream), amber `#705c30` as accent, warm dark grey text `#2e3230`, corners 12 px, very soft shadows. System font for now; headings carry no style by default and get their look from `.h1` to `.h6` or the text size utilities (`.text-xl`); the design hints name Literata and Nunito Sans, which would have to be shipped from our own server (no external font hosts). The pictures in `docs/design` are rough hints for layout and mood, not specifications; this concept wins where they differ.
-- **Terms in the UI** (code, docs and diagrams keep the internal names): slot is "timeslot" in English and "Schicht" in German; station is "station" and "Station"; floater is "Springer" in German. Menus, buttons, mails and messages use these words.
+- **Terms in the UI** (code, docs and diagrams keep the internal names): shift is "shift" in English and "Schicht" in German; station is "station" and "Station". There is no term for a special helper type: managers may create a station named "Springer" like any other. Menus, buttons, mails and messages use these words.
 - **Header and footer** (wireframes: [desktop](images/wireframe_layout_desktop.svg), [mobile](images/wireframe_layout_mobile.svg)). The header differs by state. Logged out (phone and desktop): "Festival Planner" and a login button. Logged in on the phone: menu button, "Festival Planner" with the event name below (tap to switch events), profile button. Logged in on the desktop: the menu entries of the role (helpers see fewer than managers), the title with the event name, profile button. The profile menu holds language, own name, push and sign out (the name is not shown in the footer). The header is fixed on the phone and on the desktop, respecting the safe areas of the installed PWA (`env(safe-area-inset-*)`). The footer carries the legal links (imprint, privacy notice, licenses page, Codeberg link, "freetimesthree software") at the end of every page, logged in or out; it is not fixed, so it takes no screen space on the phone. Logged in on the phone a slim fixed bottom bar (one row, 44 px targets) holds the links needed during the event: messages with an unread count, today (own shift) and, for managers, the live overview. The bottom bar is not shown on the desktop or when logged out.
 - **Landing page** (public): explains what the app is, why it exists and how to get access. Access is requested by opening an issue on Codeberg (event name, rough date, rough number of helpers); the issue is public, so the page says to send the email address for the allowlist not in the issue but to the contact address of the imprint. No request form in the beta (the hurdle of a Codeberg account is accepted while the app is not promoted); an issue template can state this.
 - **Languages**: German and English from the start, more later via translation files. The event owner chooses the supported languages when creating the event (built); every user picks one of them in the menu (still to build), stored on the person (`person.locale`). Mails go out in the recipient's language. Invitation mail templates are data with `{{placeholders}}` per kind and language, editable by managers per event later (the login-code mail is fixed). Imprint and privacy notice are authoritative in German.
-- **Manager area (step 3, built so far)**: only the owner is a member of an event for now (members and invites come later). `/manager` lists the person's events with status and role; allowlisted people can create an event (name, start and end date, optional start and end time, languages, default language). The event overview edits name, dates and languages, and the owner opens the event for helpers (`concept` to `ongoing`) or takes it back while there are no sign-ups. The day overview, shift view and station list below follow. Every refusal of the API shows as a plain message in the current language.
+- **Manager area (step 3, built so far)**: only the owner is a member of an event for now (members and invites come later). `/manager` lists the person's events with status and role; allowlisted people can create an event (name, start and end date, optional start and end time, languages, default language). The event overview edits name, dates and languages, and the owner opens the event for helpers (`concept` to `ongoing`) or takes it back while there are no sign-ups. The day overview, shift dialog and station list below follow. Every refusal of the API shows as a plain message in the current language.
 - **Event time model**: the event starts at 00:00 of the start day and ends at 24:00 of the end day (00:00 of the next day). The optional start and end time fields change that; an empty field keeps the default (a native time input cannot show 24:00). The phase of a shift is derived per shift against these times.
 - **Event languages**: the owner picks one or both of German and English and one default when creating the event; the event overview edits them.
-- **Day overview and shift dialog (managers)**: saving the event dates opens the day overview. On the desktop all days are columns side by side, each with its shifts and an "add shift" button; days before the event start are labelled Aufbau and days after the end Abbau, and the buttons `+ Aufbau` and `+ Abbau` add a day before the first or after the last one. On the phone one day fills the screen (default: today or the first day); the previous and next day are reached by swiping or by 44 px buttons at the left and right edge (full screen height, which also keeps clear of the iPhone back gesture), with a 44 px strip of the neighbouring day header visible; at the first and last day the edge button becomes `+ Aufbau` or `+ Abbau`. There is no jump to a day further away on the phone. "Add shift" opens a dialog (it closes on save and the day updates) with the date of that day, a start and an end time (empty start = 00:00, empty end = 24:00) and a name; the name is prefilled with date and times ("<date> 9.00-13.30") and stored as typed, so it can be renamed ("Morning"). Name collisions are not checked for now. If shifts exist on other days, the dialog offers to copy one (it shows the name of the copy source) with a checkbox "also copy stations and numbers", on by default; the copied name is rebuilt for the new day when it was the prefilled one and kept when it was renamed. A shift is edited and deleted in the same dialog (and in the shift view). Copying a whole day comes later. Time typing ("14:30" or "1430"), duration shortcuts and a preview of duration and phase remain ideas for the dialog (still open). Not for helpers.
-- **Shift view and station list (managers)**: the shift view lists the stations of the shift with their required numbers, plus the floater row (no number). A station is added by picking an existing one or creating a new one (name, place, description); the number can be changed, a station removed from the shift, and an empty shift deleted (refused while it has sign-ups). The station list shows all stations of the event and creates, edits and deletes them (deleting is refused while sign-ups exist). Menu entries for now: overview, days and shifts, stations.
+- **Day overview and shift dialog (managers)**: saving the event dates opens the day overview. It shows one day at a time: the stations that have a shift that day are the columns (stations without a shift that day are hidden), time runs vertically on a 15-minute grid, and overlapping shifts of one station sit side by side in lanes inside its column. Every shift shows station, time and fill status ("2/3", never colour only); setup and teardown shifts (and days) carry an Aufbau or Abbau pill. A shift that crosses midnight appears on its start day and reaches into the row after midnight. The previous and next day are reached by arrows (also on the phone, as 44 px buttons at the left and right edge, full screen height, which keeps clear of the iPhone back gesture); days before the event start are labelled Aufbau and days after the end Abbau, and at the first and last day the edge button becomes `+ Aufbau` or `+ Abbau`. On the phone one station column fills the screen and a swipe leads to the next station. "Add shift" opens a dialog (it closes on save and the day updates) with station, date, start time, optional end date (default: the start date), end time and capacity. A shift is edited and deleted in the same dialog; its station is fixed after creation (delete and recreate), times, end date and capacity are editable. Deleting is refused while the shift has sign-ups. There is no shift view and no matrix; copying a shift or a day is dropped for now and comes back later as its own item. Not for helpers.
+- **Station list and planning flow (managers)**: the station list shows all stations of the event with name, location and description, and creates, edits and deletes them (deleting is refused while sign-ups exist; a station without sign-ups is deleted with its shifts). The planning flow is: create the event, create stations, add shifts to a day, open the event. After saving the event the primary button leads to the stations, then to the shifts and the day view; "Edit" becomes secondary. Menu entries for now: overview, stations, days and shifts.
 
 ## Login and sessions
 
@@ -131,7 +133,7 @@ Passwordless via email address, which is the identity.
 
 Personal data is deleted automatically after archiving; only people who explicitly consent stay in an owner's pool.
 
-- **Deletion period**: after the owner archives, all personal data (sign-ups, messages, sessions, helper data) is deleted after a fixed period (proposal: 30 days). Only anonymous statistics remain (slots, helpers, staffing level).
+- **Deletion period**: after the owner archives, all personal data (sign-ups, messages, sessions, helper data) is deleted after a fixed period (proposal: 30 days). Only anonymous statistics remain (shifts, helpers, fill level).
 - **Helpers can delete their account** any time.
 - **Pool with consent**: checkbox "ask me again next year" in profile and invitation mail, off by default. Only consenting people stay with email and name; the owner can "invite last year's helpers" (invitation has an opt-out link). Withdrawal deletes the entry immediately; maximum 24 months after the last event.
 - **Logs**: contain no IP addresses, e-mail addresses or names.
@@ -151,12 +153,11 @@ Every event-related table carries the event ID and every query filters by it.
 | `platform_admin` | email | created with `pnpm admin:add` |
 | `event` | owner, name, start, end, timezone (IANA, default Europe/Berlin), status, `locales` (supported languages, at least one, default de and en), `default_locale` (one of `locales`, default de) | `concept`, `ongoing`, `archived` |
 | `membership` | event, person, manager flag, owner flag | unique per event and person; every member is a helper |
-| `slot` | event, name, start, end | end after start; phase derived, not stored |
-| `station` | event, name, location, description, kind (normal/floater) | one floater station per event, created automatically; the floater's name is empty (label via i18n) |
-| `station_slot` | event, station, slot, `required` | unique per pair; `required` at least 1; none for floater; composite foreign keys with the event ID |
-| `assignment` | event, slot, person, station | unique per person and slot; composite foreign keys with the event ID; capacity checked in a transaction with row lock on `station_slot`; time range column and exclusion constraint (no overlap) come with `btree_gist` |
-| `assignment_log` | event, slot, person, station, previous station, action, author, time | no foreign key to the assignment, so it survives withdrawal and deletions; every change logged |
-| `message` | event, sender, target type, station, slot, text, time | station, slot optional |
+| `station` | event, name, location, description | no kind: every station is ordinary |
+| `shift` | event, station, start, end, capacity | end after start; capacity at least 1; composite foreign key (event, station); shifts of one station may overlap; phase derived, not stored |
+| `assignment` | event, shift, person | unique per person and shift; composite foreign keys with the event ID; capacity checked in a transaction with row lock on the `shift` row; time range column and exclusion constraint (no overlap) come with `btree_gist` |
+| `assignment_log` | event, shift, person, previous shift, action, author, time | no foreign key to the assignment, so it survives withdrawal and deletions; every change logged |
+| `message` | event, sender, target type, station, shift, text, time | station, shift optional |
 | `message_recipient` | message, person, read at, hidden | one per recipient |
 | `push_subscription` | person, device, endpoint, keys | one per device |
 | `helper_pool` | owner, email, name, consent at, last participation | only with consent; deleted after 24 months |
@@ -224,11 +225,11 @@ Undecided. Figures from search results and third-party sites (November 2026), no
 
 Order of implementation:
 
-1. Data model and validation rules (slots, overlap, capacity as a transaction)
+1. Data model and validation rules (shifts, overlap, capacity as a transaction)
 2. Login by email code, sessions, roles, owner allowlist
-3. Manager area: event, slots, stations, staffing matrix. Built: app frame, login page, event list, create and overview, day overview with shift dialog and copy, shift view, station list. Remaining: staffing matrix, members and invites (a "Team" page per event: list of members, add managers and helpers by address, a pasted list of many addresses), platform admin screens (owner allowlist; a list of all events with name, dates, status and owner but without their content, since a platform admin sees no event data today; still to decide: whether an admin may join an event and how that is logged), the public pages of the frame (landing page, imprint, privacy notice, language menu, bottom bar)
-4. Helper area: pick slot, sign up, floater, day overview; manager interventions and change log
-5. Messaging, inbox, web push; understaffing notice
+3. Manager area: event, stations, shifts. Built: app frame, login page, event list, create and overview. Being rebuilt for the shift model: stations, day view with shift dialog. Remaining: members and invites (a "Team" page per event: list of members, add managers and helpers by address, a pasted list of many addresses), platform admin screens (owner allowlist; a list of all events with name, dates, status and owner but without their content, since a platform admin sees no event data today; still to decide: whether an admin may join an event and how that is logged), the public pages of the frame (landing page, imprint, privacy notice, language menu, bottom bar)
+4. Helper area: pick shift, sign up, fill status, day overview; manager interventions and change log; reminder mails (5 and 1 day before a shift)
+5. Messaging, inbox, web push; team mail
 6. Archiving, deletion run, helper pool; `pg_dump` backup (Uberspace backs up only daily, so take an extra dump before the event)
 
-Later: active-event limit per owner, reserve (`max`), additional helper at a station, check-in, button "Assign floater to all open slots", OpenStreetMap links, passkeys, French, time zone field in the UI (column and function parameter exist).
+Later: active-event limit per owner, reserve (`max`), additional helper at a station, check-in, copy a shift or a day, OpenStreetMap links, passkeys, French, time zone field in the UI (column and function parameter exist).

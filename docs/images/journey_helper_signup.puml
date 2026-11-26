@@ -17,18 +17,18 @@ start
 :Receive invitation mail;
 :Log in (first login: name, push);
 :Pick a day;
-:Pick a slot;
+:Pick a shift;
 |App|
-:Show stations with free places\nand floater;
+:Show the day's shifts per station\nwith fill status (e.g. 2/3);
 |Helper|
-:Pick a station or floater;
+:Pick a shift with a free place;
 |App|
-if (Place free and\nno overlap with another slot?) then (yes)
+if (Place free and\nno overlap with another shift?) then (yes)
   :Save sign-up, log the change;
 else (no)
-  :Reject, name the conflicting slot\nor offer other stations / floater;
+  :Reject, name the conflicting shift\nor show other shifts;
 endif
 |Helper|
-:Change or sign out\n(until slot start);
+:Change or sign out\n(until shift start);
 stop
 @enduml

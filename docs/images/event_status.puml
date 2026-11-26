@@ -11,8 +11,8 @@ skinparam state {
 [*] --> concept : owner creates the event
 
 state concept {
-  concept : Managers set up slots, stations
-  concept : and staffing.
+  concept : Managers set up stations
+  concept : and shifts.
   concept : Helpers can be invited,
   concept : but do not see sign-up yet.
 }
@@ -20,7 +20,7 @@ state concept {
 state ongoing {
   ongoing : Open for helpers:
   ongoing : sign-up, change and sign-out
-  ongoing : until slot start.
+  ongoing : until shift start.
   ongoing : (Does not mean the event is running right now.)
 }
 

@@ -9,13 +9,13 @@ server/
   api/
     auth/       public: request code, verify code, sign out
     me/         any session: profile, own sessions, push devices, pool consent
-    helper/events/[eventId]/...    any member: view slots, sign up/out, inbox
-    manager/events/[eventId]/...   manager: event, slots, stations, staffing, reassign, messages
+    helper/events/[eventId]/...    any member: view shifts, sign up/out, inbox
+    manager/events/[eventId]/...   manager: event, stations, shifts, reassign, messages
     owner/events/[eventId]/...     owner: status, archive, delete, helper pool
     platform/...                   platform admin: allowlist
   middleware/   load session, role check by path prefix
   modules/      business logic without HTTP
-    identity  events  slots  stations  assignments  messaging  pool  jobs
+    identity  events  shifts  stations  assignments  messaging  pool  jobs
   database/     client (pg pool), config, schema/ (Drizzle), migrations/ (drizzle-kit SQL)
 app/pages/      helper/  manager/  owner/
 i18n/locales/   de.json and en.json (UI texts)
@@ -30,20 +30,19 @@ tests/          Vitest: db, lint, scripts, helpers
 Routes are thin; business logic lives in services; the path prefix decides who may call a route.
 
 - **Layers**: a route validates input with Zod, hands the actor (person, event, role) to a service and returns the result. Services know no HTTP and are tested against a real PostgreSQL (PGlite or a test container).
-- **Capacity in one transaction with a lock**: the capacity and overlap check lives in `assignments` (`service/steps.ts`). With default isolation, two simultaneous sign-ups can both read "one place free", so the transaction first reads the slot row `FOR SHARE` (its times stay valid until commit and `updateSlot`/`deleteSlot`, which lock the slot `FOR UPDATE`, serialize with sign-ups), then locks the person row, then the `station_slot` rows of the touched normal stations in ascending (station_id, slot_id) order (`SELECT ... FOR UPDATE`). The floater has no staffing row and takes no lock. `SERIALIZABLE` with retry was rejected (needs retry logic). The lock order is slot (share), person, `station_slot` rows; the slots module takes only the slot row, so no cycle is possible. Helper and manager paths share these steps (event, membership, overlap, capacity); a manager locks the target person, never itself.
-- **Overlap**: the service checks that a person has no overlapping slot under the person lock. An exclusion constraint on `assignment` (time range per person, `btree_gist`) is planned as a safety net. `btree_gist` is **not yet available on Uberspace** (announced by support); when the constraint comes, the slot's time range is copied onto the assignment and a slot move must update it.
+- **Capacity in one transaction with a lock**: the capacity and overlap check lives in `assignments` (`service/steps.ts`). With default isolation, two simultaneous sign-ups can both read "one place free", so the transaction first locks the person row, then the touched `shift` rows in ascending id (`SELECT ... FOR UPDATE`); the shift row also protects the capacity and its times, so `shifts` updates and deletes serialize with sign-ups. `SERIALIZABLE` with retry was rejected (needs retry logic). The `shifts` module takes only the shift row, so no lock cycle is possible. Helper and manager paths share these steps (event, membership, overlap, capacity); a manager locks the target person, never itself.
+- **Overlap**: the service checks that a person has no overlapping shift under the person lock (end exclusive). An exclusion constraint on `assignment` (time range per person, `btree_gist`) is planned as a safety net. `btree_gist` is **not yet available on Uberspace** (announced by support); when the constraint comes, the shift's time range is copied onto the assignment and a shift move must update it.
 - **Default deny**: middleware requires a valid session for everything except `auth`. The pages follow the same rule: the global route middleware `app/middleware/auth.global.ts` sends a visitor without a session to `/login`, unless the page sets `definePageMeta({ public: true })` (only `/login` for now). The decision is a plain function in `app/utils/auth-guard.ts`; the session is loaded by `app/plugins/session.ts`, also during server rendering.
 - **Checks per prefix**: `helper/` requires event membership and concerns only the person themselves; `manager/` also the manager flag, `owner/` the owner flag, `platform/` the platform admin. Owner implies manager implies helper.
 - **Handler wrapper** per role (`defineManagerHandler` etc.) makes the check visible in the route, not only in the middleware. The wrappers live in `server/utils/handlers.ts`, the session middleware in `server/middleware/session.ts`. Routes without a session use `definePublicHandler` and live only under `server/api/auth/`. Public pages are marked explicitly in the page meta; a test pins the list.
 - **Login limits and mail**: `definePublicHandler` passes the client IP to the service; the limits sit in the identity services and are the typed object `IDENTITY_LIMITS` in `identity/config.ts` (not a table, not environment variables). Unknown addresses get the same answer as known ones, and no mail. Mail goes through `Mailer.send` in `messaging` with `MAIL_PRIORITY.IMMEDIATE` (login codes); `DEFERRABLE` is for the queue of step 2b.
-- **Routes built so far** (events, slots, stations; the paths say "slot", the UI says "shift"):
+- **Routes** (events, stations, shifts):
   - `me/events`: `GET` own events with role flags, `POST` create an event (allowlist checked).
   - `manager/events/[eventId]`: `GET`, `PATCH` (name, dates, languages).
   - `owner/events/[eventId]/status`: `POST` (`concept` to `ongoing` and back).
-  - `manager/events/[eventId]/slots`: `GET`, `POST`; `slots/[slotId]`: `PATCH`, `DELETE`; `slots/[slotId]/copy`: `POST`.
   - `manager/events/[eventId]/stations`: `GET`, `POST`; `stations/[stationId]`: `PATCH`, `DELETE`.
-  - `manager/events/[eventId]/slots/[slotId]/stations`: `GET`, `POST` (add, optionally creating the station); `.../stations/[stationId]`: `PUT` (required number), `DELETE` (remove from the shift).
-- **Lock from slot start** applies only to the helper path; `manager/` can always change things. The server checks the slot start time, not the UI.
+  - `manager/events/[eventId]/shifts`: `GET`, `POST`; `shifts/[shiftId]`: `PATCH`, `DELETE`.
+- **Lock from shift start** applies only to the helper path; `manager/` can always change things. The server checks the shift start time, not the UI.
 
 ![Layer model of the application](./images/architecture_layers.svg)
 
@@ -66,13 +65,13 @@ server/modules/assignments/
 
 - **Dependencies**: lint (`eslint-plugin-boundaries`) enforces three rules: other modules only through `index.ts`; `entities` import nothing from `inbound`, `service` or `outbound`; `outbound` imports nothing from `inbound` or `service`. The call direction `inbound` → `service` → `entities` / `outbound` is a convention checked in review.
 - **`service`, not `controller`**: in Nuxt/Nitro a controller reads as the HTTP route; our routes in `server/api` hold no business logic.
-- **Entities are functional**: types and pure functions (derive slot phase, find an overlap), no classes. Row types are derived from the Drizzle schema; add a mapping only when a shape really differs. Pure functions the UI needs live in `shared/`.
+- **Entities are functional**: types and pure functions (derive shift phase, find an overlap), no classes. Row types are derived from the Drizzle schema; add a mapping only when a shape really differs. Pure functions the UI needs live in `shared/`.
 - **The service owns the transaction**: `db.transaction(async (tx) => ...)`, normal return = commit, error = rollback. Services receive `deps: { db, clock }` (the clock is injectable for tests). `outbound` functions take `tx` as a parameter and never use a global connection.
 
 ## Module boundaries and event bus
 
 - A module imports another only via its `index.ts`, never internal files (lint rule).
-- A small in-memory event bus connects the modules: `assignments` publishes "staffing fell below `required`" or "manager reassigned", `messaging` subscribes and notifies managers or helpers. Publishing is `outbound`, subscribing is `inbound`.
+- A small in-memory event bus connects the modules: `assignments` publishes "manager reassigned" or "sign-up removed by a manager", `messaging` subscribes and notifies managers or helpers. Publishing is `outbound`, subscribing is `inbound`.
 - Events are dispatched only **after the commit**, so nothing goes out for a rolled-back change.
 - If a module moves into its own service, a message queue replaces the bus; the module interface stays.
 
@@ -82,7 +81,7 @@ Rules are in the [Concept](./CONCEPT.md).
 
 ![ER diagram of the data model](./images/data_model.svg)
 
-Statuses: `concept` (managers fill the event with slots and stations), `ongoing` (helpers can sign up), `archived` (after the event, before data deletion).
+Statuses: `concept` (managers fill the event with stations and shifts), `ongoing` (helpers can sign up), `archived` (after the event, before data deletion).
 
 ![State diagram of the event status](./images/event_status.svg)
 

@@ -32,7 +32,7 @@ alt code valid
     P -> A : enter name
     P -> A : enable push, send test message
   end
-  A --> P : start page by role\n(helper: today and next slot;\nmanager/owner: events and planning)
+  A --> P : start page by role\n(helper: today and next shift;\nmanager/owner: events and planning)
 else wrong, expired or locked
   A --> P : error, request a new code\n(limited per address and IP)
 end

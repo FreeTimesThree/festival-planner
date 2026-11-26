@@ -39,10 +39,11 @@ partition "View: Create event (owner)" {
   :Save: the day overview opens;
 }
 
-partition "Event area (menu: Overview, Members, Days and slots, Stations, Staffing, Messages, Log, Settings)" {
+partition "Event area (menu: Overview, Members, Stations, Days and shifts, Messages, Log, Settings)" {
 
   partition "View: Event overview" {
-    :See status (concept / ongoing / archived),\nopen understaffing, next steps;
+    :See status (concept / ongoing / archived), next steps;
+    :Primary button leads to the stations,\nthen to the shifts; "Edit" is secondary;
   }
 
   partition "View: Members" {
@@ -51,57 +52,29 @@ partition "Event area (menu: Overview, Members, Days and slots, Stations, Staffi
     :Release a locked login, end a session,\nresend invitation, remove member;
   }
 
-  repeat
-    partition "View: Day overview (desktop: all days as columns, mobile: one column at a time)" {
-      :See every event day with its slots\n(name and times), also setup and teardown days;
-      :Mobile: the selected day (default: today) fills the screen;\nswipe, or tap the 44 px edge buttons for the previous or next day;
-      :Click [add slot] on a day;
-    }
-
-    partition "Dialog: Slot (add or edit)" {
-      :Fields are prefilled, all editable:\ndate of the clicked day, 00:00 to 24:00;
-      :Optional name, prefilled with date and times\n(e.g. "<date> 9.00-13.30"), rename e.g. "Morning";
-      if (Slots already exist on other days?) then (yes)
-        :Offer to copy one of them (shows the name of the copy\nsource); checkbox "also copy stations and numbers", on by default;
-      endif
-      :Save: the dialog closes,\nthe day is updated;
-      note right: Name collisions are\nnot checked for now
-    }
-  repeat while (More slots?) is (yes) not (no)
-
-  repeat
-    partition "View: Slot (open from the day overview)" {
-      :See the stations of this slot\nand how many helpers each needs;
-      :Click "Add station";
-      if (Stations exist in the event?) then (yes)
-        :Pick an existing station\nor create a new one;
-      else (no)
-        :Create the first station;
-      endif
-      :Create station: name, place, description;
-      :Set required helpers for this slot;
-      note right
-        Every slot automatically contains
-        the built-in floater station
-        (no setup, no capacity limit).
-      end note
-    }
-  repeat while (More slots to staff?) is (yes) not (no)
-
   partition "View: Stations (all stations of the event)" {
     :See every station;
     :Add, edit (name, place, description) or delete a station;
-    note right: Delete rules as already agreed\n(see concept)
+    note right: A station with sign-ups\ncannot be deleted;\none without is deleted with its shifts
   }
 
-  partition "View: Staffing matrix (laptop)" {
-    :Overview and quick edit of required helpers\nper station and slot;
-    :Check the grid for gaps and overstaffing;
-    note right
-      Per slot one extra "Floater" row:
-      shows who is floater, no target number.
-    end note
-  }
+  repeat
+    partition "View: Day overview (one day, stations as columns)" {
+      :See the selected day: stations with a shift that day are columns,\ntime runs vertically, each shift shows its fill status (e.g. 2/3);
+      :Switch the day with the arrows;\nphone: one station per screen, swipe to the next;
+      :Click [add shift];
+    }
+
+    partition "Dialog: Shift (add or edit)" {
+      :Pick the station, date, start, optional end date, end, capacity;
+      :Save: the dialog closes,\nthe day is updated;
+      note right
+        Capacity is a hard maximum, also for managers.
+        The station is fixed after creation.
+        A shift with sign-ups cannot be deleted.
+      end note
+    }
+  repeat while (More shifts?) is (yes) not (no)
 
   partition "View: Event settings" {
     :Edit invitation mail templates\nper language (later);
@@ -114,31 +87,31 @@ partition "Event area (menu: Overview, Members, Days and slots, Stations, Staffi
 note right
   From here helpers sign up.
   Planning views stay available;
-  managers keep changing slots,
-  stations and numbers any time.
+  managers keep changing stations
+  and shifts any time.
 end note
 
 partition "While the event runs" {
   repeat
     partition "View: Live overview (phone)" {
-      :Pick a slot (default: the active one);
-      :See per station of that slot: planned, signed up,\n(later) present, missing; plus the floaters;
+      :Pick a day (default: today);
+      :See per shift: fill status, signed up,\n(later) present, missing;
     }
 
     if (Gap or problem?) then (yes)
-      partition "View: Slot detail (stations incl. floater)" {
+      partition "View: Shift detail" {
         fork
-          :Move a helper from the slot's floater station\nto a short station (confirm if over the number);
+          :Move a helper to a short shift\n(refused if the shift is full);
         fork again
-          :Assign a helper directly to a station,\nor put someone on the floater station;
+          :Assign a helper directly to a shift;
         fork again
-          :Remove a helper from the slot;
+          :Remove a helper from the shift;
         fork again
           :Open "Not signed up" list\nand send a reminder;
         end fork
       }
       partition "View: Messages" {
-        :Write a message to a station,\na slot, a day or everyone;
+        :Write a message to a station,\na shift, a day or everyone;
         :Read helper messages,\nfilter, delete if needed;
       }
     endif

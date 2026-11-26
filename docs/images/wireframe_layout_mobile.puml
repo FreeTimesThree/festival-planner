@@ -24,8 +24,8 @@ salt
     ---
     { [ < ] | "<b>Sa 13</b>" | [ > ] }
     ---
-    "Vormittag 9-13"
-    "Bar 3/4  Parkplatz 2/2  Springer 1"
+    "Bar  (wischen: nächste Station)"
+    "9-13  3/4    13-18  1/6"
     [+ Schicht]
     .
     ---

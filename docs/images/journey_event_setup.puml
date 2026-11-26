@@ -21,9 +21,8 @@ start
 :Invite managers by email;
 |Manager|
 :Log in via invitation;
-:Create slots\n(name, start, end; also setup/teardown);
-:Create stations (name, place);
-:Set required helpers per station and slot;
+:Create stations (name, place, description);
+:Add shifts per station\n(start, end, number of helpers; also setup/teardown);
 :Invite helpers by email;
 |Owner|
 :Open event for helpers\n(concept -> ongoing);

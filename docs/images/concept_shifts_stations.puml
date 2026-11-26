@@ -1,5 +1,5 @@
 @startuml
-title Shifts (when) and stations (where) make the plan
+title Stations (where) and shifts (when and how many) make the plan
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 skinparam ArrowColor #555555
@@ -9,19 +9,13 @@ skinparam rectangle {
 }
 
 rectangle "Event" as event
-rectangle "Day\n(Aufbau, event or Abbau)" as day
-rectangle "Shift\nonly a time slot\n'Sat 9:00-13:30'" as shift #E8F0FE
-rectangle "Station\na place or task\n'Bar', 'Cash desk'" as station #FEF3E0
-rectangle "Staffing\nhow many helpers does\nthis station need in this shift?" as staffing #E6F4EA
-rectangle "Floater (Springer)\nbuilt in, in every shift,\nno number needed" as floater
-rectangle "Helper sign-up\nexactly one per shift:\none station or the floater" as signup
+rectangle "Station\na place or task with a description\n'Bar', 'Cash desk', 'Springer'" as station #FEF3E0
+rectangle "Shift\nstation + start + end\n+ number of helpers\n'Bar, Sat 9:00-13:30, 4'" as shift #E8F0FE
+rectangle "Fill status\n'2/3' = 2 of 3 places taken\nthe number is a hard maximum" as fill #E6F4EA
+rectangle "Helper sign-up\none shift, no overlap\nwith another shift" as signup
 
-event -down-> day : has days
-day -down-> shift : has shifts
 event -down-> station : has stations
-shift -down-> staffing : combined
-station -down-> staffing : combined
-staffing -down-> signup : helpers sign up
-shift -down-> floater
-floater -down-> signup
+station -down-> shift : has shifts
+shift -down-> fill : shows
+shift -down-> signup : helpers sign up
 @enduml

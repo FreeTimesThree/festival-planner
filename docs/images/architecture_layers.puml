@@ -17,7 +17,7 @@ rectangle "**2  Middleware** (Nitro)\nload session · default deny · origin che
 
 rectangle "**3  API by role**\n/auth · /me · /helper · /manager · /owner · /platform\nZod validation · handler wrapper · thin routes" as L3 #F1F8E9
 
-rectangle "**4  Services / domain modules** (no HTTP)\nidentity · events · slots · stations · assignments · messaging · pool · jobs" as L4 #F1F8E9
+rectangle "**4  Services / domain modules** (no HTTP)\nidentity · events · shifts · stations · assignments · messaging · pool · jobs" as L4 #F1F8E9
 
 rectangle "Event bus\n(in-process, after commit)" as bus #FFFDE7
 rectangle "Channels\ninbox · web push · email" as ch #FFFDE7

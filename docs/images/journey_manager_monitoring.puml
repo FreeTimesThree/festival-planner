@@ -1,5 +1,5 @@
 @startuml
-title Journey: manager monitors an active slot
+title Journey: manager monitors an active shift
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 skinparam ArrowColor #555555
@@ -14,24 +14,24 @@ skinparam sequence {
 
 |Manager|
 start
-:Open station overview of the active slot;
+:Open the day overview of the active shift;
 |App|
-:Show per station\nplanned vs. signed up vs. present\n(e.g. 5 planned, 4 present);
+:Show per shift\nfill status vs. present\n(e.g. 5 planned, 4 present);
 |Manager|
 repeat
-  if (Station short or helper missing?) then (yes)
-    :See who is not checked in\nand who is floater;
+  if (Shift short or helper missing?) then (yes)
+    :See who is not checked in\nand which shifts still have room;
     fork
       :Send reminder or message\nto station / everyone;
     fork again
-      :Move a floater to the station\nor reassign a helper;
+      :Move a helper to another shift;
       |App|
       :Notify the affected helpers,\nlog the change;
       |Manager|
     end fork
   endif
-repeat while (Slot still active?) is (yes)
+repeat while (Shift still active?) is (yes)
 ->no;
-:Review the finished slot;
+:Review the finished shift;
 stop
 @enduml

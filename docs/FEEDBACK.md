@@ -4,13 +4,16 @@ Collected from discussions and tests. Each item has a status (open, planned, don
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Event saved: Edit secondary, primary button to Days and shifts | open |
-| 2 | Order: stations before shifts | open |
-| 3 | Helper view: grey out other stations after a choice | open |
-| 4 | Helper view: all full, offer floater | open |
-| 5 | Floater: maximum per shift | open |
+| 1 | Event saved: Edit secondary, primary button to Days and shifts | planned: shift-model |
+| 2 | Order: stations before shifts | planned: shift-model |
+| 3 | Helper view: grey out other stations after a choice | planned: shift-model (helper plan) |
+| 4 | Helper view: all shifts full | planned: shift-model (helper plan) |
+| 5 | Floater: maximum per shift | obsolete (shift model) |
 | 6 | Helpers who cannot do a whole shift | open (discussion) |
 | 7 | Team area: mail to helpers | open |
+| 8 | Copy a shift or a day | open |
+| 9 | Helper API and UI | open |
+| 10 | Reminder mails (5 and 1 day before a shift) | open |
 
 Added in late Nov 2026.
 
@@ -20,25 +23,24 @@ Added in late Nov 2026.
 
 ## 2. Order: stations first, then shifts and assignment
 - Request: create stations before shifts and assignments.
-- Open: is this only about the guidance (navigation order, setup checklist, primary button target of item 1), or must the app enforce it (e.g. a shift needs at least the floater/one station)? Today stations get attached to shifts; check the current flow in the manager area before deciding.
-- Interacts with item 1: the primary button might lead to "Stations" first.
+- Status: planned (`.plans/shift-model`). Guided by UX, not enforced: the flow is event, stations, shifts, open; the primary button after saving leads to the stations, then to the shifts (this also answers item 1).
 
 ## 3. Helper view: show that a station is already chosen
-- When a helper has signed up for a station in a shift, the other stations of that shift are visually greyed out (one sign-up per person per slot, CONCEPT rule), with a way to change or withdraw.
+- Status: planned, becomes part of the helper plan on shifts (not built yet).
+- Idea: after a helper has signed up for a shift, the overlapping shifts are greyed out, with a way to change or withdraw.
 - Open: grey out but still clickable (switch = move), or disabled with "withdraw first"?
 
-## 4. Helper view: all stations full -> offer floater
-- When every station of a shift is at capacity, the view says so and offers the floater fallback.
-- Depends on item 5 (floater limit): if floaters are full too, say so.
+## 4. Helper view: all shifts full
+- Status: planned, becomes part of the helper plan on shifts (not built yet).
+- The view shows the fill status ("3/3") of every shift and says so when everything is full. There is no floater fallback any more (item 5).
 
 ## 5. Floater: maximum number per shift
-- Changes a domain rule: today "Floater = built-in station, no capacity" (CLAUDE.md, docs/CONCEPT.md). New: a max number of floaters per shift.
-- Open: default (unlimited until set?), set per shift or per event, what happens to existing sign-ups when the limit is lowered (same handling as capacity reduction of stations), CONCEPT/CLAUDE.md wording must change with it.
+- Status: obsolete (shift model): the floater is a normal station with a capacity per shift, so the maximum exists by design. Historical question was an unlimited built-in floater station.
 
 ## 6. Helpers who cannot do a whole shift (discussion)
 Options to discuss:
-- A. Not supported: managers cut shifts shorter (many short shifts). Zero code, matches the current model (one sign-up per slot, no overlaps).
-- B. Partial sign-up: a helper gives a time window inside a shift. Breaks "capacity per slot" (capacity becomes a per-minute/per-quarter count), overlap rule and the staffing matrix; large change.
+- A. Not supported: managers cut shifts shorter (many short shifts). Zero code, matches the current model (no overlapping shifts per person).
+- B. Partial sign-up: a helper gives a time window inside a shift. Breaks "capacity per shift" (capacity becomes a per-minute/per-quarter count) and the overlap rule; large change.
 - C. Note only: free-text remark "can only come from 14:00" on the sign-up, managers handle it by hand. Small change, no capacity logic.
 - Leaning (to confirm): A for the first event, C as cheap addition; B only if real demand shows up after the festival.
 
@@ -47,3 +49,13 @@ Options to discuss:
 - Constraints known: Uberspace SMTP limit 60 mails/hour (mail strategy still open, relay for 1 mail/s), mails must go through the job queue, no personal data in logs.
 - Open: subject + text only, or a template; recipient preview/count before sending; unsubscribe/consent wording (GDPR); log of who sent what; reply-to address; one mail per recipient (no CC).
 - Depends on the Team plan (`.plans/event-team/plan.md`).
+
+## 8. Copy a shift or a day
+- Dropped from the shift model plan for now (the old copy of a shift with its stations is gone). Wanted: copy one shift to other days, and copy a whole day.
+- Open: what is copied (station, times, capacity), name collisions, target days.
+
+## 9. Helper API and UI
+- Own plan after the shift model: list shifts with fill status, sign up, change, withdraw (server-checked until the shift start), station description shown to helpers.
+
+## 10. Reminder mails
+- Own plan: mail 5 and 1 day before a shift, through the job queue (Uberspace limit 60 mails/hour).

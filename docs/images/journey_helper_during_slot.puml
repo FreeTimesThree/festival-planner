@@ -1,5 +1,5 @@
 @startuml
-title Journey: helper during an active slot
+title Journey: helper during an active shift
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 skinparam ArrowColor #555555
@@ -14,8 +14,8 @@ skinparam sequence {
 
 |Helper|
 start
-:Open "Today", see own slot, station and place;
-if (Slot active?) then (yes)
+:Open "Today", see own shift, station and place;
+if (Shift active?) then (yes)
   :Check in;
   |App|
   :Show helper as present to the station\nand to managers;
@@ -32,6 +32,6 @@ if (Slot active?) then (yes)
 else (no, not started or over)
   :Check-in/out rejected;
 endif
-:Slot ends, check-in/out closed;
+:Shift ends, check-in/out closed;
 stop
 @enduml

@@ -8,7 +8,7 @@ skinparam rectangle {
   BorderColor #555555
 }
 
-rectangle "Planning\n(status concept)\nManagers set up shifts,\nstations and numbers.\nHelpers see no sign-up." as plan
+rectangle "Planning\n(status concept)\nManagers set up stations\nand shifts.\nHelpers see no sign-up." as plan
 rectangle "Open for helpers\n(status ongoing)\nHelpers sign up, change\nand sign out until\nthe shift starts." as open
 rectangle "Setup days\n(Aufbau)\nShifts before the\nevent start" as setup
 rectangle "Event days\nShifts inside the\nevent dates" as event

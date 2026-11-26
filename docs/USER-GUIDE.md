@@ -4,31 +4,26 @@ For people who use the app: organisers and helpers. The technical background is 
 
 ## The idea in one minute
 
-Helpers sign up for a **shift** at a **station**. Two separate things make up a plan:
+Helpers sign up for a **shift** at a **station**. Two things make up a plan:
 
 | | What it answers | Examples |
 | --- | --- | --- |
-| **Day → Shift** | *When?* A pure time slot, nothing else. | "Saturday 9:00–13:30", "Sunday afternoon" |
-| **Station** | *Where / what task?* A place or job, independent of time. | "Bar", "Bicycle parking", "Cash desk" |
+| **Station** | *Where / what task?* A place or job with a short description that helpers see. | "Bar", "Bicycle parking", "Cash desk (bring a float)" |
+| **Shift** | *When and how many?* A station, a start, an end and the number of helpers it takes. | "Bar, Saturday 9:00-13:30, 4 helpers" |
 
-![Shifts and stations](images/concept_shifts_stations.svg)
+![Stations and shifts](images/concept_shifts_stations.svg)
 
-A station is not tied to one time and a shift is not tied to one task. You combine them: for every shift you say **which stations are staffed and how many helpers each one needs**.
+A station exists once for the whole event; you add as many shifts to it as you need. Shifts of one station may overlap (for example an early and a longer group). A shift can end after midnight; it is shown on the day it starts.
 
-| Station | Sat morning | Sat afternoon | Sun morning |
-| --- | --- | --- | --- |
-| Bar | 4 | 6 | 2 |
-| Bicycle parking | 2 | 2 | – |
-| Cash desk | – | 3 | 3 |
+Every shift shows its **fill status**, for example **2/3**: two of three places are taken. The number of helpers is a hard maximum: a full shift takes nobody more, not even from managers.
 
-An empty cell means the station is not staffed in that shift and nobody can sign up there. A helper chooses one shift and then exactly **one** station in it, or the **floater**.
-
-**Floater** (German: Springer) is a built-in station in every shift. It needs no number: helpers who fit nowhere else, or who want to help where needed, sign up as floaters, and managers send them where a station runs short.
+A station for helpers who fit nowhere else (German: Springer) is simply a station with a name and a number like any other; managers create it when they want it.
 
 Rules that help to remember:
-- One sign-up per person and shift; two overlapping shifts are not possible.
+- A helper signs up for a shift; two overlapping shifts are not possible (a shift that ends at 11:00 and one that starts at 11:00 are fine).
 - A helper can change or cancel until the shift starts. Managers can change anything at any time.
 - Shifts are created per day. The days **before** the event are setup days (Aufbau), the days **after** are teardown days (Abbau).
+- A shift or station that already has sign-ups cannot be deleted.
 
 ## Roles
 
@@ -40,8 +35,8 @@ A person can have different roles in different events. Everyone signs in with th
 | --- | --- | --- |
 | **Platform admin** | whole installation | Decides who may create events (the owner allowlist). Sees no event data. |
 | **Owner** (creator) | one event | Creates the event. Does everything a manager does, and alone: open the event for helpers, archive it, delete it, use the helper pool. |
-| **Manager** | one event | Edits event data, days and shifts, stations and numbers. Adds managers and helpers by email. Signs helpers up or removes them at any time. Sends messages, sees who is missing, ends sessions, releases a locked login. |
-| **Helper** | one event | Signs up for shifts and stations, changes or cancels until the shift starts, reads messages and writes to the managers or to their own station. |
+| **Manager** | one event | Edits event data, stations and shifts. Adds managers and helpers by email. Signs helpers up or removes them at any time. Sends messages, sees who is missing, ends sessions, releases a locked login. |
+| **Helper** | one event | Signs up for shifts, changes or cancels until the shift starts, reads messages and writes to the managers or to their own station. |
 
 Every manager is also a helper and can sign up like anyone else. The owner is always a manager.
 
@@ -53,8 +48,8 @@ How someone gets a role:
 
 ![Event over time](images/event_timeline.svg)
 
-1. **Planning (status "concept")**: the owner creates the event with name, dates and languages. Managers add the days, create shifts, create stations and enter the numbers. Helpers can already be added but cannot sign up yet.
-2. **Open for helpers (status "ongoing")**: the owner opens the event. Helpers sign up, change and cancel until a shift starts. Managers watch the staffing and fill gaps with floaters. The owner can take the event back to planning only while nobody has signed up.
+1. **Planning (status "concept")**: the owner creates the event with name, dates and languages. Managers create the stations and then add shifts to the days. Helpers can already be added but cannot sign up yet.
+2. **Open for helpers (status "ongoing")**: the owner opens the event. Helpers sign up, change and cancel until a shift starts. Managers watch the fill status and fill gaps. The owner can take the event back to planning only while nobody has signed up.
 3. **During the event**: managers can still change anything, also in running and past shifts. Helpers can no longer change a shift that has started.
 4. **Archived**: the owner archives the event. It becomes read-only, and after a fixed period all personal data is deleted automatically. Only anonymous statistics remain.
 
@@ -67,7 +62,7 @@ The event starts at 00:00 of its first day and ends at 24:00 of its last day, un
 | Menu | Use it to |
 | --- | --- |
 | Overview | Change name, dates and languages; open the event for helpers. |
-| Days and shifts | See all days side by side, add or copy shifts. |
-| Stations | Create, rename and delete stations of the event. |
+| Stations | Create, edit and delete stations (name, place, description). |
+| Days and shifts | See one day with the stations as columns and the fill status of each shift; add, edit and delete shifts. |
 
-A sensible order for a new event: create the event, create the **stations**, add the days and **shifts**, set the number of helpers per station and shift, then open the event for helpers.
+The planning flow: create the event, create the **stations**, add **shifts** to the days (station, times, number of helpers), then open the event for helpers.

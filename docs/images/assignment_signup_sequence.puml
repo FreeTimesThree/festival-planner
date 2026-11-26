@@ -17,32 +17,32 @@ database PostgreSQL as DB
 participant "Event bus" as Bus
 participant "messaging" as Msg
 
-Helper -> App : pick slot and station
+Helper -> App : pick a shift
 App -> MW : POST (cookie, origin)
 MW -> MW : load session\nmember of the event?
 MW -> Route : actor (person, event, role)
 Route -> Route : validate input with Zod
-Route -> In : signUp(actor, slotId, stationId)
+Route -> In : signUp(actor, shiftId)
 In -> Svc : signUp(...)
 
 group Transaction (owned by the service)
   Svc -> DB : BEGIN
-  Svc -> Out : load slot and event (tx)
-  Out -> DB : SELECT slot, event
-  Svc -> Svc : event ongoing?\nslot not started yet?\n(helper path)
+  Svc -> Out : load shift and event (tx)
+  Out -> DB : SELECT shift, event
+  Svc -> Svc : event ongoing?\nshift not started yet?\n(helper path)
 
-  Svc -> Out : lock station slot (tx)
-  Out -> DB : SELECT ... FOR UPDATE\non station_slot
-  Svc -> Out : count staffing (tx)
+  Svc -> Out : lock person and shift rows (tx)
+  Out -> DB : SELECT ... FOR UPDATE\non person, then shift
+  Svc -> Out : count sign-ups (tx)
   Out -> DB : COUNT assignment
 
-  alt station full
+  alt shift full
     Svc -> DB : ROLLBACK
-    Svc --> Route : error: station full\n(offer other stations or floater)
-  else overlap with another slot
-    Svc -> Out : look up the conflicting slot (tx)
+    Svc --> Route : error: shift full\n(show other shifts)
+  else overlap with another shift
+    Svc -> Out : look up the conflicting shift (tx)
     Svc -> DB : ROLLBACK
-    Svc --> Route : error: overlap,\nnames the slot (name, time, station)
+    Svc --> Route : error: overlap,\nnames the shift (station, time)
   else free
     Svc -> Out : insert sign-up (tx)
     Out -> DB : INSERT assignment\n(exclusion constraint as second safeguard)
@@ -54,8 +54,8 @@ end
 
 Svc -> Bus : only after COMMIT:\nsign-up created
 note right of Bus
-  Understaffing is reported on
-  sign-out, not here.
+  A sign-up sends no event
+  to managers for now.
   A rollback never sends an event.
 end note
 Bus -> Msg : deliver event
