@@ -1,0 +1,29 @@
+@startuml
+title Event over time
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+
+rectangle "Planning\n(status concept)\nManagers set up shifts,\nstations and numbers.\nHelpers see no sign-up." as plan
+rectangle "Open for helpers\n(status ongoing)\nHelpers sign up, change\nand sign out until\nthe shift starts." as open
+rectangle "Setup days\n(Aufbau)\nShifts before the\nevent start" as setup
+rectangle "Event days\nShifts inside the\nevent dates" as event
+rectangle "Teardown days\n(Abbau)\nShifts after the\nevent end" as teardown
+rectangle "Archived\nRead-only, then all\npersonal data is deleted\nafter the deletion period." as arch
+
+plan -down-> open : owner opens\nthe event
+open -down-> setup
+setup -down-> event
+event -down-> teardown
+teardown -down-> arch : owner archives
+
+note right of open
+  Phase labels (Aufbau, event, Abbau) are derived
+  per shift from its time, never stored.
+  "Open for helpers" does not mean the event is running now.
+end note
+@enduml

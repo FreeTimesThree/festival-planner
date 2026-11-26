@@ -1,0 +1,24 @@
+@startuml
+title Roles
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BackgroundColor #F8F9FA
+  BorderColor #555555
+}
+
+rectangle "Platform admin\nwhole installation\n- keeps the owner allowlist\n- sees no event data" as admin
+rectangle "Owner (creator)\none event\n- creates the event\n- opens, archives, deletes it\n- everything a manager does" as owner #E8F0FE
+rectangle "Manager\none event\n- shifts, stations, numbers\n- adds managers and helpers\n- signs helpers up or removes them\n- sends messages" as manager #FEF3E0
+rectangle "Helper\none event\n- signs up for shift and station\n- changes until the shift starts\n- reads and sends messages" as helper #E6F4EA
+
+admin -down-> owner : puts the address on\nthe allowlist
+owner -down-> manager : adds by email
+manager -down-> helper : adds by email
+
+note right of manager
+  Every manager is also a helper.
+  The owner is always a manager.
+end note
+@enduml
