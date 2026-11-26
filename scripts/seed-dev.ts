@@ -47,8 +47,8 @@ const pool = new pg.Pool({ connectionString, max: 1 })
 try {
   const db = drizzle(pool, { schema })
   // Unique tag so the seed can run repeatedly (person.email is unique).
-  const scenario = await buildFestivalScenario(db, { emailTag: Date.now().toString(36) })
-  console.info(`Seeded event ${scenario.eventId}`)
+  const scenario = await buildFestivalScenario(db, { emailTag: Date.now().toString(36), withAssignments: true })
+  console.info(`Seeded event ${scenario.eventId}: ${scenario.persons.length} persons, ${scenario.stations.length} stations, ${scenario.shifts.length} shifts, ${scenario.assignments} assignments`)
 }
 finally {
   await pool.end()

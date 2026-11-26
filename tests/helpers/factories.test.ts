@@ -5,13 +5,11 @@ import { createTestDb } from './db'
 import {
   createAssignment,
   createEvent,
-  createFloaterStation,
   createMember,
   createMembership,
   createPerson,
-  createSlot,
+  createShift,
   createStation,
-  createStationSlot,
 } from './factories'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -74,82 +72,56 @@ describe('factories return rows', () => {
     expect(rows.find(r => r.personId === manager.id)).toMatchObject({ isManager: true, isOwner: false })
   })
 
-  it('createSlot: UUID id, one hour inside the event window by default, overrides win', async () => {
-    const ev = await createEvent(db)
-    const s = await createSlot(db, { eventId: ev.id })
-    expect(s.id).toMatch(UUID)
-    expect(s.endsAt.getTime() - s.startsAt.getTime()).toBe(60 * 60 * 1000)
-    expect(s.startsAt.getTime()).toBeGreaterThanOrEqual(ev.startsAt.getTime())
-    expect(s.endsAt.getTime()).toBeLessThanOrEqual(ev.endsAt.getTime())
-
-    const custom = await createSlot(db, {
-      eventId: ev.id,
-      name: 'Aufbau',
-      startsAt: new Date('2026-07-10T08:00:00Z'),
-      endsAt: new Date('2026-07-10T09:30:00Z'),
-    })
-    expect(custom).toMatchObject({ name: 'Aufbau' })
-    expect(custom.endsAt.toISOString()).toBe('2026-07-10T09:30:00.000Z')
-  })
-
-  it('createStation: UUID id, kind normal and default name by default, overrides win', async () => {
+  it('createStation: UUID id and distinct default names, overrides win', async () => {
     const ev = await createEvent(db)
     const a = await createStation(db, { eventId: ev.id })
     const b = await createStation(db, { eventId: ev.id })
     expect(a.id).toMatch(UUID)
-    expect(a).toMatchObject({ kind: 'normal' })
     expect(a.name).not.toBe('')
     expect(a.name).not.toBe(b.name)
 
     const named = await createStation(db, { eventId: ev.id, name: 'Kasse', location: 'Zelt 2' })
-    expect(named).toMatchObject({ name: 'Kasse', location: 'Zelt 2', kind: 'normal' })
+    expect(named).toMatchObject({ name: 'Kasse', location: 'Zelt 2' })
   })
 
-  it('createFloaterStation: kind floater and empty name; a second one per event fails', async () => {
+  it('createShift: one hour inside the event window and capacity 2 by default, overrides win', async () => {
     const ev = await createEvent(db)
-    const floater = await createFloaterStation(db, { eventId: ev.id })
-    expect(floater.id).toMatch(UUID)
-    expect(floater).toMatchObject({ kind: 'floater', name: '' })
+    const st = await createStation(db, { eventId: ev.id })
+    const s = await createShift(db, { eventId: ev.id, stationId: st.id })
+    expect(s.id).toMatch(UUID)
+    expect(s.capacity).toBe(2)
+    expect(s.endsAt.getTime() - s.startsAt.getTime()).toBe(60 * 60 * 1000)
+    expect(s.startsAt.getTime()).toBeGreaterThanOrEqual(ev.startsAt.getTime())
+    expect(s.endsAt.getTime()).toBeLessThanOrEqual(ev.endsAt.getTime())
 
-    await expect(createFloaterStation(db, { eventId: ev.id }))
-      .rejects.toMatchObject({ cause: { code: '23505' } })
-
-    // another event may have its own floater
-    const other = await createEvent(db)
-    await expect(createFloaterStation(db, { eventId: other.id })).resolves.toMatchObject({ kind: 'floater' })
+    const custom = await createShift(db, {
+      eventId: ev.id,
+      stationId: st.id,
+      capacity: 5,
+      startsAt: new Date('2026-07-10T08:00:00Z'),
+      endsAt: new Date('2026-07-10T09:30:00Z'),
+    })
+    expect(custom.capacity).toBe(5)
+    expect(custom.endsAt.toISOString()).toBe('2026-07-10T09:30:00.000Z')
   })
 
-  it('createStationSlot: required defaults to 2, overrides win', async () => {
-    const ev = await createEvent(db)
-    const s = await createStation(db, { eventId: ev.id })
-    const sl = await createSlot(db, { eventId: ev.id })
-    const row = await createStationSlot(db, { eventId: ev.id, stationId: s.id, slotId: sl.id })
-    expect(row.required).toBe(2)
-
-    const s2 = await createStation(db, { eventId: ev.id })
-    const row2 = await createStationSlot(db, { eventId: ev.id, stationId: s2.id, slotId: sl.id, required: 5 })
-    expect(row2.required).toBe(5)
-  })
-
-  it('createAssignment: UUID id, overrides are the given references', async () => {
+  it('createAssignment: UUID id, keeps the given references', async () => {
     const ev = await createEvent(db)
     const p = await createMember(db, ev)
-    const s = await createStation(db, { eventId: ev.id })
-    const sl = await createSlot(db, { eventId: ev.id })
-    await createStationSlot(db, { eventId: ev.id, stationId: s.id, slotId: sl.id })
+    const st = await createStation(db, { eventId: ev.id })
+    const sh = await createShift(db, { eventId: ev.id, stationId: st.id })
 
-    const a = await createAssignment(db, { eventId: ev.id, slotId: sl.id, personId: p.id, stationId: s.id })
+    const a = await createAssignment(db, { eventId: ev.id, shiftId: sh.id, personId: p.id })
     expect(a.id).toMatch(UUID)
-    expect(a).toMatchObject({ eventId: ev.id, slotId: sl.id, personId: p.id, stationId: s.id })
+    expect(a).toMatchObject({ eventId: ev.id, shiftId: sh.id, personId: p.id })
   })
 
-  it('a station of another event is not accepted for an assignment (composite key)', async () => {
+  it('a shift of another event is not accepted for an assignment (composite key)', async () => {
     const ev = await createEvent(db)
     const other = await createEvent(db)
     const p = await createMember(db, ev)
-    const foreignStation = await createStation(db, { eventId: other.id })
-    const sl = await createSlot(db, { eventId: ev.id })
-    await expect(createAssignment(db, { eventId: ev.id, slotId: sl.id, personId: p.id, stationId: foreignStation.id }))
+    const foreign = await createShift(db, { eventId: other.id, stationId: (await createStation(db, { eventId: other.id })).id })
+    await expect(createAssignment(db, { eventId: ev.id, shiftId: foreign.id, personId: p.id }))
       .rejects.toMatchObject({ cause: { code: '23503' } })
   })
 

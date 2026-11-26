@@ -1,34 +1,22 @@
-import { mount } from '@vue/test-utils'
-import { ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
-import DayColumns from '~/components/DayColumns.vue'
-import type { SlotDto } from '~/composables/api-types'
-import { buildDays, defaultDayIndex, indexFromScroll, layoutDay, phaseLabelKey, shiftRows, shiftTimes } from '~/utils/day-overview'
+import { describe, expect, it } from 'vitest'
+import type { ShiftDto, StationDto } from '~/composables/api-types'
+import { buildDays, defaultDayIndex, fillStatus, indexFromScroll, layoutDay, layoutStationColumns, phaseLabelKey, shiftEndsOnOtherDay, shiftRows, shiftsOfDay, shiftTimes, toShiftItem } from '~/utils/day-overview'
 
 const ZONE = 'Europe/Berlin'
 const event = { id: 'e1', timezone: ZONE, startsAt: '2026-07-09T22:00:00.000Z', endsAt: '2026-07-12T22:00:00.000Z' } // 10.-12.07.
-const slot = (id: string, start: string, end: string, phase?: SlotDto['phase']): SlotDto => ({ id, name: id, startsAt: start, endsAt: end, phase })
+const shift = (id: string, start: string, end: string, phase: ShiftDto['phase'] = 'event', stationId = 's1'): ShiftDto => ({ id, stationId, startsAt: start, endsAt: end, capacity: 3, count: 0, phase })
+const station = (id: string, name: string): StationDto => ({ id, name, location: null, description: null })
 
-const slots = [
-  slot('a', '2026-07-10T07:00:00.000Z', '2026-07-10T11:00:00.000Z', 'event'),
-  slot('setup', '2026-07-09T08:00:00.000Z', '2026-07-09T10:00:00.000Z', 'setup'),
+const shifts = [
+  shift('a', '2026-07-10T07:00:00.000Z', '2026-07-10T11:00:00.000Z'),
+  shift('setup', '2026-07-09T08:00:00.000Z', '2026-07-09T10:00:00.000Z', 'setup'),
 ]
 
-vi.stubGlobal('useI18n', () => ({ locale: ref('de') }))
-const messages: Record<string, string> = { 'days.addShift': '+ Schicht', 'days.addSetup': '+ Aufbau', 'days.addTeardown': '+ Abbau', 'days.phase.setup': 'Aufbau', 'days.phase.teardown': 'Abbau' }
-const NuxtLink = { props: ['to'], template: '<a :href="to"><slot /></a>' }
-
-function render(selectedIndex: number, data = slots) {
-  return mount(DayColumns, {
-    props: { event, days: buildDays(event, data), selectedIndex },
-    global: { mocks: { $t: (k: string) => messages[k] ?? k }, stubs: { NuxtLink } },
-  })
-}
-
 describe('day overview helpers', () => {
-  const days = buildDays(event, slots)
+  const days = buildDays(event, shifts)
   it('selects today if it is a day, else the first day', () => {
     expect(days.map(d => d.date)).toEqual(['2026-07-09', '2026-07-10', '2026-07-11', '2026-07-12'])
+    expect(days[0]!.shifts.map(s => s.id)).toEqual(['setup'])
     expect(defaultDayIndex(days, new Date('2026-07-11T10:00:00Z'), ZONE)).toBe(2)
     expect(defaultDayIndex(days, new Date('2026-07-10T22:30:00Z'), ZONE)).toBe(2) // already the 11th in Berlin
     expect(defaultDayIndex(days, new Date('2026-08-01T10:00:00Z'), ZONE)).toBe(0)
@@ -40,50 +28,34 @@ describe('day overview helpers', () => {
     expect(phaseLabelKey(undefined)).toBeNull()
   })
   it('shows 24 h times in the event zone, midnight end as 24:00', () => {
-    expect(shiftTimes(slots[0]!, ZONE)).toBe('09:00–13:00')
-    expect(shiftTimes(slot('x', '2026-07-10T22:00:00.000Z', '2026-07-11T22:00:00.000Z'), ZONE)).toBe('00:00–24:00')
+    expect(shiftTimes(shifts[0]!, ZONE)).toBe('09:00–13:00')
+    expect(shiftTimes(shift('x', '2026-07-10T22:00:00.000Z', '2026-07-11T22:00:00.000Z'), ZONE)).toBe('00:00–24:00')
   })
-  it('maps a scroll position to a day index within bounds', () => {
+  it('knows whether a shift ends on another day than it starts', () => {
+    expect(shiftEndsOnOtherDay(shift('x', '2026-07-10T20:00:00.000Z', '2026-07-11T00:00:00.000Z'), ZONE)).toBe(true)
+    expect(shiftEndsOnOtherDay(shift('x', '2026-07-10T20:00:00.000Z', '2026-07-10T22:00:00.000Z'), ZONE)).toBe(false) // ends 24:00
+    expect(shiftEndsOnOtherDay(shifts[0]!, ZONE)).toBe(false)
+  })
+  it('maps a scroll position to a column index within bounds', () => {
     expect(indexFromScroll(0, 400, 4)).toBe(0)
     expect(indexFromScroll(790, 400, 4)).toBe(2)
     expect(indexFromScroll(9999, 400, 4)).toBe(3)
     expect(indexFromScroll(10, 0, 4)).toBe(0)
   })
+  it('lists a shift only on its start day', () => {
+    const night = toShiftItem(shift('n', '2026-07-10T20:00:00.000Z', '2026-07-11T02:00:00.000Z')) // 22:00 to 04:00
+    expect(shiftsOfDay([night], '2026-07-10', ZONE)).toHaveLength(1)
+    expect(shiftsOfDay([night], '2026-07-11', ZONE)).toHaveLength(0)
+  })
 })
 
-describe('DayColumns', () => {
-  it('renders one column per day with "+ Schicht" and the two edge buttons', () => {
-    const w = render(1)
-    expect(w.findAll('[data-test="day"]')).toHaveLength(4)
-    expect(w.findAll('[data-test="add-shift"]')).toHaveLength(4)
-    expect(w.get('[data-test="add-setup"]').text()).toBe('+ Aufbau')
-    expect(w.get('[data-test="add-teardown"]').text()).toBe('+ Abbau')
-  })
-  it('edge buttons ask for the day before the first and after the last day; "+ Schicht" for its own day', async () => {
-    const w = render(1)
-    await w.get('[data-test="add-setup"]').trigger('click')
-    await w.get('[data-test="add-teardown"]').trigger('click')
-    await w.findAll('[data-test="add-shift"]')[2]!.trigger('click')
-    expect(w.emitted('add')).toEqual([['2026-07-08'], ['2026-07-13'], ['2026-07-11']])
-  })
-  it('shows shifts with time, link target and the phase label of setup shifts only', () => {
-    const w = render(1)
-    const shifts = w.findAll('[data-test="shift"]')
-    expect(shifts).toHaveLength(2)
-    const a = w.get('[data-date="2026-07-10"] [data-test="shift"]')
-    expect(a.attributes('href')).toBe('/manager/events/e1/slots/a')
-    expect(a.text()).toContain('09:00–13:00')
-    expect(a.find('[data-test="shift-label"]').exists()).toBe(false)
-    expect(w.get('[data-date="2026-07-09"] [data-test="shift-label"]').text()).toBe('Aufbau')
-    expect(w.get('[data-date="2026-07-09"] [data-test="day-label"]').text()).toBe('Aufbau')
-  })
-  it('has no previous button on the first and no next button on the last day', () => {
-    const first = render(0)
-    expect(first.find('[data-test="previous"]').exists()).toBe(false)
-    expect(first.find('[data-test="next"]').exists()).toBe(true)
-    const last = render(3)
-    expect(last.find('[data-test="next"]').exists()).toBe(false)
-    expect(last.find('[data-test="previous"]').exists()).toBe(true)
+describe('fillStatus', () => {
+  it('has the count as label and the level by fill ratio', () => {
+    expect(fillStatus(0, 3)).toEqual({ label: '0/3', level: 'free' })
+    expect(fillStatus(2, 3)).toEqual({ label: '2/3', level: 'free' })
+    expect(fillStatus(3, 4)).toEqual({ label: '3/4', level: 'almost' })
+    expect(fillStatus(3, 3)).toEqual({ label: '3/3', level: 'full' })
+    expect(fillStatus(4, 3).level).toBe('full')
   })
 })
 
@@ -124,29 +96,44 @@ describe('layoutDay', () => {
   })
 })
 
-describe('DayColumns grid placement', () => {
-  const rows = (w: ReturnType<typeof render>, date: string) => w.findAll(`[data-date="${date}"] [data-test="shift-cell"]`).map(c => (c.element as HTMLElement).style.gridRow)
-  it('starts same-time shifts of two days on the same grid row', () => {
-    const w = render(1, [
-      slot('a', '2026-07-10T07:00:00.000Z', '2026-07-10T11:00:00.000Z'),
-      slot('b', '2026-07-11T07:00:00.000Z', '2026-07-11T09:30:00.000Z'),
-    ])
-    expect(rows(w, '2026-07-10')[0]!.startsWith('37 /')).toBe(true)
-    expect(rows(w, '2026-07-11')[0]!.startsWith('37 /')).toBe(true)
+describe('layoutStationColumns', () => {
+  const stations = [station('s1', 'Zelt'), station('s2', 'bar'), station('s3', 'Kasse')]
+  const item = (id: string, stationId: string, start: string, end: string) => toShiftItem(shift(id, start, end, 'event', stationId))
+  const layout = (list: ReturnType<typeof item>[]) => layoutStationColumns(list, stations, ZONE)
+
+  it('leaves out stations without a shift and orders by name, ignoring case', () => {
+    const r = layout([item('a', 's1', t(9), t(12)), item('b', 's2', t(9), t(12))])
+    expect(r.columns.map(c => c.station.name)).toEqual(['bar', 'Zelt'])
   })
-  it('places overlapping shifts of one day in different columns', () => {
-    const w = render(1, [
-      slot('a', '2026-07-10T07:00:00.000Z', '2026-07-10T11:00:00.000Z'),
-      slot('b', '2026-07-10T08:00:00.000Z', '2026-07-10T09:00:00.000Z'),
-    ])
-    const cols = w.findAll('[data-date="2026-07-10"] [data-test="shift-cell"]').map(c => (c.element as HTMLElement).style.gridColumn)
-    expect(cols[0]).not.toBe(cols[1])
+  it('gives overlapping shifts of one station two lanes, other stations stay without lanes', () => {
+    const r = layout([item('a', 's1', t(9), t(12)), item('b', 's1', t(10), t(13)), item('c', 's2', t(10), t(13))])
+    const zelt = r.columns.find(c => c.station.id === 's1')!
+    const bar = r.columns.find(c => c.station.id === 's2')!
+    expect(zelt.lanes).toBe(2)
+    expect(zelt.items.map(i => i.lane)).toEqual([0, 1])
+    expect(bar.lanes).toBe(1)
+    expect(bar.items[0]).toMatchObject({ lane: 0, laneSpan: 1 })
   })
-  it('ends a shift past midnight on a different line than one ending at 24:00', () => {
-    const w = render(1, [
-      slot('a', t(22), '2026-07-10T22:00:00.000Z'),
-      slot('b', t(22), '2026-07-11T00:00:00.000Z'),
-    ])
-    expect(rows(w, '2026-07-10')).toEqual(['89 / 97', '89 / 98'])
+  it('puts the same start time in the same row across stations', () => {
+    const r = layout([item('a', 's1', t(9), t(12)), item('b', 's2', t(9), t(10))])
+    expect(r.columns.map(c => c.items[0]!.rowStart)).toEqual([36, 36])
+  })
+  it('shares no lane between touching shifts of one station', () => {
+    const r = layout([item('a', 's1', t(9), t(12)), item('b', 's1', t(12), t(14))])
+    expect(r.columns[0]!.lanes).toBe(1)
+  })
+  it('reaches row 97 for a shift 22:00 to 02:00 and flags the extra row', () => {
+    const r = layout([item('a', 's1', t(22), '2026-07-11T00:00:00.000Z')])
+    expect(r.columns[0]!.items[0]).toMatchObject({ rowStart: 88, rowEnd: 97, endsAfterMidnight: true })
+    expect(r.rows).toEqual({ total: 97, afterMidnightUsed: true })
+  })
+  it('stops a 24:00 end at row 96 without the extra row', () => {
+    const r = layout([item('a', 's1', t(22), '2026-07-10T22:00:00.000Z')])
+    expect(r.columns[0]!.items[0]).toMatchObject({ rowEnd: 96, endsAfterMidnight: false })
+    expect(r.rows).toEqual({ total: 96, afterMidnightUsed: false })
+  })
+  it('ignores a shift of an unknown station and handles an empty day', () => {
+    expect(layout([item('a', 'gone', t(9), t(12))]).columns).toEqual([])
+    expect(layout([]).rows).toEqual({ total: 96, afterMidnightUsed: false })
   })
 })

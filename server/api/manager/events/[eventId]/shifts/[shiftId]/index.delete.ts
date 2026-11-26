@@ -1,10 +1,10 @@
 import { setResponseStatus } from 'h3'
-import { deleteSlot } from '#modules/slots'
+import { deleteShift } from '#modules/shifts'
 import { defineManagerHandler } from '../../../../../../utils/handlers'
 import { uuidParam } from '../../../../../../utils/route-params'
 
 export default defineManagerHandler(async (ctx) => {
-  await deleteSlot(ctx.deps, { eventId: ctx.eventId, slotId: uuidParam(ctx.event, 'slotId') })
+  await deleteShift(ctx.deps, { eventId: ctx.eventId, shiftId: uuidParam(ctx.event, 'shiftId') })
   setResponseStatus(ctx.event, 204)
   return null
 })

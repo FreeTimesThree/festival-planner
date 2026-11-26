@@ -14,36 +14,36 @@ afterAll(async () => {
 
 describe('db-capabilities (a): row lock for capacity', () => {
   beforeAll(async () => {
-    await pool.query('DROP TABLE IF EXISTS cap_assignment, cap_station_slot')
-    await pool.query('CREATE TABLE cap_station_slot (id int PRIMARY KEY, required int NOT NULL)')
+    await pool.query('DROP TABLE IF EXISTS cap_assignment, cap_shift')
+    await pool.query('CREATE TABLE cap_shift (id int PRIMARY KEY, capacity int NOT NULL)')
     await pool.query(
-      'CREATE TABLE cap_assignment (id serial PRIMARY KEY, station_slot_id int NOT NULL REFERENCES cap_station_slot(id), person_id int NOT NULL)',
+      'CREATE TABLE cap_assignment (id serial PRIMARY KEY, shift_id int NOT NULL REFERENCES cap_shift(id), person_id int NOT NULL)',
     )
   })
 
   afterAll(async () => {
-    await pool.query('DROP TABLE IF EXISTS cap_assignment, cap_station_slot')
+    await pool.query('DROP TABLE IF EXISTS cap_assignment, cap_shift')
   })
 
-  async function signUp(slotId: number, personId: number): Promise<boolean> {
+  async function signUp(shiftId: number, personId: number): Promise<boolean> {
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
       try {
-        const slot = await client.query<{ required: number }>(
-          'SELECT required FROM cap_station_slot WHERE id = $1 FOR UPDATE',
-          [slotId],
+        const shift = await client.query<{ capacity: number }>(
+          'SELECT capacity FROM cap_shift WHERE id = $1 FOR UPDATE',
+          [shiftId],
         )
         const count = await client.query<{ n: number }>(
-          'SELECT count(*)::int AS n FROM cap_assignment WHERE station_slot_id = $1',
-          [slotId],
+          'SELECT count(*)::int AS n FROM cap_assignment WHERE shift_id = $1',
+          [shiftId],
         )
-        if (count.rows[0]!.n >= slot.rows[0]!.required) {
+        if (count.rows[0]!.n >= shift.rows[0]!.capacity) {
           await client.query('ROLLBACK')
           return false
         }
-        await client.query('INSERT INTO cap_assignment (station_slot_id, person_id) VALUES ($1, $2)', [
-          slotId,
+        await client.query('INSERT INTO cap_assignment (shift_id, person_id) VALUES ($1, $2)', [
+          shiftId,
           personId,
         ])
         await client.query('COMMIT')
@@ -59,8 +59,8 @@ describe('db-capabilities (a): row lock for capacity', () => {
     }
   }
 
-  it('lets exactly `required` of 10 parallel sign-ups succeed', async () => {
-    await pool.query('INSERT INTO cap_station_slot (id, required) VALUES (1, 3)')
+  it('lets exactly `capacity` of 10 parallel sign-ups succeed', async () => {
+    await pool.query('INSERT INTO cap_shift (id, capacity) VALUES (1, 3)')
     const results = await Promise.all(Array.from({ length: 10 }, (_, i) => signUp(1, i + 1)))
     expect(results.filter(Boolean)).toHaveLength(3)
     expect(results.filter(r => !r)).toHaveLength(7)
@@ -71,8 +71,8 @@ describe('db-capabilities (a): row lock for capacity', () => {
 
 describe('db-capabilities (b): exclusion constraint', () => {
   beforeAll(async () => {
-    await pool.query('DROP TABLE IF EXISTS cap_person_slot')
-    await pool.query(`CREATE TABLE cap_person_slot (
+    await pool.query('DROP TABLE IF EXISTS cap_person_shift')
+    await pool.query(`CREATE TABLE cap_person_shift (
       id serial PRIMARY KEY,
       person_id int NOT NULL,
       time_range tstzrange NOT NULL,
@@ -81,11 +81,11 @@ describe('db-capabilities (b): exclusion constraint', () => {
   })
 
   afterAll(async () => {
-    await pool.query('DROP TABLE IF EXISTS cap_person_slot')
+    await pool.query('DROP TABLE IF EXISTS cap_person_shift')
   })
 
   const insert = (client: pg.Pool | pg.PoolClient, person: number, from: string, to: string) =>
-    client.query('INSERT INTO cap_person_slot (person_id, time_range) VALUES ($1, tstzrange($2, $3, \'[)\'))', [
+    client.query('INSERT INTO cap_person_shift (person_id, time_range) VALUES ($1, tstzrange($2, $3, \'[)\'))', [
       person,
       `2026-06-01T${from}:00Z`,
       `2026-06-01T${to}:00Z`,

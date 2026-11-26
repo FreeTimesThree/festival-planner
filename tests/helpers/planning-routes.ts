@@ -3,15 +3,10 @@ import type { Router } from 'h3'
 import { createEvent, createMember, createPerson } from './factories'
 import type { createHttpHarness } from './http'
 import type { createTestDb } from './db'
-import slotsGet from '../../server/api/manager/events/[eventId]/slots/index.get'
-import slotsPost from '../../server/api/manager/events/[eventId]/slots/index.post'
-import slotPatch from '../../server/api/manager/events/[eventId]/slots/[slotId]/index.patch'
-import slotDelete from '../../server/api/manager/events/[eventId]/slots/[slotId]/index.delete'
-import slotCopy from '../../server/api/manager/events/[eventId]/slots/[slotId]/copy.post'
-import slotStationsGet from '../../server/api/manager/events/[eventId]/slots/[slotId]/stations/index.get'
-import slotStationsPost from '../../server/api/manager/events/[eventId]/slots/[slotId]/stations/index.post'
-import slotStationPut from '../../server/api/manager/events/[eventId]/slots/[slotId]/stations/[stationId]/index.put'
-import slotStationDelete from '../../server/api/manager/events/[eventId]/slots/[slotId]/stations/[stationId]/index.delete'
+import shiftsGet from '../../server/api/manager/events/[eventId]/shifts/index.get'
+import shiftsPost from '../../server/api/manager/events/[eventId]/shifts/index.post'
+import shiftPatch from '../../server/api/manager/events/[eventId]/shifts/[shiftId]/index.patch'
+import shiftDelete from '../../server/api/manager/events/[eventId]/shifts/[shiftId]/index.delete'
 import stationsGet from '../../server/api/manager/events/[eventId]/stations/index.get'
 import stationsPost from '../../server/api/manager/events/[eventId]/stations/index.post'
 import stationPatch from '../../server/api/manager/events/[eventId]/stations/[stationId]/index.patch'
@@ -25,15 +20,10 @@ export const FOREIGN = { origin: 'https://evil.example' }
 
 export function planningRoutes(router: Router) {
   const base = '/api/manager/events/:eventId'
-  router.get(`${base}/slots`, slotsGet)
-  router.post(`${base}/slots`, slotsPost)
-  router.patch(`${base}/slots/:slotId`, slotPatch)
-  router.delete(`${base}/slots/:slotId`, slotDelete)
-  router.post(`${base}/slots/:slotId/copy`, slotCopy)
-  router.get(`${base}/slots/:slotId/stations`, slotStationsGet)
-  router.post(`${base}/slots/:slotId/stations`, slotStationsPost)
-  router.put(`${base}/slots/:slotId/stations/:stationId`, slotStationPut)
-  router.delete(`${base}/slots/:slotId/stations/:stationId`, slotStationDelete)
+  router.get(`${base}/shifts`, shiftsGet)
+  router.post(`${base}/shifts`, shiftsPost)
+  router.patch(`${base}/shifts/:shiftId`, shiftPatch)
+  router.delete(`${base}/shifts/:shiftId`, shiftDelete)
   router.get(`${base}/stations`, stationsGet)
   router.post(`${base}/stations`, stationsPost)
   router.patch(`${base}/stations/:stationId`, stationPatch)

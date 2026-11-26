@@ -9,9 +9,11 @@ export const assignmentAction = pgEnum('assignment_action', objectValues(ASSIGNM
 export const assignmentLog = pgTable('assignment_log', {
   id: uuid('id').primaryKey().default(sql`uuidv7()`),
   eventId: uuid('event_id').notNull().references(() => event.id, { onDelete: 'cascade' }),
-  // slot_id, person_id, station_id, previous_station_id and author_id are historical references
-  // without foreign keys: slots and stations can be deleted later, the history must stay.
-  slotId: uuid('slot_id').notNull(),
+  // shift_id, previous_shift_id, person_id, station_id, previous_station_id and author_id are historical
+  // references without foreign keys: shifts and stations can be deleted later, the history must stay.
+  shiftId: uuid('shift_id').notNull(),
+  // the shift before a move, null otherwise
+  previousShiftId: uuid('previous_shift_id'),
   personId: uuid('person_id').notNull(),
   // the station after the action, null for a withdrawal
   stationId: uuid('station_id'),
@@ -20,6 +22,6 @@ export const assignmentLog = pgTable('assignment_log', {
   authorId: uuid('author_id').notNull(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [
-  index('assignment_log_event_id_slot_id_idx').on(t.eventId, t.slotId),
+  index('assignment_log_event_id_shift_id_idx').on(t.eventId, t.shiftId),
   index('assignment_log_event_id_person_id_idx').on(t.eventId, t.personId),
 ])

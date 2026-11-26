@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { event, station } from '../../server/database/schema'
+import { event, shift, station } from '../../server/database/schema'
 import { EVENT_STATUS } from '#shared/domain'
 import { createTestDb } from '../helpers/db'
-import { createAssignment, createFloaterStation, createSlot, createStation, createStationSlot } from '../helpers/factories'
+import { createAssignment, createShift, createStation } from '../helpers/factories'
 import { createHttpHarness } from '../helpers/http'
 import { FOREIGN, planningRoutes, planningWorld, unknownId, WRITE } from '../helpers/planning-routes'
 
@@ -53,17 +53,17 @@ describe('station routes: permission matrix', () => {
 })
 
 describe('station routes: list, create, update, delete', () => {
-  it('lists the stations of the event only, including the floater', async () => {
+  it('lists the stations of the event only', async () => {
     const w = await world()
     await createStation(db, { eventId: w.ev.id, name: 'Bar', location: 'Hall' })
-    await createFloaterStation(db, { eventId: w.ev.id })
+    await createStation(db, { eventId: w.ev.id, name: 'Info' })
     await createStation(db, { eventId: w.otherEvent.id, name: 'Foreign' })
     const res = await h.request('GET', stations(w.ev.id), { cookie: w.managerToken })
     expect(res.status).toBe(200)
     const list = res.body as Record<string, unknown>[]
-    expect(list.map(s => s.kind).sort()).toEqual(['floater', 'normal'])
-    expect(list.find(s => s.kind === 'normal')).toMatchObject({ name: 'Bar', location: 'Hall', description: null })
-    expect(Object.keys(list[0]!).sort()).toEqual(['description', 'id', 'kind', 'location', 'name'])
+    expect(list.map(x => x.name).sort()).toEqual(['Bar', 'Info'])
+    expect(list.find(x => x.name === 'Bar')).toMatchObject({ location: 'Hall', description: null })
+    expect(Object.keys(list[0]!).sort()).toEqual(['description', 'id', 'location', 'name'])
   })
 
   it('creates (201), updates partly, clears the location with an empty string, deletes (204)', async () => {
@@ -71,7 +71,8 @@ describe('station routes: list, create, update, delete', () => {
     const c = { cookie: w.managerToken, headers: WRITE }
     const created = await h.request('POST', stations(w.ev.id), { ...c, body: { name: ' Bar ', location: 'Hall', description: 'Drinks' } })
     expect(created.status).toBe(201)
-    expect(created.body).toMatchObject({ name: 'Bar', location: 'Hall', description: 'Drinks', kind: 'normal' })
+    expect(created.body).toMatchObject({ name: 'Bar', location: 'Hall', description: 'Drinks' })
+    expect(Object.keys(created.body as object).sort()).toEqual(['description', 'id', 'location', 'name'])
     const { id } = created.body as { id: string }
     const patched = await h.request('PATCH', stationPath(w.ev.id, id), { ...c, body: { name: 'Bar 2', location: '' } })
     expect(patched.status).toBe(200)
@@ -103,33 +104,29 @@ describe('station routes: list, create, update, delete', () => {
     const res = await h.request('PATCH', stationPath(w.ev.id, st.id), { cookie: w.managerToken, headers: WRITE, body })
     expect(res.status).toBe(400)
     expect(res.body).toMatchObject({ code: 'validation_error' })
-    expect((await stationRows(w.ev.id))[0]).toMatchObject({ name: 'Bar', kind: 'normal' })
+    expect((await stationRows(w.ev.id))[0]).toMatchObject({ name: 'Bar' })
   })
 
-  it('refuses deleting a station with assignments (409) and keeps it', async () => {
+  it('refuses deleting a station with sign-ups (409 with count) and keeps it and its shifts', async () => {
     const w = await world()
-    const s = await createSlot(db, { eventId: w.ev.id })
     const st = await createStation(db, { eventId: w.ev.id })
-    await createStationSlot(db, { eventId: w.ev.id, stationId: st.id, slotId: s.id })
-    await createAssignment(db, { eventId: w.ev.id, slotId: s.id, personId: w.helper.id, stationId: st.id })
+    const sh = await createShift(db, { eventId: w.ev.id, stationId: st.id })
+    await createAssignment(db, { eventId: w.ev.id, shiftId: sh.id, personId: w.helper.id })
     const res = await h.request('DELETE', stationPath(w.ev.id, st.id), { cookie: w.managerToken, headers: WRITE })
     expect(res.status).toBe(409)
-    expect(res.body).toEqual({ code: 'station_has_assignments' })
+    expect(res.body).toEqual({ code: 'station_has_assignments', count: 1 })
     expect(await stationRows(w.ev.id)).toHaveLength(1)
+    expect(await db.select().from(shift).where(eq(shift.eventId, w.ev.id))).toHaveLength(1)
   })
 
-  it('protects the floater from update and delete (409)', async () => {
+  it('deletes a station without sign-ups together with its shifts (204)', async () => {
     const w = await world()
-    const fl = await createFloaterStation(db, { eventId: w.ev.id })
-    const c = { cookie: w.managerToken, headers: WRITE }
-    for (const r of [
-      await h.request('PATCH', stationPath(w.ev.id, fl.id), { ...c, body: { name: 'Renamed' } }),
-      await h.request('DELETE', stationPath(w.ev.id, fl.id), c),
-    ]) {
-      expect(r.status).toBe(409)
-      expect(r.body).toEqual({ code: 'floater_station_protected' })
-    }
-    expect((await stationRows(w.ev.id))[0]).toMatchObject({ id: fl.id, name: '' })
+    const st = await createStation(db, { eventId: w.ev.id })
+    await createShift(db, { eventId: w.ev.id, stationId: st.id })
+    const res = await h.request('DELETE', stationPath(w.ev.id, st.id), { cookie: w.managerToken, headers: WRITE })
+    expect(res.status).toBe(204)
+    expect(await stationRows(w.ev.id)).toHaveLength(0)
+    expect(await db.select().from(shift).where(eq(shift.eventId, w.ev.id))).toHaveLength(0)
   })
 
   it('refuses writes on an archived event (409) but still lists', async () => {

@@ -1,28 +1,20 @@
-import { and, asc, count, eq, gt, lt, ne, or, sql } from 'drizzle-orm'
-import type { SQL } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, lt, ne } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
-import { assignment, assignmentLog, membership, person, slot, station, stationSlot } from '../../../database/schema'
-import { STATION_KIND } from '#shared/domain'
-import type { TimeRange } from '#shared/time'
+import { assignment, assignmentLog, membership, person, shift, station } from '../../../database/schema'
+import { rangesOverlap, type TimeRange } from '#shared/time'
 
 export type AssignmentRow = typeof assignment.$inferSelect
 export type AssignmentLogEntry = typeof assignmentLog.$inferInsert
-export type SlotRow = typeof slot.$inferSelect
-export type StationRow = typeof station.$inferSelect
+export type ShiftRow = typeof shift.$inferSelect
 export type MembershipRow = typeof membership.$inferSelect
-
-export interface StationSlotKey { stationId: string, slotId: string }
-export interface LockedStationSlot { eventId: string, stationId: string, slotId: string, required: number }
 
 export interface OverlappingAssignment {
   assignmentId: string
-  slotId: string
-  slotName: string
+  shiftId: string
   startsAt: Date
   endsAt: Date
   stationId: string
   stationName: string
-  stationKind: StationRow['kind']
 }
 
 /** Serializes all changes of one person: `SELECT id FROM person WHERE id = $1 FOR UPDATE`. */
@@ -31,26 +23,19 @@ export async function lockPerson(tx: DbOrTx, personId: string): Promise<void> {
 }
 
 /**
- * Locks the `station_slot` rows in ascending (station_id, slot_id) order (deadlock-free).
- * Floater stations have no rows and are ignored (detected through `station.kind`).
+ * Locks the given shift rows of the event `FOR NO KEY UPDATE` in ascending id order (deadlock-free) and
+ * returns them in that order; unknown ids are missing. The mode conflicts with itself (sign-ups on one shift
+ * serialize, so the count stays exact until commit) and with the `FOR UPDATE` of the shifts module, but not
+ * with `FOR KEY SHARE` (the earlier read of `getShift`, and the FK check of the assignment insert).
  */
-export async function lockStationSlots(tx: DbOrTx, keys: StationSlotKey[]): Promise<LockedStationSlot[]> {
-  if (keys.length === 0) {
+export async function lockShifts(tx: DbOrTx, eventId: string, shiftIds: readonly string[]): Promise<ShiftRow[]> {
+  if (shiftIds.length === 0) {
     return []
   }
-  const wanted = or(...keys.map(k => and(eq(stationSlot.stationId, k.stationId), eq(stationSlot.slotId, k.slotId)))) as SQL
-  return tx
-    .select({
-      eventId: stationSlot.eventId,
-      stationId: stationSlot.stationId,
-      slotId: stationSlot.slotId,
-      required: stationSlot.required,
-    })
-    .from(stationSlot)
-    .innerJoin(station, and(eq(station.eventId, stationSlot.eventId), eq(station.id, stationSlot.stationId)))
-    .where(and(wanted, ne(station.kind, STATION_KIND.FLOATER)))
-    .orderBy(asc(stationSlot.stationId), asc(stationSlot.slotId))
-    .for('update', { of: stationSlot })
+  return tx.select().from(shift)
+    .where(and(eq(shift.eventId, eventId), inArray(shift.id, [...new Set(shiftIds)])))
+    .orderBy(asc(shift.id))
+    .for('no key update')
 }
 
 export async function getMembership(tx: DbOrTx, eventId: string, personId: string): Promise<MembershipRow | null> {
@@ -60,84 +45,85 @@ export async function getMembership(tx: DbOrTx, eventId: string, personId: strin
 }
 
 /**
- * Reads the slot. With `lock: 'share'` the row is read `FOR SHARE`: it conflicts with the `FOR UPDATE` of
- * `updateSlot`/`deleteSlot` (slots module), so a time change and a sign-up serialize, and a statement that
- * waited re-reads the committed newest row (READ COMMITTED). Several share locks do not block each other.
+ * Reads the shift of the event. With `lock: 'key share'` the row is read `FOR KEY SHARE`: it conflicts only
+ * with the `FOR UPDATE` of `updateShift`/`deleteShift` (shifts module), so a time or capacity change and an
+ * assignment change serialize, and a statement that waited re-reads the committed newest row (READ COMMITTED).
+ * Key-share locks block neither each other nor the later `FOR NO KEY UPDATE` of `lockShifts`.
  */
-export async function getSlot(
+export async function getShift(
   tx: DbOrTx,
   eventId: string,
-  slotId: string,
-  options: { lock?: 'share' } = {},
-): Promise<SlotRow | null> {
-  const query = tx.select().from(slot).where(and(eq(slot.eventId, eventId), eq(slot.id, slotId)))
-  const [row] = options.lock === 'share' ? await query.for('share') : await query
+  shiftId: string,
+  options: { lock?: 'key share' } = {},
+): Promise<ShiftRow | null> {
+  const query = tx.select().from(shift).where(and(eq(shift.eventId, eventId), eq(shift.id, shiftId)))
+  const [row] = options.lock ? await query.for(options.lock) : await query
   return row ?? null
 }
 
-export async function getStation(tx: DbOrTx, eventId: string, stationId: string): Promise<StationRow | null> {
-  const [row] = await tx.select().from(station).where(and(eq(station.eventId, eventId), eq(station.id, stationId)))
-  return row ?? null
-}
-
-export async function findAssignmentOfPersonInSlot(
+export async function findAssignmentOfPersonInShift(
   tx: DbOrTx,
   eventId: string,
   personId: string,
-  slotId: string,
+  shiftId: string,
 ): Promise<AssignmentRow | null> {
   const [row] = await tx.select().from(assignment).where(and(
     eq(assignment.eventId, eventId),
     eq(assignment.personId, personId),
-    eq(assignment.slotId, slotId),
+    eq(assignment.shiftId, shiftId),
   ))
   return row ?? null
 }
 
-/** The person's assignments whose slot overlaps the half-open range, ordered by slot start. */
+/**
+ * The person's assignments whose shift overlaps the half-open range (touching ends do not overlap),
+ * ordered by shift start.
+ *
+ * All shifts of the person in the event are read `FOR KEY SHARE` and filtered here, not in SQL: a time change
+ * of one of them (shifts module, `FOR UPDATE`) then either waits for our commit and sees our new assignment in
+ * its own conflict check, or we wait for it and filter its new times. A SQL time filter would skip (and not
+ * lock) a shift that is just being moved into the range.
+ */
 export async function findOverlappingAssignments(
   tx: DbOrTx,
   eventId: string,
   personId: string,
   range: TimeRange,
-  options: { excludeSlotId?: string } = {},
+  options: { excludeShiftId?: string } = {},
 ): Promise<OverlappingAssignment[]> {
-  return tx
+  const rows = await tx
     .select({
       assignmentId: assignment.id,
-      slotId: slot.id,
-      slotName: slot.name,
-      startsAt: slot.startsAt,
-      endsAt: slot.endsAt,
+      shiftId: shift.id,
+      startsAt: shift.startsAt,
+      endsAt: shift.endsAt,
       stationId: station.id,
       stationName: station.name,
-      stationKind: station.kind,
     })
     .from(assignment)
-    .innerJoin(slot, and(eq(slot.eventId, assignment.eventId), eq(slot.id, assignment.slotId)))
-    .innerJoin(station, and(eq(station.eventId, assignment.eventId), eq(station.id, assignment.stationId)))
+    .innerJoin(shift, and(eq(shift.eventId, assignment.eventId), eq(shift.id, assignment.shiftId)))
+    .innerJoin(station, and(eq(station.eventId, shift.eventId), eq(station.id, shift.stationId)))
     .where(and(
       eq(assignment.eventId, eventId),
       eq(assignment.personId, personId),
-      lt(slot.startsAt, range.endsAt),
-      gt(slot.endsAt, range.startsAt),
-      options.excludeSlotId ? ne(slot.id, options.excludeSlotId) : undefined,
+      options.excludeShiftId ? ne(assignment.shiftId, options.excludeShiftId) : undefined,
     ))
-    .orderBy(asc(slot.startsAt), asc(slot.id))
+    .orderBy(asc(shift.id))
+    .for('key share', { of: shift })
+  return rows
+    .filter(r => rangesOverlap(range, r))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.shiftId.localeCompare(b.shiftId))
 }
 
-export async function countForStationSlot(tx: DbOrTx, eventId: string, stationId: string, slotId: string): Promise<number> {
-  const [row] = await tx.select({ n: count() }).from(assignment).where(and(
-    eq(assignment.eventId, eventId),
-    eq(assignment.stationId, stationId),
-    eq(assignment.slotId, slotId),
-  ))
+export async function countForShift(tx: DbOrTx, eventId: string, shiftId: string): Promise<number> {
+  const [row] = await tx.select({ n: count() }).from(assignment)
+    .where(and(eq(assignment.eventId, eventId), eq(assignment.shiftId, shiftId)))
   return row?.n ?? 0
 }
 
 export async function insertAssignment(
   tx: DbOrTx,
-  values: Pick<typeof assignment.$inferInsert, 'eventId' | 'slotId' | 'personId' | 'stationId'>,
+  values: Pick<typeof assignment.$inferInsert, 'eventId' | 'shiftId' | 'personId'>,
 ): Promise<AssignmentRow> {
   const [row] = await tx.insert(assignment).values(values).returning()
   if (!row) {
@@ -146,13 +132,13 @@ export async function insertAssignment(
   return row
 }
 
-export async function updateAssignmentStation(
+export async function updateAssignmentShift(
   tx: DbOrTx,
   eventId: string,
   assignmentId: string,
-  stationId: string,
+  shiftId: string,
 ): Promise<AssignmentRow | null> {
-  const [row] = await tx.update(assignment).set({ stationId })
+  const [row] = await tx.update(assignment).set({ shiftId })
     .where(and(eq(assignment.eventId, eventId), eq(assignment.id, assignmentId)))
     .returning()
   return row ?? null
@@ -174,56 +160,109 @@ export async function insertLog(tx: DbOrTx, entry: AssignmentLogEntry): Promise<
   return row
 }
 
-export async function countForSlot(tx: DbOrTx, slotId: string): Promise<number> {
-  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.slotId, slotId))
-  return row?.n ?? 0
-}
-
 export async function countForEvent(tx: DbOrTx, eventId: string): Promise<number> {
   const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, eventId))
   return row?.n ?? 0
 }
 
 export async function countForStation(tx: DbOrTx, stationId: string): Promise<number> {
-  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.stationId, stationId))
-  return row?.n ?? 0
-}
-
-export async function countForStationSlotById(tx: DbOrTx, stationId: string, slotId: string): Promise<number> {
   const [row] = await tx.select({ n: count() }).from(assignment)
-    .where(and(eq(assignment.stationId, stationId), eq(assignment.slotId, slotId)))
+    .innerJoin(shift, and(eq(shift.eventId, assignment.eventId), eq(shift.id, assignment.shiftId)))
+    .where(eq(shift.stationId, stationId))
   return row?.n ?? 0
 }
 
-/** For every person assigned in `slotId`: their other assignments overlapping the given range. */
-export async function findConflictsForRange(
+/** Assignment count per shift of the event (shifts without assignments are missing). */
+export async function countByShift(tx: DbOrTx, eventId: string): Promise<Map<string, number>> {
+  const rows = await tx.select({ shiftId: assignment.shiftId, n: count() })
+    .from(assignment)
+    .where(eq(assignment.eventId, eventId))
+    .groupBy(assignment.shiftId)
+  return new Map(rows.map(r => [r.shiftId, r.n]))
+}
+
+export interface ShiftAssignmentRow { assignmentId: string, personId: string, createdAt: Date }
+
+/** The assignments of one shift, oldest first. */
+export async function listForShift(tx: DbOrTx, eventId: string, shiftId: string): Promise<ShiftAssignmentRow[]> {
+  return tx.select({ assignmentId: assignment.id, personId: assignment.personId, createdAt: assignment.createdAt })
+    .from(assignment)
+    .where(and(eq(assignment.eventId, eventId), eq(assignment.shiftId, shiftId)))
+    .orderBy(asc(assignment.createdAt), asc(assignment.id))
+}
+
+export interface PersonAssignmentRow {
+  assignmentId: string
+  shiftId: string
+  stationId: string
+  stationName: string
+  startsAt: Date
+  endsAt: Date
+  createdAt: Date
+}
+
+/** The assignments of one person in an event with shift times and station, ordered by shift start. */
+export async function listForPerson(tx: DbOrTx, eventId: string, personId: string): Promise<PersonAssignmentRow[]> {
+  return tx.select({
+    assignmentId: assignment.id,
+    shiftId: shift.id,
+    stationId: station.id,
+    stationName: station.name,
+    startsAt: shift.startsAt,
+    endsAt: shift.endsAt,
+    createdAt: assignment.createdAt,
+  })
+    .from(assignment)
+    .innerJoin(shift, and(eq(shift.eventId, assignment.eventId), eq(shift.id, assignment.shiftId)))
+    .innerJoin(station, and(eq(station.eventId, shift.eventId), eq(station.id, shift.stationId)))
+    .where(and(eq(assignment.eventId, eventId), eq(assignment.personId, personId)))
+    .orderBy(asc(shift.startsAt), asc(shift.id))
+}
+
+/** Another shift of a helper who is signed up for the changed shift. */
+export interface ShiftTimeChangeConflict {
+  personId: string
+  conflict: { shiftId: string, stationId: string, stationName: string, startsAt: Date, endsAt: Date }
+}
+
+/**
+ * Other shifts of helpers signed up for `shiftId` that would overlap the new time range
+ * (half-open ranges: touching shifts do not overlap).
+ */
+export async function findConflictsForShiftTimeChange(
   tx: DbOrTx,
   eventId: string,
-  slotId: string,
-  range: TimeRange,
-): Promise<Array<{ personId: string } & OverlappingAssignment>> {
-  const own = sql`${assignment.personId} IN (SELECT person_id FROM assignment WHERE event_id = ${eventId} AND slot_id = ${slotId})`
-  return tx
-    .select({
-      personId: assignment.personId,
-      assignmentId: assignment.id,
-      slotId: slot.id,
-      slotName: slot.name,
-      startsAt: slot.startsAt,
-      endsAt: slot.endsAt,
-      stationId: station.id,
-      stationName: station.name,
-      stationKind: station.kind,
-    })
+  shiftId: string,
+  newStartsAt: Date,
+  newEndsAt: Date,
+): Promise<ShiftTimeChangeConflict[]> {
+  const people = tx.select({ personId: assignment.personId }).from(assignment).where(eq(assignment.shiftId, shiftId))
+  const rows = await tx.select({
+    personId: assignment.personId,
+    shiftId: shift.id,
+    stationId: shift.stationId,
+    stationName: station.name,
+    startsAt: shift.startsAt,
+    endsAt: shift.endsAt,
+  })
     .from(assignment)
-    .innerJoin(slot, and(eq(slot.eventId, assignment.eventId), eq(slot.id, assignment.slotId)))
-    .innerJoin(station, and(eq(station.eventId, assignment.eventId), eq(station.id, assignment.stationId)))
+    .innerJoin(shift, eq(shift.id, assignment.shiftId))
+    .innerJoin(station, eq(station.id, shift.stationId))
     .where(and(
       eq(assignment.eventId, eventId),
-      own,
-      ne(assignment.slotId, slotId),
-      lt(slot.startsAt, range.endsAt),
-      gt(slot.endsAt, range.startsAt),
+      ne(assignment.shiftId, shiftId),
+      inArray(assignment.personId, people),
+      lt(shift.startsAt, newEndsAt),
+      gt(shift.endsAt, newStartsAt),
     ))
-    .orderBy(asc(assignment.personId), asc(slot.startsAt), asc(slot.id))
+  return rows.map(r => ({
+    personId: r.personId,
+    conflict: { shiftId: r.shiftId, stationId: r.stationId, stationName: r.stationName, startsAt: r.startsAt, endsAt: r.endsAt },
+  }))
+}
+
+/** Number of assignments of a shift, by shift id alone (the id is unique across events). */
+export async function countForShiftId(tx: DbOrTx, shiftId: string): Promise<number> {
+  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.shiftId, shiftId))
+  return row?.n ?? 0
 }

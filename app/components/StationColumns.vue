@@ -1,0 +1,280 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { StationDto } from '~/composables/api-types'
+import { fillPercent, fillStatus, layoutStationColumns, phaseLabelKey, shiftEndDateHint, shiftTimes, type ShiftItem } from '~/utils/day-overview'
+import type { ShiftDay } from '~/utils/group-shifts-by-day'
+
+// One day: a column per station with a shift that day, time runs down in one shared quarter-hour grid (equal times share a row).
+// Phone: one station column per track width (CSS scroll-snap); desktop (64rem): columns side by side. The page owns data and dialog.
+const props = defineProps<{
+  event: { id: string, timezone: string }
+  day: ShiftDay<ShiftItem>
+  stations: StationDto[]
+}>()
+const emit = defineEmits<{ add: [day: string, stationId?: string], edit: [shiftId: string] }>()
+
+const layout = computed(() => layoutStationColumns(props.day.shifts, props.stations, props.event.timezone))
+// Grid lines: row 1 is the header, then the quarter-hour rows, then the footer. Inside a column's list (a subgrid over the
+// quarter-hour rows) the lines start at 1, so a shift at row index i starts at line i + 1.
+const footerRow = computed(() => layout.value.rows.total + 2)
+const rowTemplate = computed(() => `auto repeat(${layout.value.rows.total}, auto) auto`)
+</script>
+
+<template>
+  <div
+    v-if="layout.columns.length === 0"
+    class="empty"
+    data-test="empty"
+  >
+    <p>{{ $t('days.emptyDay') }}</p>
+    <button
+      type="button"
+      class="add"
+      data-test="add-shift-empty"
+      @click="emit('add', day.date)"
+    >
+      {{ $t('days.addShift') }}
+    </button>
+  </div>
+  <div
+    v-else
+    class="track"
+    data-test="track"
+    :style="{ '--stations': layout.columns.length, 'gridTemplateRows': rowTemplate }"
+  >
+    <section
+      v-for="column in layout.columns"
+      :key="column.station.id"
+      class="station"
+      data-test="station"
+      :data-station="column.station.id"
+      :aria-label="column.station.name"
+      :style="{ gridTemplateColumns: `repeat(${column.lanes}, minmax(0, 1fr))` }"
+    >
+      <h3 class="station-name h4">
+        {{ column.station.name }}
+      </h3>
+      <ul
+        class="shifts"
+        :style="{ gridRow: `2 / ${footerRow}` }"
+      >
+        <li
+          v-for="{ shift, rowStart, rowEnd, lane, laneSpan } in column.items"
+          :key="shift.id"
+          class="shift-cell"
+          data-test="shift-cell"
+          :style="{ gridRow: `${rowStart + 1} / ${rowEnd + 1}`, gridColumn: `${lane + 1} / span ${laneSpan}` }"
+        >
+          <button
+            type="button"
+            class="shift"
+            :class="`level-${fillStatus(shift.count, shift.capacity).level}`"
+            data-test="shift"
+            @click="emit('edit', shift.id)"
+          >
+            <span class="shift-time">
+              {{ shiftTimes(shift.source, event.timezone) }}
+              <span
+                v-if="shiftEndDateHint(shift.source, event.timezone)"
+                class="text-sm text-muted"
+                data-test="shift-end-date"
+              >{{ $t('days.endsOn', { date: shiftEndDateHint(shift.source, event.timezone) }) }}</span>
+            </span>
+            <span
+              class="fill"
+              :title="$t('days.fillTitle', { count: shift.count, capacity: shift.capacity })"
+              :aria-label="$t('days.fillTitle', { count: shift.count, capacity: shift.capacity })"
+            >
+              <span data-test="fill">{{ fillStatus(shift.count, shift.capacity).label }}</span>
+              <span
+                v-if="fillStatus(shift.count, shift.capacity).level === 'full'"
+                class="full"
+                data-test="full"
+              >{{ $t('days.full') }}</span>
+            </span>
+            <span
+              class="bar"
+              aria-hidden="true"
+            ><span
+              class="bar-fill"
+              :style="{ width: `${fillPercent(shift.count, shift.capacity)}%` }"
+            /></span>
+            <span
+              v-if="phaseLabelKey(shift.phase)"
+              class="label"
+              data-test="shift-label"
+            >{{ $t(`days.phase.${phaseLabelKey(shift.phase)}`) }}</span>
+          </button>
+        </li>
+      </ul>
+      <button
+        type="button"
+        class="add station-add"
+        data-test="add-shift"
+        :style="{ gridRow: footerRow }"
+        @click="emit('add', day.date, column.station.id)"
+      >
+        {{ $t('days.addShift') }}
+      </button>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+}
+
+.track {
+  /* One grid for all stations: header row, quarter-hour rows (empty ones collapse), footer row (rows set inline). */
+  display: grid;
+  grid-template-columns: repeat(var(--stations), 100%);
+  align-content: start;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+/* Each station is a subgrid over the shared rows; its columns are its lanes. */
+.station {
+  grid-row: 1 / -1;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: grid;
+  grid-template-rows: subgrid;
+  column-gap: var(--spacing-sm);
+  padding: 0 var(--spacing-sm);
+  box-sizing: border-box;
+}
+
+.station-name {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding-bottom: var(--spacing-sm);
+  background: var(--color-bg);
+}
+
+.station-add {
+  grid-column: 1 / -1;
+  margin-top: var(--spacing-sm);
+}
+
+.add {
+  min-height: var(--tap-target);
+  padding: 0 var(--spacing-md);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-primary-strong);
+  cursor: pointer;
+}
+
+.shifts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: subgrid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shift-cell {
+  display: flex;
+  min-width: 0;
+  margin-block: calc(var(--spacing-xs) / 2);
+}
+
+.shift {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-xs);
+  min-height: var(--tap-target);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.shift-time {
+  font-weight: 600;
+}
+
+.fill {
+  display: flex;
+  gap: var(--spacing-xs);
+  font-size: var(--text-sm);
+}
+
+.full {
+  font-weight: 600;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  height: 0.25rem;
+  border-radius: var(--radius);
+  background: var(--color-border-soft);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+
+.level-almost .bar-fill {
+  background: var(--color-accent);
+}
+
+.level-full .bar-fill {
+  background: var(--color-danger);
+}
+
+.level-full .full {
+  color: var(--color-danger);
+}
+
+.label {
+  padding: 0 var(--spacing-sm);
+  border-radius: var(--radius);
+  background: var(--color-accent-soft);
+  font-size: var(--text-xs);
+}
+
+@media (min-width: 64rem) {
+  .track {
+    grid-template-columns: repeat(var(--stations), minmax(14rem, 1fr));
+    column-gap: var(--spacing-md);
+    scroll-snap-type: none;
+  }
+
+  .station {
+    scroll-snap-align: none;
+    padding: 0;
+  }
+}
+</style>

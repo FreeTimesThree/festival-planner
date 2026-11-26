@@ -1,37 +1,38 @@
 import type { EventStatus } from '#shared/domain'
 
+/** The person's other shift that overlaps the requested one (shown as station plus time). */
 export interface OverlapConflict {
-  slotId: string
-  slotName: string
-  startsAt: Date
-  endsAt: Date
+  shiftId: string
   stationId: string
   stationName: string
+  startsAt: Date
+  endsAt: Date
 }
 
 export class OverlapError extends Error {
   readonly code = 'overlap'
 
   constructor(readonly conflict: OverlapConflict) {
-    super(`Overlaps with slot "${conflict.slotName}" (station ${conflict.stationName})`)
+    super(`Overlaps with the shift at ${conflict.stationName} (${conflict.startsAt.toISOString()} to ${conflict.endsAt.toISOString()})`)
     this.name = 'OverlapError'
   }
 }
 
-export class StationFullError extends Error {
-  readonly code = 'station_full'
+export class ShiftFullError extends Error {
+  readonly code = 'shift_full'
 
-  constructor(readonly required: number, readonly current: number) {
-    super(`Station is full (${current}/${required})`)
-    this.name = 'StationFullError'
+  constructor(readonly capacity: number, readonly current: number) {
+    super(`Shift is full (${current}/${capacity})`)
+    this.name = 'ShiftFullError'
   }
 }
 
+/** The person already holds this shift. */
 export class AlreadySignedUpError extends Error {
   readonly code = 'already_signed_up'
 
-  constructor(readonly stationId: string) {
-    super(`Already signed up in this slot at station ${stationId}`)
+  constructor(readonly shiftId: string) {
+    super(`Already signed up for shift ${shiftId}`)
     this.name = 'AlreadySignedUpError'
   }
 }
@@ -72,49 +73,21 @@ export class EventNotOngoingError extends Error {
   }
 }
 
-export class SlotStartedError extends Error {
-  readonly code = 'slot_started'
+export class ShiftStartedError extends Error {
+  readonly code = 'shift_started'
 
   constructor(readonly startsAt: Date) {
-    super(`Slot already started at ${startsAt.toISOString()}`)
-    this.name = 'SlotStartedError'
+    super(`Shift already started at ${startsAt.toISOString()}`)
+    this.name = 'ShiftStartedError'
   }
 }
 
-export class StationNotInSlotError extends Error {
-  readonly code = 'station_not_in_slot'
+/** Unknown shift id, or a shift of another event (the lookup is always filtered by event id). */
+export class ShiftNotFoundError extends Error {
+  readonly code = 'shift_not_found'
 
-  constructor() {
-    super('Station is not offered in this slot')
-    this.name = 'StationNotInSlotError'
-  }
-}
-
-export class OverstaffingNeedsConfirmation extends Error {
-  readonly code = 'overstaffing_needs_confirmation'
-
-  constructor(readonly required: number, readonly current: number, readonly resulting: number) {
-    super(`Overstaffing needs confirmation (${resulting}/${required})`)
-    this.name = 'OverstaffingNeedsConfirmation'
-  }
-}
-
-/** Unknown slot id, or a slot of another event (the lookup is always filtered by event id). */
-export class SlotNotFoundError extends Error {
-  readonly code = 'slot_not_found'
-
-  constructor(readonly slotId: string) {
-    super(`Slot not found in this event: ${slotId}`)
-    this.name = 'SlotNotFoundError'
-  }
-}
-
-/** Unknown station id, or a station of another event (the lookup is always filtered by event id). */
-export class StationNotFoundError extends Error {
-  readonly code = 'station_not_found'
-
-  constructor(readonly stationId: string) {
-    super(`Station not found in this event: ${stationId}`)
-    this.name = 'StationNotFoundError'
+  constructor(readonly shiftId: string) {
+    super(`Shift not found in this event: ${shiftId}`)
+    this.name = 'ShiftNotFoundError'
   }
 }

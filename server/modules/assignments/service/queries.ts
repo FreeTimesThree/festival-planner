@@ -1,33 +1,28 @@
 // Read-only helpers behind the public module exports (no business decisions).
 import type { DbOrTx } from '../../../database'
-import type { OverlapConflict } from '../entities'
-import { countForEvent, countForSlot, countForStation, countForStationSlotById, findConflictsForRange } from '../outbound'
+import {
+  countByShift,
+  countForEvent,
+  countForShiftId,
+  countForStation,
+  findConflictsForShiftTimeChange,
+  listForPerson,
+  listForShift,
+} from '../outbound'
 
-export const countAssignmentsForSlot = (tx: DbOrTx, slotId: string) => countForSlot(tx, slotId)
+export type { PersonAssignmentRow, ShiftAssignmentRow, ShiftTimeChangeConflict } from '../outbound'
+
 export const countAssignmentsForEvent = (tx: DbOrTx, eventId: string) => countForEvent(tx, eventId)
 export const countAssignmentsForStation = (tx: DbOrTx, stationId: string) => countForStation(tx, stationId)
-export const countAssignmentsForStationSlot = (tx: DbOrTx, stationId: string, slotId: string) =>
-  countForStationSlotById(tx, stationId, slotId)
 
-export interface SlotTimeChangeConflict { personId: string, conflict: OverlapConflict }
+/** Number of assignments of one shift. */
+export const countAssignmentsForShift = (tx: DbOrTx, shiftId: string) => countForShiftId(tx, shiftId)
 
-export async function listConflictsForSlotTimeChange(
-  tx: DbOrTx,
-  eventId: string,
-  slotId: string,
-  newStartsAt: Date,
-  newEndsAt: Date,
-): Promise<SlotTimeChangeConflict[]> {
-  const rows = await findConflictsForRange(tx, eventId, slotId, { startsAt: newStartsAt, endsAt: newEndsAt })
-  return rows.map(r => ({
-    personId: r.personId,
-    conflict: {
-      slotId: r.slotId,
-      slotName: r.slotName,
-      startsAt: r.startsAt,
-      endsAt: r.endsAt,
-      stationId: r.stationId,
-      stationName: r.stationName,
-    },
-  }))
-}
+/** Assignment count per shift of the event (shifts without assignments are missing). */
+export const countAssignmentsByShift = (tx: DbOrTx, eventId: string) => countByShift(tx, eventId)
+
+export const listAssignmentsForShift = (tx: DbOrTx, eventId: string, shiftId: string) => listForShift(tx, eventId, shiftId)
+export const listAssignmentsForPerson = (tx: DbOrTx, eventId: string, personId: string) => listForPerson(tx, eventId, personId)
+
+/** Other shifts of signed-up helpers that a new time range of `shiftId` would overlap. */
+export const listConflictsForShiftTimeChange = findConflictsForShiftTimeChange

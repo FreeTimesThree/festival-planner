@@ -25,10 +25,10 @@ async function newEvent(ownerId?: string) {
     ownerId ?? await newPerson(), randomUUID(), T0, T1,
   ])
 }
-const newSlot = (eventId: string) =>
-  id('INSERT INTO slot (event_id, name, starts_at, ends_at) VALUES ($1, $2, $3, $4) RETURNING id', [eventId, randomUUID(), T0, T1])
-const newStation = (eventId: string, kind = 'normal') =>
-  id('INSERT INTO station (event_id, name, kind) VALUES ($1, $2, $3) RETURNING id', [eventId, randomUUID(), kind])
+const newStation = (eventId: string) =>
+  id('INSERT INTO station (event_id, name) VALUES ($1, $2) RETURNING id', [eventId, randomUUID()])
+const newShift = (eventId: string, stationId: string, capacity = 2, start = T0, end = T1) =>
+  id('INSERT INTO shift (event_id, station_id, starts_at, ends_at, capacity) VALUES ($1, $2, $3, $4, $5) RETURNING id', [eventId, stationId, start, end, capacity])
 const count = async (table: string, col: string, value: string) =>
   (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE ${col} = $1`, [value])).rows[0]!.n
 
@@ -55,36 +55,31 @@ describe('uniqueness', () => {
     await expect(pool.query('INSERT INTO membership (event_id, person_id) VALUES ($1, $2)', [eid, pid]))
       .rejects.toMatchObject({ code: '23505' })
   })
-
-  it('allows one floater per event, any number of normal stations', async () => {
-    const e1 = await newEvent()
-    const e2 = await newEvent()
-    await newStation(e1, 'floater')
-    await expect(newStation(e1, 'floater')).rejects.toMatchObject({ code: '23505' })
-    await expect(newStation(e2, 'floater')).resolves.toBeTruthy()
-    await newStation(e1)
-    await newStation(e1)
-    await newStation(e1)
-  })
 })
 
 describe('checks', () => {
-  it('rejects ends_at <= starts_at on slot and event', async () => {
-    const eid = await newEvent()
+  it('rejects ends_at <= starts_at on event', async () => {
     for (const end of [T0, '2026-06-01T07:00:00Z']) {
-      await expect(pool.query('INSERT INTO slot (event_id, name, starts_at, ends_at) VALUES ($1, $2, $3, $4)', [eid, 'x', T0, end]))
-        .rejects.toMatchObject({ code: '23514' })
       await expect(pool.query('INSERT INTO event (owner_id, name, starts_at, ends_at) VALUES ($1, $2, $3, $4)', [await newPerson(), 'x', T0, end]))
         .rejects.toMatchObject({ code: '23514' })
     }
   })
 
-  it('rejects station_slot.required = 0', async () => {
+  it('rejects a shift that ends at or before its start', async () => {
     const eid = await newEvent()
-    await expect(pool.query(
-      'INSERT INTO station_slot (event_id, station_id, slot_id, required) VALUES ($1, $2, $3, 0)',
-      [eid, await newStation(eid), await newSlot(eid)],
-    )).rejects.toMatchObject({ code: '23514' })
+    const sid = await newStation(eid)
+    for (const end of [T0, '2026-06-01T07:00:00Z']) {
+      await expect(newShift(eid, sid, 2, T0, end)).rejects.toMatchObject({ code: '23514' })
+    }
+  })
+
+  it('rejects a shift capacity below 1', async () => {
+    const eid = await newEvent()
+    const sid = await newStation(eid)
+    for (const capacity of [0, -1]) {
+      await expect(newShift(eid, sid, capacity)).rejects.toMatchObject({ code: '23514' })
+    }
+    await expect(newShift(eid, sid, 1)).resolves.toBeTruthy()
   })
 })
 
@@ -117,18 +112,17 @@ describe('event languages and station description', () => {
 })
 
 describe('foreign keys', () => {
-  const ins = 'INSERT INTO station_slot (event_id, station_id, slot_id, required) VALUES ($1, $2, $3, 1)'
-
-  it('accepts a consistent station_slot', async () => {
+  it('accepts a shift of a station in the same event; shifts of one station may overlap', async () => {
     const eid = await newEvent()
-    await pool.query(ins, [eid, await newStation(eid), await newSlot(eid)])
+    const sid = await newStation(eid)
+    await newShift(eid, sid)
+    await expect(newShift(eid, sid)).resolves.toBeTruthy()
   })
 
-  it('rejects a station or slot from another event', async () => {
+  it('rejects a shift that references a station of another event', async () => {
     const e1 = await newEvent()
     const e2 = await newEvent()
-    await expect(pool.query(ins, [e1, await newStation(e2), await newSlot(e1)])).rejects.toMatchObject({ code: '23503' })
-    await expect(pool.query(ins, [e1, await newStation(e1), await newSlot(e2)])).rejects.toMatchObject({ code: '23503' })
+    await expect(newShift(e1, await newStation(e2))).rejects.toMatchObject({ code: '23503' })
   })
 
   it('cascades event deletion', async () => {
@@ -136,11 +130,20 @@ describe('foreign keys', () => {
     const eid = await newEvent(owner)
     const member = await newPerson()
     await pool.query('INSERT INTO membership (event_id, person_id) VALUES ($1, $2)', [eid, member])
-    await pool.query(ins, [eid, await newStation(eid), await newSlot(eid)])
+    const sid = await newStation(eid)
+    await newShift(eid, sid)
     await pool.query('DELETE FROM event WHERE id = $1', [eid])
-    for (const t of ['membership', 'slot', 'station', 'station_slot']) {
+    for (const t of ['membership', 'station', 'shift']) {
       expect(await count(t, 'event_id', eid)).toBe(0)
     }
+  })
+
+  it('deleting a station deletes its shifts', async () => {
+    const eid = await newEvent()
+    const sid = await newStation(eid)
+    await newShift(eid, sid)
+    await pool.query('DELETE FROM station WHERE id = $1', [sid])
+    expect(await count('shift', 'event_id', eid)).toBe(0)
   })
 
   it('restricts person deletion when owning an event or a member', async () => {

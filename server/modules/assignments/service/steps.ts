@@ -1,45 +1,43 @@
 // Shared steps of the assignment use cases (helper paths here, manager paths reuse them).
 // Internal to the module: not re-exported from index.ts.
 //
-// Lock order, always: person row first, then the touched `station_slot` rows in ascending
-// (station_id, slot_id) order. The floater station takes no lock. Before the person lock, `requireSlot`
-// takes a share lock on the `slot` row (see there).
+// Row locks, in this order:
+// 1. `requireShift`: every shift the change touches, `FOR KEY SHARE` (blocks time/capacity changes and deletes
+//    of the shifts module until commit; see the deadlock reasoning there).
+// 2. `lockForChange`: the person row `FOR UPDATE`, then the touched shift rows `FOR NO KEY UPDATE` in ascending
+//    id order (capacity: sign-ups on one shift serialize).
+// 3. `assertNoOverlap`: the person's other shifts `FOR KEY SHARE` (their times stay valid until commit).
 import type { Database, Tx } from '../../../database'
 import { getEvent, type Event } from '#modules/events'
-import { EVENT_STATUS, STATION_KIND } from '#shared/domain'
+import { EVENT_STATUS } from '#shared/domain'
 import type { AssignmentAction } from '#shared/domain'
 import {
   EventNotOngoingError,
   helperMayChange,
+  isFull,
   isManager,
   NotManagerError,
   NotMemberError,
   OverlapError,
-  SlotNotFoundError,
-  SlotStartedError,
-  StationNotFoundError,
-  StationNotInSlotError,
-  understaffed,
+  ShiftFullError,
+  ShiftNotFoundError,
+  ShiftStartedError,
 } from '../entities'
 import {
-  countForStationSlot,
+  countForShift,
   deleteAssignment,
-  findAssignmentOfPersonInSlot,
+  findAssignmentOfPersonInShift,
   findOverlappingAssignments,
   getMembership,
-  getSlot,
-  getStation,
+  getShift,
   insertAssignment,
   insertLog,
   lockPerson,
-  lockStationSlots,
-  updateAssignmentStation,
+  lockShifts,
+  updateAssignmentShift,
   type AssignmentRow,
-  type LockedStationSlot,
   type MembershipRow,
-  type SlotRow,
-  type StationRow,
-  type StationSlotKey,
+  type ShiftRow,
 } from '../outbound'
 
 /** Dependencies of every service function; the clock is injectable for tests. */
@@ -48,19 +46,18 @@ export interface ServiceDeps {
   clock: () => Date
 }
 
-/** One affected normal station slot after the change (input for the later understaffing notice). */
-export interface StaffingChange {
-  stationId: string
-  slotId: string
-  required: number
+/** Fill status of one touched shift after the change ("2/3"). */
+export interface ShiftCount {
+  shiftId: string
+  capacity: number
   countAfter: number
-  belowRequired: boolean
 }
 
 export interface AssignmentResult {
   /** The assignment after the change; for a withdrawal or removal the deleted row. */
   assignment: AssignmentRow
-  changes: StaffingChange[]
+  /** Every touched shift (target and, for a move, the shift left), ascending id. */
+  changes: ShiftCount[]
 }
 
 // Step 1
@@ -92,120 +89,112 @@ export async function requireManager(tx: Tx, eventId: string, actorId: string): 
 
 // Step 3
 /**
- * Reads the slot under `FOR SHARE`, so its times stay valid until commit: `updateSlot`/`deleteSlot` lock the
- * slot `FOR UPDATE` and wait for us (or we wait for them and then see their committed times). Without it a
- * concurrent time change could slip between our overlap check and our insert.
+ * Reads the shift under `FOR KEY SHARE`, so its times and capacity stay valid until commit: `updateShift` and
+ * `deleteShift` lock the shift `FOR UPDATE` and wait for us (or we wait for them and then see the committed
+ * row). Without it a concurrent time change could slip between our overlap check and our write.
+ * Key share, not share: the same row is locked `FOR NO KEY UPDATE` later, and two sign-ups holding `FOR SHARE`
+ * on one shift would deadlock on that upgrade; key share does not conflict with no-key-update.
  *
- * Deadlock reasoning: the slot share lock is the first row lock of every assignment path (before the
- * person lock and the `station_slot` locks), so no path holds a person or `station_slot` lock while waiting
- * for a slot lock. The slots module takes only the slot row `FOR UPDATE` (nothing else is locked while
- * waiting for it, and it holds no person or `station_slot` lock), so it cannot be part of a cycle. Share
- * locks do not conflict with each other. A path waiting for the slot holds no other row lock; a path
- * waiting for person or `station_slot` locks only waits for holders that already own their slot share lock.
+ * Deadlock reasoning: a key-share lock conflicts only with `FOR UPDATE`, which only the shifts module takes,
+ * on one shift row, holding no other row lock while waiting and waiting for nothing once it holds it (its
+ * conflict check and count are plain reads; the update changes no key column). So waits for a key-share lock
+ * always end. Among assignment paths, the person lock is the first exclusive lock, and the `FOR NO KEY UPDATE`
+ * shift locks follow in ascending id: a path waiting for a person holds no exclusive lock, a path waiting for
+ * shift s holds only its person and shifts below s. Hence no cycle.
  */
-export async function requireSlot(tx: Tx, eventId: string, slotId: string): Promise<SlotRow> {
-  const slot = await getSlot(tx, eventId, slotId, { lock: 'share' })
-  if (!slot) {
-    throw new SlotNotFoundError(slotId)
+export async function requireShift(tx: Tx, eventId: string, shiftId: string): Promise<ShiftRow> {
+  const shift = await getShift(tx, eventId, shiftId, { lock: 'key share' })
+  if (!shift) {
+    throw new ShiftNotFoundError(shiftId)
   }
-  return slot
+  return shift
 }
 
-export async function requireStation(tx: Tx, eventId: string, stationId: string): Promise<StationRow> {
-  const station = await getStation(tx, eventId, stationId)
-  if (!station) {
-    throw new StationNotFoundError(stationId)
-  }
-  return station
-}
-
-/** Helper rule: changes only strictly before the slot start. */
-export function assertHelperMayChange(now: Date, slot: Pick<SlotRow, 'startsAt'>): void {
-  if (!helperMayChange(now, slot.startsAt)) {
-    throw new SlotStartedError(slot.startsAt)
+/** Helper rule: changes only strictly before the shift start. */
+export function assertHelperMayChange(now: Date, shift: Pick<ShiftRow, 'startsAt'>): void {
+  if (!helperMayChange(now, shift.startsAt)) {
+    throw new ShiftStartedError(shift.startsAt)
   }
 }
 
 export interface LockedContext {
-  /** The person's assignment in the slot, read under the person lock (stable until commit). */
-  existing: AssignmentRow | null
-  /** Locked `station_slot` rows of normal stations, ascending (station_id, slot_id). */
-  locked: LockedStationSlot[]
+  /** The touched shift rows, locked `FOR NO KEY UPDATE`, ascending id. */
+  locked: ShiftRow[]
+  /** The person's assignment in the given touched shift, read under the person lock (stable until commit). */
+  existingIn: (shiftId: string) => AssignmentRow | null
+  /** The locked row of a touched shift. */
+  shift: (shiftId: string) => ShiftRow
 }
 
 /**
- * Step 4: locks the person, reads their assignment in the slot, then locks the `station_slot` rows of
- * the given stations plus the station of the existing assignment. Every path that changes the
- * assignments of a person holds that person's lock, so `existing` cannot change until commit.
+ * Step 4: locks the person, then the touched shifts in ascending id, and reads the person's assignments in
+ * them. Every path that changes the assignments of a person holds that person's lock, so they cannot change
+ * until commit.
  */
 export async function lockForChange(
   tx: Tx,
-  input: { eventId: string, slotId: string, personId: string, stationIds: string[] },
+  input: { eventId: string, personId: string, shiftIds: string[] },
 ): Promise<LockedContext> {
   await lockPerson(tx, input.personId)
-  const existing = await findAssignmentOfPersonInSlot(tx, input.eventId, input.personId, input.slotId)
-  const stationIds = new Set(input.stationIds)
-  if (existing) {
-    stationIds.add(existing.stationId)
+  const locked = await lockShifts(tx, input.eventId, input.shiftIds)
+  const existing = new Map<string, AssignmentRow | null>()
+  for (const shiftId of new Set(input.shiftIds)) {
+    existing.set(shiftId, await findAssignmentOfPersonInShift(tx, input.eventId, input.personId, shiftId))
   }
-  const keys: StationSlotKey[] = [...stationIds]
-    .sort()
-    .map(stationId => ({ stationId, slotId: input.slotId }))
-  const locked = await lockStationSlots(tx, keys)
-  return { existing, locked }
+  return {
+    locked,
+    existingIn: shiftId => existing.get(shiftId) ?? null,
+    shift: (shiftId) => {
+      const row = locked.find(s => s.id === shiftId)
+      if (!row) {
+        // cannot happen while `requireShift` holds its key-share lock; kept as a guard
+        throw new ShiftNotFoundError(shiftId)
+      }
+      return row
+    },
+  }
 }
 
-/**
- * The locked staffing row of the target station, or null for the floater.
- * A normal station without a `station_slot` row for the slot throws `StationNotInSlotError`.
- */
-export function targetStaffing(station: StationRow, slotId: string, locked: LockedStationSlot[]): LockedStationSlot | null {
-  if (station.kind === STATION_KIND.FLOATER) {
-    return null
-  }
-  const row = locked.find(l => l.stationId === station.id && l.slotId === slotId)
-  if (!row) {
-    throw new StationNotInSlotError()
-  }
-  return row
-}
-
-/** Overlap with the person's assignments in other slots; throws naming the first conflict (by start). */
-export async function assertNoOverlap(tx: Tx, eventId: string, personId: string, slot: SlotRow): Promise<void> {
-  const [first] = await findOverlappingAssignments(tx, eventId, personId, slot, { excludeSlotId: slot.id })
+// Step 5
+/** Overlap with the person's other shifts; throws naming the first conflict (by start). */
+export async function assertNoOverlap(
+  tx: Tx,
+  personId: string,
+  shift: ShiftRow,
+  options: { excludeShiftId?: string } = {},
+): Promise<void> {
+  const [first] = await findOverlappingAssignments(tx, shift.eventId, personId, shift, options)
   if (first) {
     throw new OverlapError({
-      slotId: first.slotId,
-      slotName: first.slotName,
-      startsAt: first.startsAt,
-      endsAt: first.endsAt,
+      shiftId: first.shiftId,
       stationId: first.stationId,
       stationName: first.stationName,
+      startsAt: first.startsAt,
+      endsAt: first.endsAt,
     })
   }
 }
 
-/** Current number of assignments on a locked staffing row (exact while the lock is held). */
-export async function currentCount(tx: Tx, row: LockedStationSlot): Promise<number> {
-  return countForStationSlot(tx, row.eventId, row.stationId, row.slotId)
+/** Capacity is a hard maximum (helpers and managers); exact because the shift row is locked. */
+export async function assertNotFull(tx: Tx, shift: ShiftRow): Promise<void> {
+  const current = await countForShift(tx, shift.eventId, shift.id)
+  if (isFull(shift.capacity, current)) {
+    throw new ShiftFullError(shift.capacity, current)
+  }
 }
 
-// Step 6: each write goes with exactly one log row.
+// Step 6: each write goes with exactly one log row; the station is copied from the shift (history).
 export async function addAssignment(
   tx: Tx,
-  input: { eventId: string, slotId: string, personId: string, stationId: string, action: AssignmentAction, authorId: string },
+  input: { shift: ShiftRow, personId: string, action: AssignmentAction, authorId: string },
 ): Promise<AssignmentRow> {
-  const row = await insertAssignment(tx, {
-    eventId: input.eventId,
-    slotId: input.slotId,
-    personId: input.personId,
-    stationId: input.stationId,
-  })
+  const row = await insertAssignment(tx, { eventId: input.shift.eventId, shiftId: input.shift.id, personId: input.personId })
   await insertLog(tx, {
     eventId: row.eventId,
-    slotId: row.slotId,
+    shiftId: row.shiftId,
+    previousShiftId: null,
     personId: row.personId,
-    stationId: row.stationId,
+    stationId: input.shift.stationId,
     previousStationId: null,
     action: input.action,
     authorId: input.authorId,
@@ -213,21 +202,23 @@ export async function addAssignment(
   return row
 }
 
+/** Withdraw from `from` and sign up for `to` in one write (the assignment keeps its id). */
 export async function moveAssignment(
   tx: Tx,
   existing: AssignmentRow,
-  input: { stationId: string, action: AssignmentAction, authorId: string },
+  input: { from: ShiftRow, to: ShiftRow, action: AssignmentAction, authorId: string },
 ): Promise<AssignmentRow> {
-  const row = await updateAssignmentStation(tx, existing.eventId, existing.id, input.stationId)
+  const row = await updateAssignmentShift(tx, existing.eventId, existing.id, input.to.id)
   if (!row) {
     throw new Error(`moveAssignment: assignment ${existing.id} vanished under lock`)
   }
   await insertLog(tx, {
     eventId: row.eventId,
-    slotId: row.slotId,
+    shiftId: input.to.id,
+    previousShiftId: input.from.id,
     personId: row.personId,
-    stationId: row.stationId,
-    previousStationId: existing.stationId,
+    stationId: input.to.stationId,
+    previousStationId: input.from.stationId,
     action: input.action,
     authorId: input.authorId,
   })
@@ -237,7 +228,7 @@ export async function moveAssignment(
 export async function removeAssignment(
   tx: Tx,
   existing: AssignmentRow,
-  input: { action: AssignmentAction, authorId: string },
+  input: { shift: ShiftRow, action: AssignmentAction, authorId: string },
 ): Promise<AssignmentRow> {
   const deleted = await deleteAssignment(tx, existing.eventId, existing.id)
   if (!deleted) {
@@ -245,28 +236,22 @@ export async function removeAssignment(
   }
   await insertLog(tx, {
     eventId: existing.eventId,
-    slotId: existing.slotId,
+    shiftId: existing.shiftId,
+    previousShiftId: null,
     personId: existing.personId,
     stationId: null,
-    previousStationId: existing.stationId,
+    previousStationId: input.shift.stationId,
     action: input.action,
     authorId: input.authorId,
   })
   return existing
 }
 
-// Step 7: counts after the write for every locked (i.e. affected normal) station slot.
-export async function buildChanges(tx: Tx, locked: LockedStationSlot[]): Promise<StaffingChange[]> {
-  const changes: StaffingChange[] = []
-  for (const row of locked) {
-    const countAfter = await currentCount(tx, row)
-    changes.push({
-      stationId: row.stationId,
-      slotId: row.slotId,
-      required: row.required,
-      countAfter,
-      belowRequired: understaffed(row.required, countAfter),
-    })
+// Step 7: counts after the write for every touched (locked) shift.
+export async function buildChanges(tx: Tx, locked: ShiftRow[]): Promise<ShiftCount[]> {
+  const changes: ShiftCount[] = []
+  for (const shift of locked) {
+    changes.push({ shiftId: shift.id, capacity: shift.capacity, countAfter: await countForShift(tx, shift.eventId, shift.id) })
   }
   return changes
 }

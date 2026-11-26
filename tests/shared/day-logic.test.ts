@@ -3,13 +3,13 @@ import { instantToLocal, localToInstant } from '#shared/time'
 import { dayAfter, dayBefore } from '~/utils/calendar-days'
 import { dayNavigation } from '~/utils/day-navigation'
 import { errorMessageKey, GENERIC_ERROR_KEY } from '~/utils/error-message-key'
-import { groupSlotsByDay } from '~/utils/group-slots-by-day'
-import { copySlotName, defaultSlotName } from '~/utils/slot-names'
+import { groupShiftsByDay } from '~/utils/group-shifts-by-day'
+import { shiftsOfDay } from '~/utils/day-overview'
 
 const B = 'Europe/Berlin'
 const NY = 'America/New_York'
 const iso = (d: Date) => d.toISOString()
-const slot = (startsAt: string, endsAt: string, id = startsAt) => ({ id, startsAt: new Date(startsAt), endsAt: new Date(endsAt) })
+const shift = (startsAt: string, endsAt: string, id = startsAt) => ({ id, startsAt: new Date(startsAt), endsAt: new Date(endsAt) })
 
 describe('localToInstant / instantToLocal', () => {
   it('interprets the values in the given zone', () => {
@@ -46,38 +46,38 @@ describe('localToInstant / instantToLocal', () => {
   })
 })
 
-describe('groupSlotsByDay', () => {
+describe('groupShiftsByDay', () => {
   const event = (from: string, to: string) => ({ startsAt: localToInstant(from, '00:00', B), endsAt: localToInstant(to, '24:00', B) })
 
   it('empty event still lists its days', () => {
-    const days = groupSlotsByDay([], event('2026-07-10', '2026-07-12'), B)
+    const days = groupShiftsByDay([], event('2026-07-10', '2026-07-12'), B)
     expect(days.map(d => d.date)).toEqual(['2026-07-10', '2026-07-11', '2026-07-12'])
-    expect(days.every(d => d.phase === 'event' && !d.outsideEvent && d.slots.length === 0)).toBe(true)
+    expect(days.every(d => d.phase === 'event' && !d.outsideEvent && d.shifts.length === 0)).toBe(true)
   })
   it('one-day event', () => {
-    const s = slot('2026-07-10T07:00:00Z', '2026-07-10T11:00:00Z')
-    const days = groupSlotsByDay([s], event('2026-07-10', '2026-07-10'), B)
+    const s = shift('2026-07-10T07:00:00Z', '2026-07-10T11:00:00Z')
+    const days = groupShiftsByDay([s], event('2026-07-10', '2026-07-10'), B)
     expect(days).toHaveLength(1)
-    expect(days[0]!.slots).toEqual([s])
+    expect(days[0]!.shifts).toEqual([s])
   })
-  it('uses the event zone for the day of a slot and sorts by start', () => {
+  it('uses the event zone for the day of a shift and sorts by start', () => {
     // 22:30 UTC on the 10th is 00:30 on the 11th in Berlin.
-    const late = slot('2026-07-10T22:30:00Z', '2026-07-11T02:00:00Z', 'late')
-    const early = slot('2026-07-11T05:00:00Z', '2026-07-11T06:00:00Z', 'early')
-    const days = groupSlotsByDay([early, late], event('2026-07-10', '2026-07-11'), B)
-    expect(days[0]!.slots).toEqual([])
-    expect(days[1]!.slots.map(s => s.id)).toEqual(['late', 'early'])
+    const late = shift('2026-07-10T22:30:00Z', '2026-07-11T02:00:00Z', 'late')
+    const early = shift('2026-07-11T05:00:00Z', '2026-07-11T06:00:00Z', 'early')
+    const days = groupShiftsByDay([early, late], event('2026-07-10', '2026-07-11'), B)
+    expect(days[0]!.shifts).toEqual([])
+    expect(days[1]!.shifts.map(s => s.id)).toEqual(['late', 'early'])
   })
   it('a shift crossing midnight is listed on the day it starts', () => {
-    const s = slot('2026-07-10T20:00:00Z', '2026-07-11T02:00:00Z') // 22:00 to 04:00 Berlin
-    const days = groupSlotsByDay([s], event('2026-07-10', '2026-07-11'), B)
-    expect(days[0]!.slots).toEqual([s])
-    expect(days[1]!.slots).toEqual([])
+    const s = shift('2026-07-10T20:00:00Z', '2026-07-11T02:00:00Z') // 22:00 to 04:00 Berlin
+    const days = groupShiftsByDay([s], event('2026-07-10', '2026-07-11'), B)
+    expect(days[0]!.shifts).toEqual([s])
+    expect(days[1]!.shifts).toEqual([])
   })
-  it('adds setup and teardown days only where slots exist', () => {
-    const setup = slot('2026-07-08T07:00:00Z', '2026-07-08T09:00:00Z')
-    const teardown = slot('2026-07-13T07:00:00Z', '2026-07-13T09:00:00Z')
-    const days = groupSlotsByDay([teardown, setup], event('2026-07-10', '2026-07-11'), B)
+  it('adds setup and teardown days only where shifts exist', () => {
+    const setup = shift('2026-07-08T07:00:00Z', '2026-07-08T09:00:00Z')
+    const teardown = shift('2026-07-13T07:00:00Z', '2026-07-13T09:00:00Z')
+    const days = groupShiftsByDay([teardown, setup], event('2026-07-10', '2026-07-11'), B)
     expect(days.map(d => [d.date, d.phase, d.outsideEvent])).toEqual([
       ['2026-07-08', 'setup', true],
       ['2026-07-10', 'event', false],
@@ -86,18 +86,18 @@ describe('groupSlotsByDay', () => {
     ])
   })
   it('an event ending at 24:00 does not show the following day', () => {
-    const days = groupSlotsByDay([], event('2026-07-10', '2026-07-11'), B)
+    const days = groupShiftsByDay([], event('2026-07-10', '2026-07-11'), B)
     expect(days.map(d => d.date)).toEqual(['2026-07-10', '2026-07-11'])
   })
   it('event over the March DST change has no missing or doubled day', () => {
-    const days = groupSlotsByDay([], event('2026-03-28', '2026-03-30'), B)
+    const days = groupShiftsByDay([], event('2026-03-28', '2026-03-30'), B)
     expect(days.map(d => d.date)).toEqual(['2026-03-28', '2026-03-29', '2026-03-30'])
   })
   it('event over the October DST change', () => {
-    const s = slot('2026-10-25T22:30:00Z', '2026-10-25T23:30:00Z') // 23:30 Berlin on the 25th
-    const days = groupSlotsByDay([s], event('2026-10-24', '2026-10-26'), B)
+    const s = shift('2026-10-25T22:30:00Z', '2026-10-25T23:30:00Z') // 23:30 Berlin on the 25th
+    const days = groupShiftsByDay([s], event('2026-10-24', '2026-10-26'), B)
     expect(days.map(d => d.date)).toEqual(['2026-10-24', '2026-10-25', '2026-10-26'])
-    expect(days[1]!.slots).toEqual([s])
+    expect(days[1]!.shifts).toEqual([s])
   })
   it('dayBefore / dayAfter cross month and year ends', () => {
     expect(dayBefore('2026-03-01')).toBe('2026-02-28')
@@ -106,23 +106,12 @@ describe('groupSlotsByDay', () => {
   })
 })
 
-describe('slot names', () => {
-  it('default name per locale, 24 h, no leading zero on the hour', () => {
-    expect(defaultSlotName('2026-07-12', '09:00', '13:30', 'de')).toBe('12.07.2026 9.00-13.30')
-    expect(defaultSlotName('2026-07-12', '09:00', '13:30', 'en')).toBe('12/07/2026 9.00-13.30')
-    expect(defaultSlotName('2026-07-12', '00:00', '24:00', 'de')).toBe('12.07.2026 0.00-24.00')
-    expect(defaultSlotName('2026-07-12', '15:05', '18:00', 'en')).toBe('12/07/2026 15.05-18.00')
-  })
-  const base = { targetDate: '2026-07-13', startTime: '09:00', endTime: '13:30' }
-  it('copy of a slot with its default name gets the default name of the new day', () => {
-    const sourceDefaultName = defaultSlotName('2026-07-12', '09:00', '13:30', 'de')
-    expect(copySlotName({ ...base, sourceName: sourceDefaultName, sourceDefaultName, locale: 'de' })).toBe('13.07.2026 9.00-13.30')
-    const en = defaultSlotName('2026-07-12', '09:00', '13:30', 'en')
-    expect(copySlotName({ ...base, sourceName: en, sourceDefaultName: en, locale: 'en' })).toBe('13/07/2026 9.00-13.30')
-  })
-  it('a renamed source keeps its name, including unusual characters', () => {
-    const sourceDefaultName = defaultSlotName('2026-07-12', '09:00', '13:30', 'de')
-    expect(copySlotName({ ...base, sourceName: 'Früh <b>Schicht</b> 🚲', sourceDefaultName, locale: 'de' })).toBe('Früh <b>Schicht</b> 🚲')
+describe('shiftsOfDay', () => {
+  it('keeps the shifts that start on the day in the event zone, also across midnight', () => {
+    const evening = shift('2026-07-10T20:00:00Z', '2026-07-11T02:00:00Z', 'evening') // 22:00 to 04:00 Berlin
+    const night = shift('2026-07-10T22:30:00Z', '2026-07-11T01:00:00Z', 'night') // 00:30 on the 11th
+    expect(shiftsOfDay([evening, night], '2026-07-10', B).map(s => s.id)).toEqual(['evening'])
+    expect(shiftsOfDay([evening, night], '2026-07-11', B).map(s => s.id)).toEqual(['night'])
   })
 })
 
@@ -138,7 +127,7 @@ describe('dayNavigation', () => {
 
 describe('errorMessageKey', () => {
   it('maps known codes and falls back to the generic key', () => {
-    expect(errorMessageKey('slot_has_assignments')).toBe('errors.slot_has_assignments')
+    expect(errorMessageKey('shift_has_assignments')).toBe('errors.shift_has_assignments')
     expect(errorMessageKey('something_new')).toBe(GENERIC_ERROR_KEY)
     expect(errorMessageKey(undefined)).toBe(GENERIC_ERROR_KEY)
     expect(errorMessageKey('')).toBe(GENERIC_ERROR_KEY)

@@ -1,7 +1,8 @@
+import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDb } from '../../helpers/db'
-import { createEvent, createPerson } from '../../helpers/factories'
-import { lockPerson } from '#modules/assignments/outbound'
+import { createEvent, createPerson, createShift, createStation } from '../../helpers/factories'
+import { getShift, lockPerson, lockShifts } from '#modules/assignments/outbound'
 
 let db1: ReturnType<typeof createTestDb>
 let db2: ReturnType<typeof createTestDb>
@@ -45,5 +46,32 @@ describe('lockPerson', () => {
 
     expect(secondAcquiredAt).toBeGreaterThanOrEqual(committedAt)
     expect(otherAcquiredAt).toBeLessThan(committedAt)
+  })
+})
+
+describe('shift locks', () => {
+  it('a key-share read blocks the shifts module (FOR UPDATE) but not the capacity lock of another sign-up', async () => {
+    const event = await createEvent(db1)
+    const station = await createStation(db1, { eventId: event.id })
+    const shift = await createShift(db1, { eventId: event.id, stationId: station.id })
+    const codeOf = async (query: ReturnType<typeof sql>) => {
+      try {
+        await db2.transaction(async tx => tx.execute(query))
+        return 'free'
+      }
+      catch (error) {
+        return (error as { cause?: { code?: string } }).cause?.code ?? String(error)
+      }
+    }
+
+    await db1.transaction(async (tx) => {
+      await getShift(tx, event.id, shift.id, { lock: 'key share' })
+      expect(await codeOf(sql`select id from shift where id = ${shift.id} for update nowait`)).toBe('55P03')
+      expect(await codeOf(sql`select id from shift where id = ${shift.id} for no key update nowait`)).toBe('free')
+      // the holder itself can upgrade to the capacity lock
+      expect(await lockShifts(tx, event.id, [shift.id])).toHaveLength(1)
+      expect(await codeOf(sql`select id from shift where id = ${shift.id} for no key update nowait`)).toBe('55P03')
+      expect(await codeOf(sql`select id from shift where id = ${shift.id} for key share nowait`)).toBe('free')
+    })
   })
 })

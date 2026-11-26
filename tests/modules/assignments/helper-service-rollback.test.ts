@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { assignment, assignmentLog } from '../../../server/database/schema'
 import { createTestDb } from '../../helpers/db'
-import { createEvent, createMember, createSlot, createStation, createStationSlot } from '../../helpers/factories'
+import { createEvent, createMember, createShift, createStation } from '../../helpers/factories'
 import * as outbound from '#modules/assignments/outbound'
 import { signUp } from '#modules/assignments'
 
@@ -41,17 +41,17 @@ async function probe(query: ReturnType<typeof sql>): Promise<string> {
 describe('transaction behaviour', () => {
   it('a failure after the locks rolls back: no assignment, no log, locks released', async () => {
     const event = await createEvent(db)
-    const slot = await createSlot(db, { eventId: event.id, startsAt: new Date('2026-07-10T10:00:00Z') })
     const station = await createStation(db, { eventId: event.id })
-    await createStationSlot(db, { eventId: event.id, stationId: station.id, slotId: slot.id, required: 1 })
+    const shift = await createShift(db, { eventId: event.id, stationId: station.id, startsAt: new Date('2026-07-10T10:00:00Z'), capacity: 1 })
     const person = await createMember(db, event)
-    const input = { eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id }
+    const input = { eventId: event.id, shiftId: shift.id, personId: person.id }
+    const personLock = sql`SELECT id FROM person WHERE id = ${person.id} FOR UPDATE NOWAIT`
+    const shiftLock = sql`SELECT id FROM shift WHERE id = ${shift.id} FOR NO KEY UPDATE NOWAIT`
 
     const locksSeen: string[] = []
     vi.mocked(outbound.insertAssignment).mockImplementationOnce(async () => {
-      // Both locks are held by the service transaction at this point.
-      locksSeen.push(await probe(sql`SELECT id FROM person WHERE id = ${person.id} FOR UPDATE NOWAIT`))
-      locksSeen.push(await probe(sql`SELECT 1 FROM station_slot WHERE station_id = ${station.id} AND slot_id = ${slot.id} FOR UPDATE NOWAIT`))
+      // Person and shift locks are held by the service transaction at this point.
+      locksSeen.push(await probe(personLock), await probe(shiftLock))
       throw new Error('injected failure')
     })
 
@@ -61,10 +61,11 @@ describe('transaction behaviour', () => {
     expect(await db.select().from(assignment).where(eq(assignment.eventId, event.id))).toHaveLength(0)
     expect(await db.select().from(assignmentLog).where(eq(assignmentLog.eventId, event.id))).toHaveLength(0)
 
-    // Locks are released: free for another connection, and a following sign-up succeeds.
-    expect(await probe(sql`SELECT id FROM person WHERE id = ${person.id} FOR UPDATE NOWAIT`)).toBe('free')
+    // Locks are released: free for another connection, and a following sign-up succeeds (capacity 1 still free).
+    expect(await probe(personLock)).toBe('free')
+    expect(await probe(shiftLock)).toBe('free')
     const result = await signUp({ db: other, clock }, input)
-    expect(result.assignment).toMatchObject({ personId: person.id, stationId: station.id })
+    expect(result.assignment).toMatchObject({ personId: person.id, shiftId: shift.id })
     expect(await db.select().from(assignmentLog).where(eq(assignmentLog.eventId, event.id))).toHaveLength(1)
   })
 })

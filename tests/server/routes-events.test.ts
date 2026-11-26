@@ -9,7 +9,7 @@ import managerEventGet from '../../server/api/manager/events/[eventId]/index.get
 import managerEventPatch from '../../server/api/manager/events/[eventId]/index.patch'
 import ownerStatusPost from '../../server/api/owner/events/[eventId]/status.post'
 import { createTestDb } from '../helpers/db'
-import { createAssignment, createEvent, createMember, createPerson, createSlot, createStation, createStationSlot } from '../helpers/factories'
+import { createAssignment, createEvent, createMember, createPerson, createShift, createStation } from '../helpers/factories'
 import { createHttpHarness } from '../helpers/http'
 
 const db = createTestDb()
@@ -97,7 +97,7 @@ describe('GET /api/me/events', () => {
 })
 
 describe('POST /api/me/events', () => {
-  it('creates the event for an allowlisted person: 201, owner flags, owner membership and floater', async () => {
+  it('creates the event for an allowlisted person: 201, owner flags, owner membership and no automatic station', async () => {
     const a = await allowlisted()
     const res = await h.request('POST', '/api/me/events', { cookie: a.token, headers: WRITE, body: validCreate({ name: '  Spaced  ', locales: ['de', 'de', 'en'] }) })
     expect(res.status).toBe(201)
@@ -109,7 +109,7 @@ describe('POST /api/me/events', () => {
     expect(body).not.toHaveProperty('ownerId')
     const [m] = await db.select().from(membership).where(eq(membership.eventId, body.id))
     expect(m).toMatchObject({ personId: a.person.id, isOwner: true, isManager: true })
-    expect(await db.select().from(station).where(eq(station.eventId, body.id))).toHaveLength(1)
+    expect(await db.select().from(station).where(eq(station.eventId, body.id))).toHaveLength(0)
     const list = (await h.request('GET', '/api/me/events', { cookie: a.token })).body as { id: string }[]
     expect(list.map(e => e.id)).toContain(body.id)
   })
@@ -258,10 +258,9 @@ describe('POST /api/owner/events/[eventId]/status', () => {
 
   it('refuses back to concept with assignments (409) and keeps the status', async () => {
     const w = await world()
-    const slot = await createSlot(db, { eventId: w.ev.id })
     const st = await createStation(db, { eventId: w.ev.id })
-    await createStationSlot(db, { eventId: w.ev.id, stationId: st.id, slotId: slot.id })
-    await createAssignment(db, { eventId: w.ev.id, slotId: slot.id, personId: w.helper.id, stationId: st.id })
+    const sh = await createShift(db, { eventId: w.ev.id, stationId: st.id })
+    await createAssignment(db, { eventId: w.ev.id, shiftId: sh.id, personId: w.helper.id })
     const res = await h.request('POST', statusPath(w.ev.id), { cookie: w.ownerToken, headers: WRITE, body: { status: 'concept' } })
     expect(res.status).toBe(409)
     expect(res.body).toEqual({ code: 'event_has_assignments' })

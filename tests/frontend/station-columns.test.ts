@@ -1,0 +1,116 @@
+import { mount } from '@vue/test-utils'
+import { ref } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
+import DayOverview from '~/components/DayOverview.vue'
+import StationColumns from '~/components/StationColumns.vue'
+import type { ShiftDto, StationDto } from '~/composables/api-types'
+import { buildDays, layoutStationColumns } from '~/utils/day-overview'
+
+const ZONE = 'Europe/Berlin'
+const event = { id: 'e1', name: 'E', timezone: ZONE, startsAt: '2026-07-09T22:00:00.000Z', endsAt: '2026-07-12T22:00:00.000Z' } as never // 10.-12.07.
+const shift = (id: string, stationId: string, start: string, end: string, count = 0, phase: ShiftDto['phase'] = 'event'): ShiftDto => ({ id, stationId, startsAt: start, endsAt: end, capacity: 3, count, phase })
+const station = (id: string, name: string): StationDto => ({ id, name, location: null, description: null })
+const stations = [station('s1', 'Bar'), station('s2', 'Kasse'), station('s3', 'Leer')]
+
+const shifts = [
+  shift('a', 's1', '2026-07-10T07:00:00.000Z', '2026-07-10T11:00:00.000Z', 2),
+  shift('b', 's1', '2026-07-10T09:00:00.000Z', '2026-07-10T12:00:00.000Z', 3), // overlaps a: second lane
+  shift('c', 's2', '2026-07-10T07:00:00.000Z', '2026-07-10T09:00:00.000Z'),
+  shift('night', 's2', '2026-07-10T20:00:00.000Z', '2026-07-11T01:00:00.000Z'), // ends 03:00 next day
+  shift('setup', 's1', '2026-07-09T08:00:00.000Z', '2026-07-09T10:00:00.000Z', 0, 'setup'),
+  shift('down', 's1', '2026-07-12T22:00:00.000Z', '2026-07-12T23:00:00.000Z', 0, 'teardown'), // 13.07. 00:00
+]
+
+vi.stubGlobal('useI18n', () => ({ locale: ref('de') }))
+const messages: Record<string, string> = {
+  'days.addShift': '+ Schicht', 'days.addSetup': '+ Aufbau', 'days.addTeardown': '+ Abbau', 'days.phase.setup': 'Aufbau', 'days.phase.teardown': 'Abbau',
+  'days.full': 'voll', 'days.emptyDay': 'Keine Schichten',
+}
+const $t = (k: string, p?: Record<string, unknown>) => (messages[k] ?? k) + (p ? ` ${JSON.stringify(p)}` : '')
+const global = { mocks: { $t } }
+
+const days = buildDays(event, shifts)
+const dayOf = (date: string) => days.find(d => d.date === date)!
+const columns = (date: string) => mount(StationColumns, { props: { event, day: dayOf(date), stations }, global })
+
+describe('StationColumns', () => {
+  it('renders columns only for stations with a shift that day, in name order', () => {
+    const w = columns('2026-07-10')
+    expect(w.findAll('[data-test="station"]').map(s => s.attributes('data-station'))).toEqual(['s1', 's2'])
+  })
+  it('shows the fill label, the full text, the level class and the phase pill only for setup and teardown', () => {
+    const w = columns('2026-07-10')
+    const [a, b] = w.findAll('[data-test="shift"]')
+    expect(a!.get('[data-test="fill"]').text()).toBe('2/3')
+    expect(a!.classes()).toContain('level-free')
+    expect(a!.find('[data-test="full"]').exists()).toBe(false)
+    expect(b!.get('[data-test="fill"]').text()).toBe('3/3')
+    expect(b!.get('[data-test="full"]').text()).toBe('voll')
+    expect(b!.classes()).toContain('level-full')
+    expect(w.find('[data-test="shift-label"]').exists()).toBe(false)
+    expect(columns('2026-07-09').get('[data-test="shift-label"]').text()).toBe('Aufbau')
+  })
+  it('shows the time range and a date hint when the shift ends on another day', () => {
+    const w = columns('2026-07-10')
+    const night = w.findAll('[data-test="shift"]').find(s => s.text().includes('22:00'))!
+    expect(night.text()).toContain('22:00–03:00')
+    expect(night.get('[data-test="shift-end-date"]').text()).toContain('11.07.')
+    expect(w.findAll('[data-test="shift-end-date"]')).toHaveLength(1)
+  })
+  it('places cells exactly as layoutStationColumns says (row line = row index + 1 inside the list)', () => {
+    const w = columns('2026-07-10')
+    const { columns: cols, rows } = layoutStationColumns(dayOf('2026-07-10').shifts, stations, ZONE)
+    const rendered = w.findAll('[data-test="station"]')
+    expect(rendered).toHaveLength(cols.length)
+    cols.forEach((col, ci) => {
+      const cells = rendered[ci]!.findAll('[data-test="shift-cell"]')
+      expect(cells.map(c => c.attributes('style'))).toEqual(col.items.map(i =>
+        expect.stringContaining(`grid-row: ${i.rowStart + 1} / ${i.rowEnd + 1}; grid-column: ${i.lane + 1} / span ${i.laneSpan}`)))
+      expect(rendered[ci]!.attributes('style')).toContain(`repeat(${col.lanes}, minmax(0, 1fr))`)
+    })
+    expect(cols[0]!.lanes).toBe(2)
+    expect(w.get('[data-test="track"]').attributes('style')).toContain(`auto repeat(${rows.total}, auto) auto`)
+  })
+  it('uses the extra row when a shift reaches past midnight', () => {
+    const late = mount(StationColumns, { props: { event, day: buildDays(event, [shift('l', 's1', '2026-07-10T20:00:00.000Z', '2026-07-11T00:30:00.000Z')]).find(d => d.date === '2026-07-10')!, stations }, global })
+    expect(late.get('[data-test="track"]').attributes('style')).toContain('auto repeat(97, auto) auto')
+  })
+  it('emits edit for a card and add with day and station for "+ Schicht"', async () => {
+    const w = columns('2026-07-10')
+    await w.findAll('[data-test="shift"]')[0]!.trigger('click')
+    await w.findAll('[data-test="add-shift"]')[1]!.trigger('click')
+    expect(w.emitted('edit')).toEqual([['a']])
+    expect(w.emitted('add')).toEqual([['2026-07-10', 's2']])
+  })
+  it('shows an empty state with an add button on a day without shifts', async () => {
+    const w = columns('2026-07-11')
+    expect(w.find('[data-test="station"]').exists()).toBe(false)
+    expect(w.get('[data-test="empty"]').text()).toContain('Keine Schichten')
+    await w.get('[data-test="add-shift-empty"]').trigger('click')
+    expect(w.emitted('add')).toEqual([['2026-07-11']])
+  })
+})
+
+describe('DayOverview', () => {
+  const render = () => mount(DayOverview, { props: { event, shifts, stations }, global: { ...global, stubs: { StationColumns: true } } })
+  // The default day is the first day (today is outside the event)
+  it('shows "+ Aufbau" at the first day and a previous button only after switching', async () => {
+    const w = render()
+    expect(w.get('[data-test="add-setup"]').text()).toBe('+ Aufbau')
+    expect(w.find('[data-test="previous"]').exists()).toBe(false)
+    expect(w.get('[data-test="day-label"]').text()).toBe('Aufbau')
+    await w.get('[data-test="add-setup"]').trigger('click')
+    expect(w.emitted('add')).toEqual([['2026-07-08']])
+    await w.get('[data-test="next"]').trigger('click')
+    expect(w.find('[data-test="previous"]').exists()).toBe(true)
+    expect(w.find('[data-test="day-label"]').exists()).toBe(false)
+  })
+  it('shows "+ Abbau" at the last day (the teardown day after the event) and adds the day after it', async () => {
+    const w = render()
+    for (let i = 0; i < 4; i++) await w.get('[data-test="next"]').trigger('click')
+    expect(w.find('[data-test="next"]').exists()).toBe(false)
+    expect(w.get('[data-test="day-label"]').text()).toBe('Abbau')
+    await w.get('[data-test="add-teardown"]').trigger('click')
+    expect(w.emitted('add')).toEqual([['2026-07-14']])
+  })
+})

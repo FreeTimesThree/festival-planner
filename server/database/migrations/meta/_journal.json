@@ -50,6 +50,13 @@
       "when": 1795280889221,
       "tag": "0006_secret_rhino",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795705411630,
+      "tag": "0007_silent_steve_rogers",
+      "breakpoints": true
     }
   ]
 }

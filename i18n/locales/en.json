@@ -84,14 +84,10 @@
     "event_archived": "The event is archived.",
     "event_has_assignments": "The event already has assignments.",
     "event_start_in_past": "The first day cannot be in the past.",
-    "slot_change_conflict": "The change affects existing assignments.",
-    "slot_has_assignments": "The timeslot already has assignments.",
-    "station_has_assignments": "The station already has assignments.",
-    "station_slot_has_assignments": "The station already has assignments in this timeslot.",
-    "floater_station_protected": "The floater station cannot be changed.",
-    "floater_has_no_staffing": "The floater station has no staffing.",
-    "floater_station_exists": "A floater station already exists.",
-    "station_selection_invalid": "The station selection is invalid."
+    "station_has_assignments": "The station already has sign-ups.",
+    "shift_change_conflict": "The change affects existing sign-ups.",
+    "shift_capacity_below_assignments": "The capacity cannot be lowered below the number of sign-ups.",
+    "shift_has_assignments": "The timeslot already has sign-ups."
   },
   "overview": {
     "dates": "Period",
@@ -117,27 +113,25 @@
     "dialog": {
       "titleNew": "Add timeslot",
       "titleEdit": "Edit timeslot",
-      "copyTitle": "Copy an existing timeslot",
-      "copySource": "Timeslot",
-      "copyNone": "None, new timeslot",
-      "copyFrom": "Copy of: {name}",
-      "copyStations": "Also copy stations and numbers",
-      "name": "Name",
       "date": "Day",
       "startTime": "Start (time)",
       "endTime": "End (time)",
       "timeHint": "Without an end the timeslot ends at 24:00 (00:00 of the next day).",
-      "sameLength": "The copy is as long as the original.",
       "zone": "Time zone: {zone}",
       "save": "Save",
       "cancel": "Cancel",
       "delete": "Delete",
-      "deleteConfirm": "Really delete timeslot"
+      "deleteConfirm": "Really delete timeslot",
+      "station": "Station",
+      "endDate": "End (day)",
+      "capacity": "Helpers needed",
+      "chooseStation": "Please choose"
     },
     "error": {
-      "nameTooLong": "The name can be at most 100 characters long.",
       "dateTimeInvalid": "Please enter a valid date and time.",
-      "endBeforeStart": "The end must be after the start."
+      "endBeforeStart": "The end must be after the start.",
+      "stationRequired": "Please choose a station.",
+      "capacityInvalid": "Please enter a whole number from 1 to 1000."
     }
   },
   "days": {
@@ -149,7 +143,11 @@
     "phase": {
       "setup": "Setup",
       "teardown": "Teardown"
-    }
+    },
+    "fillTitle": "{count} of {capacity} places taken",
+    "full": "full",
+    "emptyDay": "There are no shifts on this day yet.",
+    "endsOn": "→ {date}"
   },
   "shiftView": {
     "edit": "Edit timeslot",
@@ -161,13 +159,6 @@
   },
   "stations": {
     "title": "Stations",
-    "required": "Helpers needed",
-    "saveRequired": "Save",
-    "remove": "Remove from timeslot",
-    "floater": "Floater",
-    "floaterHint": "No number, cannot be changed",
-    "none": "This timeslot has no stations yet.",
-    "add": "Add station",
     "create": "Create station",
     "edit": "Edit",
     "delete": "Delete",
@@ -178,28 +169,11 @@
       "editTitle": "Edit station",
       "save": "Save"
     },
-    "dialog": {
-      "title": "Add station",
-      "existing": "Choose an existing station",
-      "choose": "Please choose",
-      "createNew": "Create a new station",
-      "chooseExisting": "Choose an existing station",
-      "name": "Name",
-      "location": "Place (optional)",
-      "description": "Description (optional)",
-      "required": "Helpers needed",
-      "save": "Add",
-      "cancel": "Cancel"
-    },
     "error": {
-      "requiredInvalid": "Please enter a whole number.",
-      "requiredTooLow": "At least 1 helper is needed.",
-      "requiredTooHigh": "At most 1000 helpers are possible.",
       "nameRequired": "Please enter a name.",
       "nameTooLong": "The name can be at most 100 characters long.",
       "locationTooLong": "The place can be at most 200 characters long.",
-      "descriptionTooLong": "The description can be at most 2000 characters long.",
-      "stationRequired": "Please choose a station."
+      "descriptionTooLong": "The description can be at most 2000 characters long."
     }
   }
 }

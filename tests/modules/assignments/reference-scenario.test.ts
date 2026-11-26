@@ -3,13 +3,13 @@
 import { randomUUID } from 'node:crypto'
 import { eq, like, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { assignment, assignmentLog, membership, person, station, stationSlot } from '../../../server/database/schema'
+import { assignment, assignmentLog, membership, person, shift, station } from '../../../server/database/schema'
 import { buildFestivalScenario } from '../../../server/database/seed/festival-scenario'
 import type { FestivalScenario } from '../../../server/database/seed/festival-scenario'
 import { createPrng } from '../../../server/database/seed/prng'
 import { createTestDb } from '../../helpers/db'
-import { AlreadySignedUpError, OverlapError, signUp, StationFullError } from '#modules/assignments'
-import { listSlotsWithPhase } from '#modules/slots'
+import { AlreadySignedUpError, OverlapError, ShiftFullError, signUp } from '#modules/assignments'
+import { listShifts } from '#modules/shifts'
 
 const POOL_SIZE = 8
 const MAX_DURATION_MS = 60_000
@@ -37,43 +37,43 @@ describe('reference festival scenario', () => {
     const { eventId } = scenario
     expect(await db.select().from(person).where(like(person.email, `%.${emailTag}@example.test`))).toHaveLength(200)
     expect(await db.select().from(membership).where(eq(membership.eventId, eventId))).toHaveLength(200)
-    const slots = await listSlotsWithPhase(db, eventId)
-    expect(slots).toHaveLength(20)
-    expect(slots.filter(s => s.phase === 'setup')).toHaveLength(2)
-    expect(slots.filter(s => s.phase === 'event')).toHaveLength(16)
-    expect(slots.filter(s => s.phase === 'teardown')).toHaveLength(2)
+    const shifts = await listShifts(db, eventId)
+    expect(shifts).toHaveLength(502)
+    expect(shifts.filter(s => s.phase === 'setup')).toHaveLength(8)
+    expect(shifts.filter(s => s.phase === 'event')).toHaveLength(486)
+    expect(shifts.filter(s => s.phase === 'teardown')).toHaveLength(8)
+    expect(shifts.every(s => s.capacity >= 1 && s.capacity <= 4 && s.assignmentCount === 0)).toBe(true)
     const stations = await db.select().from(station).where(eq(station.eventId, eventId))
-    expect(stations.filter(s => s.kind === 'normal')).toHaveLength(38)
-    expect(stations.filter(s => s.kind === 'floater')).toHaveLength(1)
-    const rows = await db.select().from(stationSlot).where(eq(stationSlot.eventId, eventId))
-    expect(rows).toHaveLength(496)
-    expect(rows.every(r => r.required >= 2 && r.required <= 4)).toBe(true)
+    expect(stations).toHaveLength(38)
+    // no special station: the scenario has no floater
+    expect(stations.every(s => s.name !== '')).toBe(true)
   })
 
   it('200 members sign up in parallel without breaking an invariant', { timeout: 120_000 }, async () => {
-    const { eventId, persons, slots, stations, floaterStationId } = scenario
+    const { eventId, persons, shifts, stations } = scenario
     const rand = createPrng(20260710)
     const pick = <T>(items: T[]): T => items[Math.floor(rand() * items.length)]!
-    const eventSlots = slots.filter(s => s.kind === 'event')
-    const eventStations = stations.filter(s => s.phase === 'event')
+    const eventShifts = shifts.filter(s => s.phase === 'event')
+    const eventStationIds = new Set(stations.filter(s => s.phase === 'event').map(s => s.id))
+    // skewed towards low indexes so that some popular shifts fill up
+    const stationOrder = stations.filter(s => eventStationIds.has(s.id)).map(s => s.id)
+    const byStation = new Map(stationOrder.map(id => [id, eventShifts.filter(s => s.stationId === id)]))
 
     // Plan all attempts up front from the seeded PRNG so the run is reproducible.
     const plans = persons.map((p) => {
-      const picked = [...eventSlots].sort(() => rand() - 0.5).slice(0, 5)
-      const attempts = picked.map(sl => ({
-        slotId: sl.id,
-        // skewed towards low indexes so that some popular stations fill up
-        stationId: eventStations[Math.floor(rand() ** 2 * eventStations.length)]!.id,
-      }))
-      // some floater attempts, partly in a slot the person already tried (-> AlreadySignedUp or Overlap-free success)
-      if (rand() < 0.5) attempts.push({ slotId: pick(eventSlots).id, stationId: floaterStationId })
-      if (rand() < 0.2) attempts.push({ slotId: pick(slots).id, stationId: floaterStationId })
+      const attempts = Array.from({ length: 5 }, () => {
+        const stationShifts = byStation.get(stationOrder[Math.floor(rand() ** 2 * stationOrder.length)]!)!
+        return { shiftId: pick(stationShifts).id }
+      })
+      // some attempts in any shift, also setup/teardown ones (and repeats -> AlreadySignedUp or Overlap)
+      if (rand() < 0.5) attempts.push({ shiftId: pick(eventShifts).id })
+      if (rand() < 0.2) attempts.push({ shiftId: pick(shifts).id })
       return { personId: p.id, attempts }
     })
 
-    const acceptable = [StationFullError, OverlapError, AlreadySignedUpError]
+    const acceptable = [ShiftFullError, OverlapError, AlreadySignedUpError]
     const unexpected: unknown[] = []
-    const succeeded: Array<{ personId: string, slotId: string }> = []
+    const succeeded: Array<{ personId: string, shiftId: string }> = []
     const counts = new Map<string, number>()
 
     const started = performance.now()
@@ -81,7 +81,7 @@ describe('reference festival scenario', () => {
       for (const attempt of attempts) {
         try {
           await signUp(deps(), { eventId, personId, ...attempt })
-          succeeded.push({ personId, slotId: attempt.slotId })
+          succeeded.push({ personId, shiftId: attempt.shiftId })
         }
         catch (error) {
           const name = error instanceof Error ? error.constructor.name : String(error)
@@ -100,34 +100,52 @@ describe('reference festival scenario', () => {
     const rows = await db.select().from(assignment).where(eq(assignment.eventId, eventId))
     expect(rows).toHaveLength(succeeded.length)
 
-    const required = new Map((await db.select().from(stationSlot).where(eq(stationSlot.eventId, eventId)))
-      .map(r => [`${r.stationId}|${r.slotId}`, r.required]))
-    const perStationSlot = new Map<string, number>()
+    const capacity = new Map((await db.select().from(shift).where(eq(shift.eventId, eventId))).map(r => [r.id, r.capacity]))
+    const perShift = new Map<string, number>()
     for (const r of rows) {
-      if (r.stationId === floaterStationId) continue
-      const key = `${r.stationId}|${r.slotId}`
-      perStationSlot.set(key, (perStationSlot.get(key) ?? 0) + 1)
+      perShift.set(r.shiftId, (perShift.get(r.shiftId) ?? 0) + 1)
     }
-    for (const [key, n] of perStationSlot) {
-      expect(required.has(key), `station_slot ${key} exists`).toBe(true)
-      expect(n, `station_slot ${key}`).toBeLessThanOrEqual(required.get(key)!)
+    for (const [shiftId, n] of perShift) {
+      expect(n, `shift ${shiftId}`).toBeLessThanOrEqual(capacity.get(shiftId)!)
     }
+    expect([...perShift].some(([id, n]) => n === capacity.get(id)), 'some shift is full').toBe(true)
 
     const overlaps = await db.execute(sql`
       SELECT a.person_id FROM assignment a
       JOIN assignment b ON a.person_id = b.person_id AND a.id < b.id
-      JOIN slot sa ON sa.id = a.slot_id
-      JOIN slot sb ON sb.id = b.slot_id
+      JOIN shift sa ON sa.id = a.shift_id
+      JOIN shift sb ON sb.id = b.shift_id
       WHERE a.event_id = ${eventId} AND sa.starts_at < sb.ends_at AND sb.starts_at < sa.ends_at`)
     expect(overlaps.rows).toHaveLength(0)
 
     const logs = await db.select().from(assignmentLog).where(eq(assignmentLog.eventId, eventId))
     expect(logs).toHaveLength(succeeded.length)
     expect(logs.every(l => l.action === 'signed_up')).toBe(true)
-    const logKeys = new Set(logs.map(l => `${l.personId}|${l.slotId}`))
+    const logKeys = new Set(logs.map(l => `${l.personId}|${l.shiftId}`))
     expect(logKeys.size).toBe(logs.length)
     for (const s of succeeded) {
-      expect(logKeys.has(`${s.personId}|${s.slotId}`)).toBe(true)
+      expect(logKeys.has(`${s.personId}|${s.shiftId}`)).toBe(true)
     }
+  })
+
+  it('the seeded variant keeps capacity and has no overlap per person', async () => {
+    const seeded = await buildFestivalScenario(db, { emailTag: randomUUID(), withAssignments: true })
+    expect(seeded.assignments).toBeGreaterThan(500)
+    const rows = await db.select().from(assignment).where(eq(assignment.eventId, seeded.eventId))
+    expect(rows).toHaveLength(seeded.assignments)
+    const capacity = new Map(seeded.shifts.map(s => [s.id, s.capacity]))
+    const perShift = new Map<string, number>()
+    for (const r of rows) perShift.set(r.shiftId, (perShift.get(r.shiftId) ?? 0) + 1)
+    expect([...perShift].every(([id, n]) => n <= capacity.get(id)!)).toBe(true)
+    expect([...perShift].some(([id, n]) => n === capacity.get(id))).toBe(true) // full shifts
+    expect(perShift.size).toBeLessThan(seeded.shifts.length) // and empty ones
+    const overlaps = await db.execute(sql`
+      SELECT a.person_id FROM assignment a
+      JOIN assignment b ON a.person_id = b.person_id AND a.id < b.id
+      JOIN shift sa ON sa.id = a.shift_id
+      JOIN shift sb ON sb.id = b.shift_id
+      WHERE a.event_id = ${seeded.eventId} AND sa.starts_at < sb.ends_at AND sb.starts_at < sa.ends_at`)
+    expect(overlaps.rows).toHaveLength(0)
+    expect(await db.select().from(assignmentLog).where(eq(assignmentLog.eventId, seeded.eventId))).toHaveLength(seeded.assignments)
   })
 })

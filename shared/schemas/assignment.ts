@@ -1,8 +1,7 @@
 import { z } from 'zod'
 
 export const assignmentInputSchema = z.object({
-  slotId: z.uuid({ error: 'assignment.slotIdInvalid' }),
-  stationId: z.uuid({ error: 'assignment.stationIdInvalid' }),
+  shiftId: z.uuid({ error: 'assignment.shiftIdInvalid' }),
 })
 
 export type AssignmentInput = z.input<typeof assignmentInputSchema>

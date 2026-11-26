@@ -1,14 +1,14 @@
 import { ForbiddenError, IDENTITY_LIMITS, InvalidCodeError, TooManyRequestsError, UnauthenticatedError } from '#modules/identity'
 import { EventArchivedError, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError } from '#modules/events'
-import { SlotNotFoundError, StationNotFoundError } from '#modules/assignments'
-import { SlotChangeConflictError, SlotHasAssignmentsError } from '#modules/slots'
+import { ShiftNotFoundError as AssignmentShiftNotFoundError } from '#modules/assignments'
 import {
-  FloaterHasNoStaffingError,
-  FloaterStationProtectedError,
-  StationHasAssignmentsError,
-  StationSelectionError,
-  StationSlotHasAssignmentsError,
-} from '#modules/stations'
+  ShiftCapacityBelowAssignmentsError,
+  ShiftChangeConflictError,
+  ShiftHasAssignmentsError,
+  ShiftNotFoundError,
+  ShiftStationNotFoundError,
+} from '#modules/shifts'
+import { StationHasAssignmentsError, StationNotFoundError } from '#modules/stations'
 import { ValidationError } from '#shared/errors'
 
 export interface HttpErrorResponse {
@@ -29,16 +29,17 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   if (err instanceof EventArchivedError) return { status: 409, headers: {}, body: { code: 'event_archived' } }
   if (err instanceof EventHasAssignmentsError) return { status: 409, headers: {}, body: { code: 'event_has_assignments' } }
   // Unknown id and an id of another event look the same: no leak across events.
-  if (err instanceof SlotNotFoundError || err instanceof StationNotFoundError) return { status: 404, headers: {}, body: { code: 'not_found' } }
-  if (err instanceof SlotChangeConflictError) return { status: 409, headers: {}, body: { code: err.code, conflictCount: err.conflicts.length } }
   if (
-    err instanceof SlotHasAssignmentsError
-    || err instanceof StationHasAssignmentsError
-    || err instanceof StationSlotHasAssignmentsError
-    || err instanceof FloaterStationProtectedError
-    || err instanceof FloaterHasNoStaffingError
-  ) return { status: 409, headers: {}, body: { code: err.code } }
-  if (err instanceof StationSelectionError) return { status: 400, headers: {}, body: { code: err.code } }
+    err instanceof ShiftNotFoundError
+    || err instanceof AssignmentShiftNotFoundError
+    || err instanceof ShiftStationNotFoundError
+    || err instanceof StationNotFoundError
+  ) return { status: 404, headers: {}, body: { code: 'not_found' } }
+  if (err instanceof ShiftChangeConflictError) return { status: 409, headers: {}, body: { code: err.code, conflictCount: err.conflicts.length } }
+  if (err instanceof ShiftCapacityBelowAssignmentsError) return { status: 409, headers: {}, body: { code: err.code, count: err.count } }
+  if (err instanceof ShiftHasAssignmentsError || err instanceof StationHasAssignmentsError) {
+    return { status: 409, headers: {}, body: { code: err.code, count: err.count } }
+  }
   if (err instanceof TooManyRequestsError) {
     return {
       status: 429,

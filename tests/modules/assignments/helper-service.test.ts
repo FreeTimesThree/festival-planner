@@ -1,32 +1,21 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { assignment, assignmentLog } from '../../../server/database/schema'
 import { createTestDb } from '../../helpers/db'
-import {
-  createAssignment,
-  createEvent,
-  createFloaterStation,
-  createMember,
-  createPerson,
-  createSlot,
-  createStation,
-  createStationSlot,
-} from '../../helpers/factories'
+import { createAssignment, createEvent, createMember, createPerson, createShift, createStation } from '../../helpers/factories'
 import { ASSIGNMENT_ACTION, EVENT_STATUS } from '#shared/domain'
 import {
   AlreadySignedUpError,
-  changeStation,
+  changeShift,
   EventNotOngoingError,
   NotMemberError,
   NotSignedUpError,
   OverlapError,
+  ShiftFullError,
+  ShiftNotFoundError,
+  ShiftStartedError,
   signUp,
-  SlotNotFoundError,
-  SlotStartedError,
-  StationFullError,
-  StationNotFoundError,
-  StationNotInSlotError,
   withdraw,
 } from '#modules/assignments'
 
@@ -42,147 +31,116 @@ const BEFORE = new Date('2026-07-01T08:00:00Z')
 const deps = (now: Date = BEFORE) => ({ db, clock: () => now })
 const utc = (hhmm: string) => new Date(`2026-07-10T${hhmm}:00Z`)
 
-async function stationsAndSlot(required = 2) {
+/** An event with station "Bar" and a 10:00-12:00 shift there. */
+async function eventWithShift(capacity = 2) {
   const event = await createEvent(db)
-  const slot = await createSlot(db, { eventId: event.id, name: 'Frueh', startsAt: utc('10:00'), endsAt: utc('12:00') })
-  const station = await createStation(db, { eventId: event.id, name: 'Bar' })
-  await createStationSlot(db, { eventId: event.id, stationId: station.id, slotId: slot.id, required })
-  return { event, slot, station }
+  const bar = await createStation(db, { eventId: event.id, name: 'Bar' })
+  const shift = await createShift(db, { eventId: event.id, stationId: bar.id, startsAt: utc('10:00'), endsAt: utc('12:00'), capacity })
+  const addShift = async (from: string, to: string, opts: { stationId?: string, capacity?: number } = {}) =>
+    createShift(db, { eventId: event.id, stationId: opts.stationId ?? bar.id, startsAt: utc(from), endsAt: utc(to), capacity: opts.capacity ?? 5 })
+  return { event, bar, shift, addShift }
 }
 
-async function countAt(eventId: string, stationId: string, slotId: string) {
-  const rows = await db.select().from(assignment).where(and(
-    eq(assignment.eventId, eventId),
-    eq(assignment.stationId, stationId),
-    eq(assignment.slotId, slotId),
-  ))
-  return rows.length
-}
-
+const countIn = async (shiftId: string) => (await db.select().from(assignment).where(eq(assignment.shiftId, shiftId))).length
 const logsOf = (eventId: string) => db.select().from(assignmentLog).where(eq(assignmentLog.eventId, eventId))
 const assignmentsOf = (eventId: string) => db.select().from(assignment).where(eq(assignment.eventId, eventId))
 
 describe('signUp', () => {
-  it('third sign-up on a station needing 2 throws StationFullError, the station keeps exactly 2', async () => {
-    const { event, slot, station } = await stationsAndSlot(2)
+  it('capacity is a hard maximum: the third sign-up on capacity 2 throws ShiftFullError, the shift keeps 2', async () => {
+    const { event, shift } = await eventWithShift(2)
     const [a, b, c] = [await createMember(db, event), await createMember(db, event), await createMember(db, event)]
-    const input = { eventId: event.id, slotId: slot.id, stationId: station.id }
+    const input = { eventId: event.id, shiftId: shift.id }
 
     const first = await signUp(deps(), { ...input, personId: a.id })
-    expect(first.assignment).toMatchObject({ personId: a.id, stationId: station.id, slotId: slot.id })
-    expect(first.changes).toEqual([{ stationId: station.id, slotId: slot.id, required: 2, countAfter: 1, belowRequired: true }])
+    expect(first.assignment).toMatchObject({ personId: a.id, shiftId: shift.id })
+    expect(first.changes).toEqual([{ shiftId: shift.id, capacity: 2, countAfter: 1 }])
     const second = await signUp(deps(), { ...input, personId: b.id })
-    expect(second.changes).toEqual([{ stationId: station.id, slotId: slot.id, required: 2, countAfter: 2, belowRequired: false }])
+    expect(second.changes).toEqual([{ shiftId: shift.id, capacity: 2, countAfter: 2 }])
 
     const err = await signUp(deps(), { ...input, personId: c.id }).catch(e => e)
-    expect(err).toBeInstanceOf(StationFullError)
-    expect(err).toMatchObject({ code: 'station_full', required: 2, current: 2 })
-    expect(await countAt(event.id, station.id, slot.id)).toBe(2)
+    expect(err).toBeInstanceOf(ShiftFullError)
+    expect(err).toMatchObject({ capacity: 2, current: 2 })
+    expect(await countIn(shift.id)).toBe(2)
   })
 
-  it('overlap with slot A names slot A (name, time, station); a touching slot C succeeds', async () => {
-    const event = await createEvent(db)
-    const person = await createMember(db, event)
-    const slotA = await createSlot(db, { eventId: event.id, name: 'Slot A', startsAt: utc('10:00'), endsAt: utc('12:00') })
-    const slotB = await createSlot(db, { eventId: event.id, name: 'Slot B', startsAt: utc('11:00'), endsAt: utc('13:00') })
-    const slotC = await createSlot(db, { eventId: event.id, name: 'Slot C', startsAt: utc('12:00'), endsAt: utc('14:00') })
-    const bar = await createStation(db, { eventId: event.id, name: 'Bar' })
+  it('an overlapping shift is rejected naming the held shift (station, time); a touching shift succeeds', async () => {
+    const { event, bar, shift: held, addShift } = await eventWithShift()
     const kasse = await createStation(db, { eventId: event.id, name: 'Kasse' })
-    for (const s of [slotA, slotB, slotC]) {
-      await createStationSlot(db, { eventId: event.id, stationId: bar.id, slotId: s.id })
-      await createStationSlot(db, { eventId: event.id, stationId: kasse.id, slotId: s.id })
-    }
+    const overlapping = await addShift('11:00', '13:00', { stationId: kasse.id })
+    const touching = await addShift('12:00', '14:00', { stationId: kasse.id })
+    const person = await createMember(db, event)
 
-    await signUp(deps(), { eventId: event.id, slotId: slotA.id, stationId: bar.id, personId: person.id })
-    const err = await signUp(deps(), { eventId: event.id, slotId: slotB.id, stationId: kasse.id, personId: person.id }).catch(e => e)
+    await signUp(deps(), { eventId: event.id, shiftId: held.id, personId: person.id })
+    const err = await signUp(deps(), { eventId: event.id, shiftId: overlapping.id, personId: person.id }).catch(e => e)
     expect(err).toBeInstanceOf(OverlapError)
     expect(err.conflict).toEqual({
-      slotId: slotA.id,
-      slotName: 'Slot A',
-      startsAt: utc('10:00'),
-      endsAt: utc('12:00'),
+      shiftId: held.id,
       stationId: bar.id,
       stationName: 'Bar',
+      startsAt: utc('10:00'),
+      endsAt: utc('12:00'),
     })
 
-    await expect(signUp(deps(), { eventId: event.id, slotId: slotC.id, stationId: kasse.id, personId: person.id }))
-      .resolves.toMatchObject({ assignment: { slotId: slotC.id, stationId: kasse.id } })
+    await expect(signUp(deps(), { eventId: event.id, shiftId: touching.id, personId: person.id }))
+      .resolves.toMatchObject({ assignment: { shiftId: touching.id } })
     expect(await assignmentsOf(event.id)).toHaveLength(2)
   })
 
-  it('signing up twice for the same slot throws AlreadySignedUpError (same and different station)', async () => {
-    const { event, slot, station } = await stationsAndSlot(5)
-    const other = await createStation(db, { eventId: event.id })
-    await createStationSlot(db, { eventId: event.id, stationId: other.id, slotId: slot.id })
+  it('overlapping shifts of the same station are also rejected', async () => {
+    const { event, shift, addShift } = await eventWithShift()
+    const parallel = await addShift('10:00', '12:00')
     const person = await createMember(db, event)
-    await signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id })
-
-    await expect(signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id }))
-      .rejects.toBeInstanceOf(AlreadySignedUpError)
-    await expect(signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: other.id, personId: person.id }))
-      .rejects.toMatchObject({ code: 'already_signed_up', stationId: station.id })
+    await signUp(deps(), { eventId: event.id, shiftId: shift.id, personId: person.id })
+    await expect(signUp(deps(), { eventId: event.id, shiftId: parallel.id, personId: person.id }))
+      .rejects.toBeInstanceOf(OverlapError)
   })
 
-  it('floater: no station_slot row and no capacity', async () => {
-    const { event, slot } = await stationsAndSlot()
-    const floater = await createFloaterStation(db, { eventId: event.id })
+  it('signing up twice for the same shift throws AlreadySignedUpError', async () => {
+    const { event, shift } = await eventWithShift(5)
     const person = await createMember(db, event)
-    const result = await signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: floater.id, personId: person.id })
-    expect(result.assignment).toMatchObject({ stationId: floater.id })
-    expect(result.changes).toEqual([])
+    await signUp(deps(), { eventId: event.id, shiftId: shift.id, personId: person.id })
+
+    await expect(signUp(deps(), { eventId: event.id, shiftId: shift.id, personId: person.id }))
+      .rejects.toMatchObject({ code: 'already_signed_up', shiftId: shift.id })
+    expect(await countIn(shift.id)).toBe(1)
   })
 
-  it('a normal station not offered in the slot throws StationNotInSlotError', async () => {
-    const { event, slot } = await stationsAndSlot()
-    const elsewhere = await createStation(db, { eventId: event.id })
+  it('an unknown shift, or one of another event, throws ShiftNotFoundError on every path', async () => {
+    const { event, shift } = await eventWithShift()
+    const other = await eventWithShift()
     const person = await createMember(db, event)
-    await expect(signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: elsewhere.id, personId: person.id }))
-      .rejects.toBeInstanceOf(StationNotInSlotError)
-  })
-
-  it('unknown slot or station, or one of another event, throws the not-found errors', async () => {
-    const { event, slot, station } = await stationsAndSlot()
-    const other = await stationsAndSlot()
-    const person = await createMember(db, event)
+    await signUp(deps(), { eventId: event.id, shiftId: shift.id, personId: person.id })
     const base = { eventId: event.id, personId: person.id }
 
-    await expect(signUp(deps(), { ...base, slotId: randomUUID(), stationId: station.id }))
-      .rejects.toMatchObject({ code: 'slot_not_found' })
-    await expect(signUp(deps(), { ...base, slotId: other.slot.id, stationId: station.id }))
-      .rejects.toBeInstanceOf(SlotNotFoundError)
-    await expect(signUp(deps(), { ...base, slotId: slot.id, stationId: randomUUID() }))
-      .rejects.toMatchObject({ code: 'station_not_found' })
-    await expect(signUp(deps(), { ...base, slotId: slot.id, stationId: other.station.id }))
-      .rejects.toBeInstanceOf(StationNotFoundError)
-    await expect(changeStation(deps(), { ...base, slotId: slot.id, stationId: other.station.id }))
-      .rejects.toBeInstanceOf(StationNotFoundError)
-    await expect(withdraw(deps(), { ...base, slotId: other.slot.id }))
-      .rejects.toBeInstanceOf(SlotNotFoundError)
+    await expect(signUp(deps(), { ...base, shiftId: randomUUID() })).rejects.toBeInstanceOf(ShiftNotFoundError)
+    await expect(signUp(deps(), { ...base, shiftId: other.shift.id })).rejects.toBeInstanceOf(ShiftNotFoundError)
+    await expect(changeShift(deps(), { ...base, fromShiftId: shift.id, toShiftId: other.shift.id }))
+      .rejects.toBeInstanceOf(ShiftNotFoundError)
+    await expect(withdraw(deps(), { ...base, shiftId: other.shift.id })).rejects.toBeInstanceOf(ShiftNotFoundError)
   })
 })
 
-describe('changeStation', () => {
-  it('before the slot start: updates both counts and logs station_changed with previous_station_id', async () => {
-    const { event, slot, station: bar } = await stationsAndSlot(2)
+describe('changeShift', () => {
+  it('moves to another shift: both counts change, one log row with both shifts and stations', async () => {
+    const { event, bar, shift: from } = await eventWithShift(2)
     const kasse = await createStation(db, { eventId: event.id, name: 'Kasse' })
-    await createStationSlot(db, { eventId: event.id, stationId: kasse.id, slotId: slot.id, required: 1 })
+    // same time at another station: overlaps the shift being left, which does not count
+    const to = await createShift(db, { eventId: event.id, stationId: kasse.id, startsAt: utc('10:00'), endsAt: utc('12:00'), capacity: 1 })
     const person = await createMember(db, event)
-    await signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: bar.id, personId: person.id })
+    await signUp(deps(), { eventId: event.id, shiftId: from.id, personId: person.id })
 
-    const result = await changeStation(deps(), { eventId: event.id, slotId: slot.id, stationId: kasse.id, personId: person.id })
-    expect(result.assignment).toMatchObject({ stationId: kasse.id, personId: person.id })
-    expect(await countAt(event.id, bar.id, slot.id)).toBe(0)
-    expect(await countAt(event.id, kasse.id, slot.id)).toBe(1)
-    const byStation = Object.fromEntries(result.changes.map(c => [c.stationId, c]))
+    const result = await changeShift(deps(), { eventId: event.id, fromShiftId: from.id, toShiftId: to.id, personId: person.id })
+    expect(result.assignment).toMatchObject({ shiftId: to.id, personId: person.id })
+    expect(await countIn(from.id)).toBe(0)
+    expect(await countIn(to.id)).toBe(1)
     expect(result.changes).toHaveLength(2)
-    expect(byStation[bar.id]).toEqual({ stationId: bar.id, slotId: slot.id, required: 2, countAfter: 0, belowRequired: true })
-    expect(byStation[kasse.id]).toEqual({ stationId: kasse.id, slotId: slot.id, required: 1, countAfter: 1, belowRequired: false })
+    expect(Object.fromEntries(result.changes.map(c => [c.shiftId, c.countAfter]))).toEqual({ [from.id]: 0, [to.id]: 1 })
 
-    const logs = await logsOf(event.id)
-    const changed = logs.filter(l => l.action === ASSIGNMENT_ACTION.STATION_CHANGED)
+    const changed = (await logsOf(event.id)).filter(l => l.action === ASSIGNMENT_ACTION.STATION_CHANGED)
     expect(changed).toHaveLength(1)
     expect(changed[0]).toMatchObject({
-      slotId: slot.id,
+      shiftId: to.id,
+      previousShiftId: from.id,
       personId: person.id,
       stationId: kasse.id,
       previousStationId: bar.id,
@@ -190,179 +148,172 @@ describe('changeStation', () => {
     })
   })
 
-  it('to and from the floater station', async () => {
-    const { event, slot, station } = await stationsAndSlot(2)
-    const floater = await createFloaterStation(db, { eventId: event.id })
+  it('the target must not overlap another held shift', async () => {
+    const { event, shift: from, addShift } = await eventWithShift()
+    const other = await addShift('14:00', '16:00')
+    const target = await addShift('15:00', '17:00')
     const person = await createMember(db, event)
-    await signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id })
+    await createAssignment(db, { eventId: event.id, shiftId: from.id, personId: person.id })
+    await createAssignment(db, { eventId: event.id, shiftId: other.id, personId: person.id })
 
-    const toFloater = await changeStation(deps(), { eventId: event.id, slotId: slot.id, stationId: floater.id, personId: person.id })
-    expect(toFloater.changes).toEqual([{ stationId: station.id, slotId: slot.id, required: 2, countAfter: 0, belowRequired: true }])
-    const back = await changeStation(deps(), { eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id })
-    expect(back.changes).toEqual([{ stationId: station.id, slotId: slot.id, required: 2, countAfter: 1, belowRequired: true }])
+    const err = await changeShift(deps(), { eventId: event.id, fromShiftId: from.id, toShiftId: target.id, personId: person.id }).catch(e => e)
+    expect(err).toBeInstanceOf(OverlapError)
+    expect(err.conflict.shiftId).toBe(other.id)
+    expect(await countIn(from.id)).toBe(1)
   })
 
-  it('into a full station throws StationFullError; without assignment NotSignedUpError; same station AlreadySignedUpError', async () => {
-    const { event, slot, station: full } = await stationsAndSlot(1)
-    const other = await createStation(db, { eventId: event.id })
-    await createStationSlot(db, { eventId: event.id, stationId: other.id, slotId: slot.id })
+  it('into a full shift ShiftFullError; without sign-up NotSignedUpError; to a held or the same shift AlreadySignedUpError', async () => {
+    const { event, shift: full, addShift } = await eventWithShift(1)
+    const free = await addShift('10:00', '12:00')
+    const later = await addShift('14:00', '16:00')
     const [a, b, c] = [await createMember(db, event), await createMember(db, event), await createMember(db, event)]
-    await createAssignment(db, { eventId: event.id, slotId: slot.id, personId: a.id, stationId: full.id })
-    await createAssignment(db, { eventId: event.id, slotId: slot.id, personId: b.id, stationId: other.id })
+    await createAssignment(db, { eventId: event.id, shiftId: full.id, personId: a.id })
+    await createAssignment(db, { eventId: event.id, shiftId: free.id, personId: b.id })
+    await createAssignment(db, { eventId: event.id, shiftId: later.id, personId: b.id })
+    const move = (personId: string, fromShiftId: string, toShiftId: string) =>
+      changeShift(deps(), { eventId: event.id, fromShiftId, toShiftId, personId })
 
-    await expect(changeStation(deps(), { eventId: event.id, slotId: slot.id, stationId: full.id, personId: b.id }))
-      .rejects.toBeInstanceOf(StationFullError)
-    await expect(changeStation(deps(), { eventId: event.id, slotId: slot.id, stationId: other.id, personId: c.id }))
-      .rejects.toBeInstanceOf(NotSignedUpError)
-    await expect(changeStation(deps(), { eventId: event.id, slotId: slot.id, stationId: other.id, personId: b.id }))
-      .rejects.toBeInstanceOf(AlreadySignedUpError)
-    expect(await countAt(event.id, full.id, slot.id)).toBe(1)
-    expect(await countAt(event.id, other.id, slot.id)).toBe(1)
+    await expect(move(b.id, free.id, full.id)).rejects.toBeInstanceOf(ShiftFullError)
+    await expect(move(c.id, free.id, later.id)).rejects.toBeInstanceOf(NotSignedUpError)
+    await expect(move(b.id, free.id, later.id)).rejects.toBeInstanceOf(AlreadySignedUpError)
+    await expect(move(b.id, free.id, free.id)).rejects.toBeInstanceOf(AlreadySignedUpError)
+    expect([await countIn(full.id), await countIn(free.id), await countIn(later.id)]).toEqual([1, 1, 1])
   })
 })
 
 describe('withdraw', () => {
-  it('deletes the assignment, keeps the log, reports the station falling below required', async () => {
-    const { event, slot, station } = await stationsAndSlot(1)
+  it('deletes the assignment and logs the withdrawal with the shift and its station', async () => {
+    const { event, bar, shift } = await eventWithShift(1)
     const person = await createMember(db, event)
-    await signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id })
+    await signUp(deps(), { eventId: event.id, shiftId: shift.id, personId: person.id })
 
-    const result = await withdraw(deps(), { eventId: event.id, slotId: slot.id, personId: person.id })
-    expect(result.assignment).toMatchObject({ personId: person.id, stationId: station.id })
-    expect(result.changes).toEqual([{ stationId: station.id, slotId: slot.id, required: 1, countAfter: 0, belowRequired: true }])
+    const result = await withdraw(deps(), { eventId: event.id, shiftId: shift.id, personId: person.id })
+    expect(result.assignment).toMatchObject({ personId: person.id, shiftId: shift.id })
+    expect(result.changes).toEqual([{ shiftId: shift.id, capacity: 1, countAfter: 0 }])
     expect(await assignmentsOf(event.id)).toHaveLength(0)
 
     const logs = await logsOf(event.id)
     expect(logs.map(l => l.action).sort()).toEqual([ASSIGNMENT_ACTION.SIGNED_UP, ASSIGNMENT_ACTION.WITHDRAWN].sort())
     expect(logs.find(l => l.action === ASSIGNMENT_ACTION.WITHDRAWN)).toMatchObject({
       personId: person.id,
-      slotId: slot.id,
+      shiftId: shift.id,
+      previousShiftId: null,
       stationId: null,
-      previousStationId: station.id,
+      previousStationId: bar.id,
       authorId: person.id,
     })
   })
 
-  it('without assignment throws NotSignedUpError', async () => {
-    const { event, slot } = await stationsAndSlot()
+  it('without sign-up throws NotSignedUpError', async () => {
+    const { event, shift } = await eventWithShift()
     const person = await createMember(db, event)
-    await expect(withdraw(deps(), { eventId: event.id, slotId: slot.id, personId: person.id }))
+    await expect(withdraw(deps(), { eventId: event.id, shiftId: shift.id, personId: person.id }))
       .rejects.toBeInstanceOf(NotSignedUpError)
   })
 })
 
-describe('slot start (helper rule)', () => {
+describe('shift start (helper rule)', () => {
   it.each([
     ['after the start', utc('10:30')],
     ['exactly at the start', utc('10:00')],
-  ])('%s: signUp, changeStation and withdraw throw SlotStartedError', async (_label, now) => {
-    const { event, slot, station } = await stationsAndSlot(5)
-    const other = await createStation(db, { eventId: event.id })
-    await createStationSlot(db, { eventId: event.id, stationId: other.id, slotId: slot.id })
+  ])('%s: signUp, withdraw and moving into or out of the shift throw ShiftStartedError', async (_label, now) => {
+    const { event, shift, addShift } = await eventWithShift(5)
+    const later = await addShift('14:00', '16:00')
     const signedUp = await createMember(db, event)
     const fresh = await createMember(db, event)
-    await signUp(deps(), { eventId: event.id, slotId: slot.id, stationId: station.id, personId: signedUp.id })
+    const elsewhere = await createMember(db, event)
+    await signUp(deps(), { eventId: event.id, shiftId: shift.id, personId: signedUp.id })
+    await signUp(deps(), { eventId: event.id, shiftId: later.id, personId: elsewhere.id })
     const late = deps(now)
 
-    await expect(signUp(late, { eventId: event.id, slotId: slot.id, stationId: station.id, personId: fresh.id }))
-      .rejects.toBeInstanceOf(SlotStartedError)
-    await expect(changeStation(late, { eventId: event.id, slotId: slot.id, stationId: other.id, personId: signedUp.id }))
-      .rejects.toBeInstanceOf(SlotStartedError)
-    await expect(withdraw(late, { eventId: event.id, slotId: slot.id, personId: signedUp.id }))
-      .rejects.toBeInstanceOf(SlotStartedError)
-    expect(await assignmentsOf(event.id)).toEqual([expect.objectContaining({ personId: signedUp.id, stationId: station.id })])
+    await expect(signUp(late, { eventId: event.id, shiftId: shift.id, personId: fresh.id }))
+      .rejects.toBeInstanceOf(ShiftStartedError)
+    await expect(changeShift(late, { eventId: event.id, fromShiftId: shift.id, toShiftId: later.id, personId: signedUp.id }))
+      .rejects.toBeInstanceOf(ShiftStartedError)
+    await expect(changeShift(late, { eventId: event.id, fromShiftId: later.id, toShiftId: shift.id, personId: elsewhere.id }))
+      .rejects.toBeInstanceOf(ShiftStartedError)
+    await expect(withdraw(late, { eventId: event.id, shiftId: shift.id, personId: signedUp.id }))
+      .rejects.toBeInstanceOf(ShiftStartedError)
+    expect(await countIn(shift.id)).toBe(1)
+    expect(await countIn(later.id)).toBe(1)
   })
 
   it('one millisecond before the start still succeeds', async () => {
-    const { event, slot, station } = await stationsAndSlot()
+    const { event, shift } = await eventWithShift()
     const person = await createMember(db, event)
-    await expect(signUp(deps(new Date(utc('10:00').getTime() - 1)), {
-      eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id,
-    })).resolves.toBeDefined()
+    await expect(signUp(deps(new Date(utc('10:00').getTime() - 1)), { eventId: event.id, shiftId: shift.id, personId: person.id }))
+      .resolves.toBeDefined()
   })
 })
 
 describe('event status and membership', () => {
   it.each([EVENT_STATUS.CONCEPT, EVENT_STATUS.ARCHIVED])('event in %s: all three throw EventNotOngoingError', async (status) => {
     const event = await createEvent(db, { status })
-    const slot = await createSlot(db, { eventId: event.id, startsAt: utc('10:00'), endsAt: utc('12:00') })
     const station = await createStation(db, { eventId: event.id })
-    await createStationSlot(db, { eventId: event.id, stationId: station.id, slotId: slot.id })
+    const shift = await createShift(db, { eventId: event.id, stationId: station.id, startsAt: utc('10:00'), endsAt: utc('12:00') })
+    const later = await createShift(db, { eventId: event.id, stationId: station.id, startsAt: utc('14:00'), endsAt: utc('16:00') })
     const person = await createMember(db, event)
-    const input = { eventId: event.id, slotId: slot.id, stationId: station.id, personId: person.id }
+    const input = { eventId: event.id, shiftId: shift.id, personId: person.id }
 
     await expect(signUp(deps(), input)).rejects.toMatchObject({ code: 'event_not_ongoing', status })
-    await expect(changeStation(deps(), input)).rejects.toBeInstanceOf(EventNotOngoingError)
+    await expect(changeShift(deps(), { ...input, fromShiftId: shift.id, toShiftId: later.id })).rejects.toBeInstanceOf(EventNotOngoingError)
     await expect(withdraw(deps(), input)).rejects.toBeInstanceOf(EventNotOngoingError)
   })
 
   it('a person without membership throws NotMemberError (also a member of another event)', async () => {
-    const { event, slot, station } = await stationsAndSlot()
+    const { event, shift, addShift } = await eventWithShift()
+    const later = await addShift('14:00', '16:00')
     const stranger = await createPerson(db)
-    const otherEvent = await createEvent(db)
-    const foreignMember = await createMember(db, otherEvent)
+    const foreignMember = await createMember(db, await createEvent(db))
     for (const personId of [stranger.id, foreignMember.id]) {
-      const input = { eventId: event.id, slotId: slot.id, stationId: station.id, personId }
+      const input = { eventId: event.id, shiftId: shift.id, personId }
       await expect(signUp(deps(), input)).rejects.toBeInstanceOf(NotMemberError)
-      await expect(changeStation(deps(), input)).rejects.toBeInstanceOf(NotMemberError)
+      await expect(changeShift(deps(), { ...input, fromShiftId: shift.id, toShiftId: later.id })).rejects.toBeInstanceOf(NotMemberError)
       await expect(withdraw(deps(), input)).rejects.toBeInstanceOf(NotMemberError)
     }
   })
 })
 
 describe('logging', () => {
-  it('each successful operation writes exactly one log row with author and previous station', async () => {
-    const { event, slot, station: bar } = await stationsAndSlot(3)
-    const kasse = await createStation(db, { eventId: event.id })
-    await createStationSlot(db, { eventId: event.id, stationId: kasse.id, slotId: slot.id })
+  it('each successful operation writes exactly one log row', async () => {
+    const { event, shift, addShift } = await eventWithShift(3)
+    const later = await addShift('14:00', '16:00')
     const person = await createMember(db, event)
-    const at = { eventId: event.id, slotId: slot.id, personId: person.id }
+    const base = { eventId: event.id, personId: person.id }
 
-    await signUp(deps(), { ...at, stationId: bar.id })
-    let logs = await logsOf(event.id)
-    expect(logs).toHaveLength(1)
-    expect(logs[0]).toMatchObject({
-      action: ASSIGNMENT_ACTION.SIGNED_UP, stationId: bar.id, previousStationId: null, authorId: person.id,
-    })
-
-    await changeStation(deps(), { ...at, stationId: kasse.id })
-    logs = await logsOf(event.id)
-    expect(logs).toHaveLength(2)
-    expect(logs.find(l => l.action === ASSIGNMENT_ACTION.STATION_CHANGED)).toMatchObject({
-      stationId: kasse.id, previousStationId: bar.id, authorId: person.id,
-    })
-
-    await withdraw(deps(), at)
-    logs = await logsOf(event.id)
+    await signUp(deps(), { ...base, shiftId: shift.id })
+    expect(await logsOf(event.id)).toHaveLength(1)
+    await changeShift(deps(), { ...base, fromShiftId: shift.id, toShiftId: later.id })
+    expect(await logsOf(event.id)).toHaveLength(2)
+    await withdraw(deps(), { ...base, shiftId: later.id })
+    const logs = await logsOf(event.id)
     expect(logs).toHaveLength(3)
-    expect(logs.find(l => l.action === ASSIGNMENT_ACTION.WITHDRAWN)).toMatchObject({
-      stationId: null, previousStationId: kasse.id, authorId: person.id,
-    })
+    expect(logs.map(l => l.action).sort()).toEqual([
+      ASSIGNMENT_ACTION.SIGNED_UP,
+      ASSIGNMENT_ACTION.STATION_CHANGED,
+      ASSIGNMENT_ACTION.WITHDRAWN,
+    ].sort())
   })
 
   it('rejected operations write nothing', async () => {
-    const { event, slot, station } = await stationsAndSlot(1)
-    const other = await createStation(db, { eventId: event.id })
-    await createStationSlot(db, { eventId: event.id, stationId: other.id, slotId: slot.id, required: 1 })
-    const notInSlot = await createStation(db, { eventId: event.id })
-    const overlapping = await createSlot(db, { eventId: event.id, startsAt: utc('11:00'), endsAt: utc('13:00') })
-    await createStationSlot(db, { eventId: event.id, stationId: station.id, slotId: overlapping.id })
+    const { event, shift, addShift } = await eventWithShift(1)
+    const other = await addShift('10:00', '12:00', { capacity: 1 })
+    const overlapping = await addShift('11:00', '13:00')
     const [a, b, c] = [await createMember(db, event), await createMember(db, event), await createMember(db, event)]
-    // Set up directly (no log rows): a on the full station, b on the other one, c in the overlapping slot.
-    await createAssignment(db, { eventId: event.id, slotId: slot.id, personId: a.id, stationId: station.id })
-    await createAssignment(db, { eventId: event.id, slotId: slot.id, personId: b.id, stationId: other.id })
-    await createAssignment(db, { eventId: event.id, slotId: overlapping.id, personId: c.id, stationId: station.id })
+    // Set up directly (no log rows): a in the full shift, b in the other one, c in the overlapping shift.
+    await createAssignment(db, { eventId: event.id, shiftId: shift.id, personId: a.id })
+    await createAssignment(db, { eventId: event.id, shiftId: other.id, personId: b.id })
+    await createAssignment(db, { eventId: event.id, shiftId: overlapping.id, personId: c.id })
     const stranger = await createPerson(db)
-    const base = { eventId: event.id, slotId: slot.id }
+    const base = { eventId: event.id }
 
     const attempts = [
-      signUp(deps(), { ...base, stationId: station.id, personId: a.id }), // already signed up
-      changeStation(deps(), { ...base, stationId: station.id, personId: b.id }), // full
-      signUp(deps(), { ...base, stationId: other.id, personId: c.id }), // overlap (and full)
-      signUp(deps(), { ...base, stationId: notInSlot.id, personId: c.id }), // not in slot
-      withdraw(deps(), { ...base, personId: c.id }), // not signed up
-      signUp(deps(), { ...base, stationId: station.id, personId: stranger.id }), // not member
-      withdraw(deps(utc('10:00')), { ...base, personId: a.id }), // started
+      signUp(deps(), { ...base, shiftId: shift.id, personId: a.id }), // already signed up
+      changeShift(deps(), { ...base, fromShiftId: other.id, toShiftId: shift.id, personId: b.id }), // full
+      signUp(deps(), { ...base, shiftId: other.id, personId: c.id }), // overlap (and full)
+      withdraw(deps(), { ...base, shiftId: shift.id, personId: c.id }), // not signed up
+      signUp(deps(), { ...base, shiftId: shift.id, personId: stranger.id }), // not a member
+      withdraw(deps(utc('10:00')), { ...base, shiftId: shift.id, personId: a.id }), // started
     ]
     const results = await Promise.allSettled(attempts)
     expect(results.every(r => r.status === 'rejected')).toBe(true)

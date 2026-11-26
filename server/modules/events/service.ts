@@ -1,9 +1,8 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, count, desc, eq } from 'drizzle-orm'
 import type { Database, DbOrTx } from '../../database'
-import { event, membership, station } from '../../database/schema'
-import { countAssignmentsForEvent } from '#modules/assignments'
+import { assignment, event, membership } from '../../database/schema'
 import { ForbiddenError, isOwnerAllowlisted } from '#modules/identity'
-import { EVENT_STATUS, STATION_KIND } from '#shared/domain'
+import { EVENT_STATUS } from '#shared/domain'
 import { DEFAULT_ZONE } from '#shared/time'
 import type { EventStatus } from '#shared/domain'
 import { parseOrThrow } from '#shared/errors'
@@ -28,7 +27,7 @@ async function loadEventForUpdate(tx: DbOrTx, eventId: string): Promise<Event> {
 }
 
 /**
- * Creates the event, the owner's membership and the floater station in one transaction.
+ * Creates the event, and the owner's membership in one transaction.
  * Only people on the owner allowlist may do this; everyone else gets the plain `ForbiddenError`.
  */
 export async function createEvent(
@@ -57,10 +56,6 @@ export async function createEvent(
       isManager: true,
       isOwner: true,
     })
-    // The floater row is inserted here and not through the stations module: stations imports events
-    // (getEvent, assertEventWritable), so importing stations here would make a cycle. The unique index
-    // keeps it at one floater per event; the stations service guards the same invariant on its side.
-    await tx.insert(station).values({ eventId: created!.id, name: '', kind: STATION_KIND.FLOATER })
     return created!
   })
 }
@@ -110,7 +105,8 @@ export async function setEventStatus(
       return current
     }
     if (status === EVENT_STATUS.CONCEPT) {
-      const assignments = await countAssignmentsForEvent(tx, current.id)
+      const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, current.id))
+      const assignments = row?.n ?? 0
       if (assignments > 0) {
         throw new EventHasAssignmentsError(assignments)
       }

@@ -6,14 +6,12 @@ import { createTestDb } from '../helpers/db'
 import {
   createAssignment,
   createEvent as insertEvent,
-  createFloaterStation,
   createMember,
   createPerson,
-  createSlot,
   createStation as insertStation,
-  createStationSlot,
+  createShift,
 } from '../helpers/factories'
-import { EVENT_STATUS, STATION_KIND } from '#shared/domain'
+import { EVENT_STATUS } from '#shared/domain'
 import { ValidationError } from '#shared/errors'
 import { ForbiddenError } from '#modules/identity'
 import {
@@ -62,7 +60,7 @@ async function issueMessages(promise: Promise<unknown>): Promise<string[]> {
 }
 
 describe('createEvent', () => {
-  it('creates the event, the owner membership and exactly one floater station', async () => {
+  it('creates the event and the owner membership, and no station', async () => {
     const owner = await allowlistedPerson()
     const created = await createEvent(deps(), validInput(owner.id, { name: '  Bike festival  ', locales: ['en', 'de'], defaultLocale: 'en' }))
 
@@ -79,8 +77,7 @@ describe('createEvent', () => {
     expect(members).toEqual([{ eventId: created.id, personId: owner.id, isManager: true, isOwner: true }])
 
     const stations = await db.select().from(station).where(eq(station.eventId, created.id))
-    expect(stations).toHaveLength(1)
-    expect(stations[0]).toMatchObject({ kind: STATION_KIND.FLOATER, name: '' })
+    expect(stations).toHaveLength(0)
   })
 
   it('refuses a person who is not allowlisted with the plain forbidden error and writes nothing', async () => {
@@ -206,21 +203,19 @@ describe('setEventStatus', () => {
 
   it('goes back to concept while there are no assignments', async () => {
     const created = await insertEvent(db, { status: EVENT_STATUS.ONGOING })
-    // slots and station offers alone do not block
-    const slot = await createSlot(db, { eventId: created.id })
+    // stations and shifts alone do not block
     const normal = await insertStation(db, { eventId: created.id })
-    await createStationSlot(db, { eventId: created.id, stationId: normal.id, slotId: slot.id })
+    await createShift(db, { eventId: created.id, stationId: normal.id })
     const back = await setEventStatus(deps(), { eventId: created.id, status: EVENT_STATUS.CONCEPT })
     expect(back.status).toBe(EVENT_STATUS.CONCEPT)
   })
 
   it('refuses going back to concept once an assignment exists, and keeps the status', async () => {
     const created = await insertEvent(db, { status: EVENT_STATUS.ONGOING })
-    const slot = await createSlot(db, { eventId: created.id })
     const normal = await insertStation(db, { eventId: created.id })
-    await createStationSlot(db, { eventId: created.id, stationId: normal.id, slotId: slot.id })
+    const sh = await createShift(db, { eventId: created.id, stationId: normal.id })
     const helper = await createPerson(db)
-    await createAssignment(db, { eventId: created.id, slotId: slot.id, personId: helper.id, stationId: normal.id })
+    await createAssignment(db, { eventId: created.id, shiftId: sh.id, personId: helper.id })
 
     const error = await setEventStatus(deps(), { eventId: created.id, status: EVENT_STATUS.CONCEPT }).catch(e => e)
     expect(error).toBeInstanceOf(EventHasAssignmentsError)
@@ -228,22 +223,12 @@ describe('setEventStatus', () => {
     expect((await getRow(created.id)).status).toBe(EVENT_STATUS.ONGOING)
   })
 
-  it('counts a floater assignment too', async () => {
-    const created = await insertEvent(db, { status: EVENT_STATUS.ONGOING })
-    const slot = await createSlot(db, { eventId: created.id })
-    const floater = await createFloaterStation(db, { eventId: created.id })
-    const helper = await createPerson(db)
-    await createAssignment(db, { eventId: created.id, slotId: slot.id, personId: helper.id, stationId: floater.id })
-    await expect(setEventStatus(deps(), { eventId: created.id, status: EVENT_STATUS.CONCEPT })).rejects.toBeInstanceOf(EventHasAssignmentsError)
-  })
-
   it('ignores assignments of other events', async () => {
     const mine = await insertEvent(db, { status: EVENT_STATUS.ONGOING })
     const other = await insertEvent(db, { status: EVENT_STATUS.ONGOING })
-    const slot = await createSlot(db, { eventId: other.id })
     const normal = await insertStation(db, { eventId: other.id })
-    await createStationSlot(db, { eventId: other.id, stationId: normal.id, slotId: slot.id })
-    await createAssignment(db, { eventId: other.id, slotId: slot.id, personId: (await createPerson(db)).id, stationId: normal.id })
+    const sh = await createShift(db, { eventId: other.id, stationId: normal.id })
+    await createAssignment(db, { eventId: other.id, shiftId: sh.id, personId: (await createPerson(db)).id })
     expect((await setEventStatus(deps(), { eventId: mine.id, status: EVENT_STATUS.CONCEPT })).status).toBe(EVENT_STATUS.CONCEPT)
   })
 

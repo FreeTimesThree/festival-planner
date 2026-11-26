@@ -1,8 +1,10 @@
 export {
+  countAssignmentsByShift,
   countAssignmentsForEvent,
-  countAssignmentsForSlot,
+  countAssignmentsForShift,
   countAssignmentsForStation,
-  countAssignmentsForStationSlot,
-  listConflictsForSlotTimeChange,
+  listAssignmentsForPerson,
+  listAssignmentsForShift,
+  listConflictsForShiftTimeChange,
 } from '../service/queries'
-export type { SlotTimeChangeConflict } from '../service/queries'
+export type { PersonAssignmentRow, ShiftAssignmentRow, ShiftTimeChangeConflict } from '../service/queries'

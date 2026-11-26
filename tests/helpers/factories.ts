@@ -5,9 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import type * as schema from '../../server/database/schema'
-import { assignment, event, membership, person, slot, station, stationSlot } from '../../server/database/schema'
+import { assignment, event, membership, person, shift, station } from '../../server/database/schema'
 import { EVENT_STATUS } from '#shared/domain/event-status'
-import { STATION_KIND } from '#shared/domain/station-kind'
 import { DEFAULT_ZONE } from '#shared/time/zones'
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>
@@ -63,8 +62,15 @@ export async function createMember(db: Db, eventRef: { id: string }, flags: { is
   return member
 }
 
-/** Default: one hour long, starting one hour after the event starts. Reads the event window if not overridden. */
-export async function createSlot(db: Db, overrides: Pick<typeof slot.$inferInsert, 'eventId'> & Partial<typeof slot.$inferInsert>) {
+export async function createStation(db: Db, overrides: Pick<typeof station.$inferInsert, 'eventId'> & Partial<typeof station.$inferInsert>) {
+  return one(await db.insert(station).values({
+    name: `Station ${randomUUID().slice(0, 8)}`,
+    ...overrides,
+  }).returning())
+}
+
+/** Default: one hour long, starting one hour after the event starts (reads the event window), capacity 2. */
+export async function createShift(db: Db, overrides: Pick<typeof shift.$inferInsert, 'eventId' | 'stationId'> & Partial<typeof shift.$inferInsert>) {
   let startsAt = overrides.startsAt
   if (startsAt === undefined) {
     const [parent] = await db
@@ -72,43 +78,19 @@ export async function createSlot(db: Db, overrides: Pick<typeof slot.$inferInser
       .from(event)
       .where(eq(event.id, overrides.eventId))
     if (!parent) {
-      throw new Error(`createSlot: event ${overrides.eventId} not found`)
+      throw new Error(`createShift: event ${overrides.eventId} not found`)
     }
     startsAt = new Date(parent.startsAt.getTime() + HOUR_MS)
   }
   const endsAt = overrides.endsAt ?? new Date(startsAt.getTime() + HOUR_MS)
-  return one(await db.insert(slot).values({
-    name: 'Slot',
+  return one(await db.insert(shift).values({
+    capacity: 2,
     ...overrides,
     startsAt,
     endsAt,
   }).returning())
 }
 
-export async function createStation(db: Db, overrides: Pick<typeof station.$inferInsert, 'eventId'> & Partial<typeof station.$inferInsert>) {
-  return one(await db.insert(station).values({
-    name: `Station ${randomUUID().slice(0, 8)}`,
-    kind: STATION_KIND.NORMAL,
-    ...overrides,
-  }).returning())
-}
-
-/** The floater station: kind floater, empty name (the label comes from i18n). Only one per event. */
-export async function createFloaterStation(db: Db, overrides: Pick<typeof station.$inferInsert, 'eventId'> & Partial<typeof station.$inferInsert>) {
-  return one(await db.insert(station).values({
-    ...overrides,
-    name: '',
-    kind: STATION_KIND.FLOATER,
-  }).returning())
-}
-
-export async function createStationSlot(db: Db, overrides: Pick<typeof stationSlot.$inferInsert, 'eventId' | 'stationId' | 'slotId'> & Partial<typeof stationSlot.$inferInsert>) {
-  return one(await db.insert(stationSlot).values({
-    required: 2,
-    ...overrides,
-  }).returning())
-}
-
-export async function createAssignment(db: Db, overrides: Pick<typeof assignment.$inferInsert, 'eventId' | 'slotId' | 'personId' | 'stationId'> & Partial<typeof assignment.$inferInsert>) {
+export async function createAssignment(db: Db, overrides: Pick<typeof assignment.$inferInsert, 'eventId' | 'shiftId' | 'personId'> & Partial<typeof assignment.$inferInsert>) {
   return one(await db.insert(assignment).values(overrides).returning())
 }

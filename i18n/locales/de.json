@@ -84,14 +84,10 @@
     "event_archived": "Das Event ist archiviert.",
     "event_has_assignments": "Das Event hat bereits Einteilungen.",
     "event_start_in_past": "Der erste Tag darf nicht in der Vergangenheit liegen.",
-    "slot_change_conflict": "Die Änderung betrifft bestehende Einteilungen.",
-    "slot_has_assignments": "Die Schicht hat bereits Einteilungen.",
-    "station_has_assignments": "Die Station hat bereits Einteilungen.",
-    "station_slot_has_assignments": "Die Station hat in dieser Schicht bereits Einteilungen.",
-    "floater_station_protected": "Die Springer-Station kann nicht geändert werden.",
-    "floater_has_no_staffing": "Die Springer-Station hat keine Besetzung.",
-    "floater_station_exists": "Es gibt bereits eine Springer-Station.",
-    "station_selection_invalid": "Die Stationsauswahl ist ungültig."
+    "station_has_assignments": "Die Station hat bereits Anmeldungen.",
+    "shift_change_conflict": "Die Änderung betrifft bestehende Anmeldungen.",
+    "shift_capacity_below_assignments": "Die Kapazität kann nicht unter die Zahl der Angemeldeten gesenkt werden.",
+    "shift_has_assignments": "Die Schicht hat bereits Anmeldungen."
   },
   "overview": {
     "dates": "Zeitraum",
@@ -117,27 +113,25 @@
     "dialog": {
       "titleNew": "Schicht hinzufügen",
       "titleEdit": "Schicht bearbeiten",
-      "copyTitle": "Bestehende Schicht kopieren",
-      "copySource": "Schicht",
-      "copyNone": "Keine, neue Schicht",
-      "copyFrom": "Kopie von: {name}",
-      "copyStations": "Stationen und Sollzahlen mitkopieren",
-      "name": "Name",
       "date": "Tag",
       "startTime": "Beginn (Uhrzeit)",
       "endTime": "Ende (Uhrzeit)",
       "timeHint": "Ohne Ende endet die Schicht um 24:00 (00:00 des nächsten Tages).",
-      "sameLength": "Die Kopie dauert so lang wie die Vorlage.",
       "zone": "Zeitzone: {zone}",
       "save": "Speichern",
       "cancel": "Abbrechen",
       "delete": "Löschen",
-      "deleteConfirm": "Schicht wirklich löschen"
+      "deleteConfirm": "Schicht wirklich löschen",
+      "station": "Station",
+      "endDate": "Ende (Tag)",
+      "capacity": "Benötigte Helfer",
+      "chooseStation": "Bitte wählen"
     },
     "error": {
-      "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
       "dateTimeInvalid": "Bitte gib ein gültiges Datum und eine gültige Uhrzeit ein.",
-      "endBeforeStart": "Das Ende muss nach dem Beginn liegen."
+      "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+      "stationRequired": "Bitte wähle eine Station.",
+      "capacityInvalid": "Bitte gib eine ganze Zahl von 1 bis 1000 ein."
     }
   },
   "days": {
@@ -149,7 +143,11 @@
     "phase": {
       "setup": "Aufbau",
       "teardown": "Abbau"
-    }
+    },
+    "fillTitle": "{count} von {capacity} Plätzen belegt",
+    "full": "voll",
+    "emptyDay": "Für diesen Tag gibt es noch keine Schichten.",
+    "endsOn": "→ {date}"
   },
   "shiftView": {
     "edit": "Schicht bearbeiten",
@@ -161,13 +159,6 @@
   },
   "stations": {
     "title": "Stationen",
-    "required": "Benötigte Helfer",
-    "saveRequired": "Speichern",
-    "remove": "Aus der Schicht entfernen",
-    "floater": "Springer",
-    "floaterHint": "Ohne Anzahl, nicht änderbar",
-    "none": "In dieser Schicht gibt es noch keine Station.",
-    "add": "Station hinzufügen",
     "create": "Station anlegen",
     "edit": "Bearbeiten",
     "delete": "Löschen",
@@ -178,28 +169,11 @@
       "editTitle": "Station bearbeiten",
       "save": "Speichern"
     },
-    "dialog": {
-      "title": "Station hinzufügen",
-      "existing": "Vorhandene Station wählen",
-      "choose": "Bitte wählen",
-      "createNew": "Neue Station anlegen",
-      "chooseExisting": "Vorhandene Station wählen",
-      "name": "Name",
-      "location": "Ort (optional)",
-      "description": "Beschreibung (optional)",
-      "required": "Benötigte Helfer",
-      "save": "Hinzufügen",
-      "cancel": "Abbrechen"
-    },
     "error": {
-      "requiredInvalid": "Bitte gib eine ganze Zahl ein.",
-      "requiredTooLow": "Es wird mindestens 1 Helfer benötigt.",
-      "requiredTooHigh": "Es sind höchstens 1000 Helfer möglich.",
       "nameRequired": "Bitte gib einen Namen ein.",
       "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
       "locationTooLong": "Der Ort darf höchstens 200 Zeichen lang sein.",
-      "descriptionTooLong": "Die Beschreibung darf höchstens 2000 Zeichen lang sein.",
-      "stationRequired": "Bitte wähle eine Station."
+      "descriptionTooLong": "Die Beschreibung darf höchstens 2000 Zeichen lang sein."
     }
   }
 }
