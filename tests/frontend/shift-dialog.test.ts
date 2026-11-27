@@ -20,12 +20,11 @@ const render = (props: { day?: string, shift?: ShiftDto } = {}) =>
   mount(ShiftDialog, { props: { event, day: '2026-07-11', stations, ...props }, global: { mocks: { $t: t } } })
 
 describe('shift dialog', () => {
-  it('creates a shift on the clicked day; an empty end date means the start date', async () => {
+  it('creates a shift on the clicked day; with the checkbox off the end date is the start date', async () => {
     create.mockResolvedValueOnce(shift)
     const wrapper = render()
     await wrapper.get('[data-test="station"]').setValue(STATION)
     await wrapper.get('[data-test="start-time"]').setValue('09:00')
-    await wrapper.get('[data-test="end-date"]').setValue('')
     await wrapper.get('[data-test="end-time"]').setValue('13:00')
     await wrapper.get('[data-test="capacity"]').setValue('4')
     await wrapper.get('form').trigger('submit')
@@ -41,6 +40,7 @@ describe('shift dialog', () => {
     const wrapper = render()
     await wrapper.get('[data-test="station"]').setValue(STATION)
     await wrapper.get('[data-test="start-time"]').setValue('22:00')
+    await wrapper.get('[data-test="ends-other-day"]').setValue(true)
     await wrapper.get('[data-test="end-date"]').setValue('2026-07-12')
     await wrapper.get('[data-test="end-time"]').setValue('02:00')
     await wrapper.get('form').trigger('submit')
@@ -85,5 +85,51 @@ describe('shift dialog', () => {
     expect(remove).toHaveBeenCalledWith('e1', 's1')
     expect(wrapper.get('[data-test="error"]').text()).toContain('errors.shift_has_assignments')
     expect(wrapper.emitted('saved')).toBeUndefined()
+  })
+
+  it('keeps the end date on the start date when the start date changes with the checkbox off', async () => {
+    create.mockResolvedValueOnce(shift)
+    const wrapper = render()
+    expect(wrapper.get('[data-test="end-date"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-test="station"]').setValue(STATION)
+    await wrapper.get('[data-test="date"]').setValue('2026-07-14')
+    await wrapper.get('[data-test="start-time"]').setValue('09:00')
+    await wrapper.get('[data-test="end-time"]').setValue('13:00')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(create).toHaveBeenLastCalledWith('e1', {
+      stationId: STATION, startsAt: '2026-07-14T07:00:00.000Z', endsAt: '2026-07-14T11:00:00.000Z', capacity: 1,
+    })
+  })
+
+  it('falls back to the start date when the checkbox is switched off again', async () => {
+    create.mockResolvedValueOnce(shift)
+    const wrapper = render()
+    await wrapper.get('[data-test="station"]').setValue(STATION)
+    await wrapper.get('[data-test="ends-other-day"]').setValue(true)
+    await wrapper.get('[data-test="end-date"]').setValue('2026-07-13')
+    await wrapper.get('[data-test="ends-other-day"]').setValue(false)
+    await wrapper.get('[data-test="start-time"]').setValue('09:00')
+    await wrapper.get('[data-test="end-time"]').setValue('13:00')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(create).toHaveBeenLastCalledWith('e1', expect.objectContaining({ endsAt: '2026-07-11T11:00:00.000Z' }))
+  })
+
+  it('opens a shift across midnight with the checkbox on, a same-day shift with it off', () => {
+    const night: ShiftDto = { ...shift, startsAt: '2026-07-10T20:00:00.000Z', endsAt: '2026-07-11T00:00:00.000Z' } // 22:00 to 02:00
+    const over = render({ shift: night })
+    expect((over.get('[data-test="ends-other-day"]').element as HTMLInputElement).checked).toBe(true)
+    expect(over.get('[data-test="end-date"]').attributes('disabled')).toBeUndefined()
+    const same = render({ shift })
+    expect((same.get('[data-test="ends-other-day"]').element as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('starts a new shift at the proposed start time', async () => {
+    create.mockResolvedValueOnce(shift)
+    const wrapper = mount(ShiftDialog, { props: { event, day: '2026-07-11', stations, stationId: STATION, startTime: '13:00' }, global: { mocks: { $t: t } } })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(create).toHaveBeenLastCalledWith('e1', expect.objectContaining({ startsAt: '2026-07-11T11:00:00.000Z' }))
   })
 })

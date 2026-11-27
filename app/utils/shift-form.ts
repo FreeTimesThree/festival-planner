@@ -97,9 +97,9 @@ export function shiftToFormValues(shift: ShiftDto, zone: string): ShiftFormValue
   }
 }
 
-/** Prefilled values of "add shift" on a day: 00:00 to 24:00 of the same day, capacity 1. */
-export function newShiftValues(day: string, stationId = ''): ShiftFormValues {
-  return { stationId, date: day, startTime: '00:00', endDate: day, endTime: '', capacity: '1' }
+/** Prefilled values of "add shift" on a day: `startTime` (default 00:00) to 24:00 of the same day, capacity 1. */
+export function newShiftValues(day: string, stationId = '', startTime = '00:00'): ShiftFormValues {
+  return { stationId, date: day, startTime, endDate: day, endTime: '', capacity: '1' }
 }
 
 export interface ShiftFormApi {
@@ -115,6 +115,8 @@ export interface ShiftFormOptions {
   day: string
   /** Preselected station of a new shift. */
   stationId?: string
+  /** Proposed start time (HH:MM) of a new shift; default 00:00. */
+  startTime?: string
   /** Set in edit mode. */
   shift?: ShiftDto
   api: ShiftFormApi
@@ -130,7 +132,7 @@ const errorCountOf = (err: unknown): number | null => {
 /** State and actions of the shift dialog (create, edit, delete). */
 export function createShiftForm(options: ShiftFormOptions) {
   const { eventId, zone, api, shift } = options
-  const values = reactive<ShiftFormValues>(shift ? shiftToFormValues(shift, zone) : newShiftValues(options.day, options.stationId))
+  const values = reactive<ShiftFormValues>(shift ? shiftToFormValues(shift, zone) : newShiftValues(options.day, options.stationId, options.startTime))
   const busy = ref(false)
   /** i18n key of the failed action, or null. */
   const errorKey = ref<string | null>(null)
@@ -147,9 +149,15 @@ export function createShiftForm(options: ShiftFormOptions) {
     return shown
   })
 
-  // An end date that equals the start date follows a change of the start date.
+  /** The end lies on another day than the start (checkbox). Off: the end date is the start date. */
+  const endsOtherDay = ref(shift ? values.endDate !== values.date : false)
+
+  // The end date follows the start date while the checkbox is off; with it on, an end date equal to the start follows too.
   watch(() => values.date, (date, previous) => {
-    if (values.endDate === '' || values.endDate === previous) values.endDate = date
+    if (!endsOtherDay.value || values.endDate === '' || values.endDate === previous) values.endDate = date
+  }, { flush: 'sync' })
+  watch(endsOtherDay, (on) => {
+    if (!on) values.endDate = values.date
   }, { flush: 'sync' })
 
   /** Resolves to the saved shift, or null when the save was refused or failed (`errorKey` says why). */
@@ -193,5 +201,5 @@ export function createShiftForm(options: ShiftFormOptions) {
     }
   }
 
-  return { values, busy, errorKey, errorCount, canSave, shownErrors, save, remove }
+  return { values, endsOtherDay, busy, errorKey, errorCount, canSave, shownErrors, save, remove }
 }

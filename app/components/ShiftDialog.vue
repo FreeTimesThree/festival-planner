@@ -13,6 +13,8 @@ const props = defineProps<{
   stations: StationDto[]
   /** Preselected station of a new shift. */
   stationId?: string
+  /** Proposed start time (HH:MM) of a new shift. */
+  startTime?: string
   /** Set: edit mode (update and delete); the station is fixed. */
   shift?: ShiftDto
 }>()
@@ -23,10 +25,11 @@ const flow = createShiftForm({
   zone: props.event.timezone,
   day: props.day,
   stationId: props.stationId,
+  startTime: props.startTime,
   shift: props.shift,
   api: useShiftApi(),
 })
-const { values } = flow
+const { values, endsOtherDay } = flow
 
 const dialog = ref<HTMLDialogElement | null>(null)
 const confirmDelete = ref(false)
@@ -101,35 +104,56 @@ function onBackdrop(e: MouseEvent) {
         </option>
       </select>
 
-      <label for="shift-date">{{ $t('shifts.dialog.date') }}</label>
-      <input
-        id="shift-date"
-        v-model="values.date"
-        type="date"
-        required
-        data-test="date"
-      >
-      <label for="shift-start">{{ $t('shifts.dialog.startTime') }}</label>
-      <input
-        id="shift-start"
-        v-model="values.startTime"
-        type="time"
-        data-test="start-time"
-      >
-      <label for="shift-end-date">{{ $t('shifts.dialog.endDate') }}</label>
-      <input
-        id="shift-end-date"
-        v-model="values.endDate"
-        type="date"
-        data-test="end-date"
-      >
-      <label for="shift-end">{{ $t('shifts.dialog.endTime') }}</label>
-      <input
-        id="shift-end"
-        v-model="values.endTime"
-        type="time"
-        data-test="end-time"
-      >
+      <div class="row">
+        <div class="field">
+          <label for="shift-date">{{ $t('shifts.dialog.date') }}</label>
+          <input
+            id="shift-date"
+            v-model="values.date"
+            type="date"
+            required
+            data-test="date"
+          >
+        </div>
+        <div class="field">
+          <label for="shift-start">{{ $t('shifts.dialog.startTime') }}</label>
+          <input
+            id="shift-start"
+            v-model="values.startTime"
+            type="time"
+            data-test="start-time"
+          >
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="shift-end-date">{{ $t('shifts.dialog.endDate') }}</label>
+          <input
+            id="shift-end-date"
+            v-model="values.endDate"
+            type="date"
+            :disabled="!endsOtherDay"
+            data-test="end-date"
+          >
+        </div>
+        <div class="field">
+          <label for="shift-end">{{ $t('shifts.dialog.endTime') }}</label>
+          <input
+            id="shift-end"
+            v-model="values.endTime"
+            type="time"
+            data-test="end-time"
+          >
+        </div>
+      </div>
+      <label class="check">
+        <input
+          v-model="endsOtherDay"
+          type="checkbox"
+          data-test="ends-other-day"
+        >
+        {{ $t('shifts.dialog.endsOtherDay') }}
+      </label>
       <p class="text-muted text-sm">
         {{ $t('shifts.dialog.timeHint') }}
       </p>
@@ -246,6 +270,26 @@ function onBackdrop(e: MouseEvent) {
     margin: auto;
     border-radius: var(--radius);
   }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+}
+
+.field {
+  flex: 1 1 8rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
 }
 
 .stack {

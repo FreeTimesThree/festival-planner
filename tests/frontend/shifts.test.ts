@@ -74,6 +74,7 @@ describe('shift form state', () => {
 
   it('lets the end date follow the start date while they were equal', () => {
     const form = createShiftForm({ eventId: 'e1', zone: ZONE, day: '2026-07-11', stationId: STATION, api: api() })
+    form.endsOtherDay.value = true
     form.values.date = '2026-07-12'
     expect(form.values.endDate).toBe('2026-07-12')
     form.values.endDate = '2026-07-13'

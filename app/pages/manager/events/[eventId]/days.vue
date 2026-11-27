@@ -15,10 +15,10 @@ const { data: stations, error: stationsError, refresh: refreshStations } = await
 const failed = computed(() => error.value ?? shiftsError.value ?? stationsError.value)
 
 /** The open dialog: a new shift on `day` (optionally for one station) or the shift to edit. Null while closed. */
-const dialog = ref<{ day: string, stationId?: string, shift?: NonNullable<typeof shifts.value>[number] } | null>(null)
+const dialog = ref<{ day: string, stationId?: string, startTime?: string, shift?: NonNullable<typeof shifts.value>[number] } | null>(null)
 
-function onAdd(day: string, stationId?: string) {
-  dialog.value = { day, stationId }
+function onAdd(day: string, stationId?: string, startTime?: string) {
+  dialog.value = { day, stationId, startTime }
 }
 
 function onEdit(shiftId: string) {
@@ -70,6 +70,7 @@ async function onSaved() {
         :event="event"
         :day="dialog.day"
         :station-id="dialog.stationId"
+        :start-time="dialog.startTime"
         :shift="dialog.shift"
         :stations="stations"
         @saved="onSaved"

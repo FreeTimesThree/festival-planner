@@ -124,6 +124,7 @@
       "deleteConfirm": "Really delete shift",
       "station": "Station",
       "endDate": "End (day)",
+      "endsOtherDay": "End on a different day",
       "capacity": "Helpers needed",
       "chooseStation": "Please choose"
     },
@@ -135,8 +136,10 @@
     }
   },
   "days": {
-    "previous": "Previous day",
-    "next": "Next day",
+    "previous": "← day",
+    "next": "day →",
+    "strip": "All days",
+    "dayNumber": "Day {n}",
     "addShift": "+ Shift",
     "addSetup": "+ Setup",
     "addTeardown": "+ Teardown",
@@ -149,7 +152,11 @@
     "emptyDay": "There are no shifts on this day yet.",
     "endsOn": "→ {date}",
     "noStations": "Create at least one station first, then you can plan shifts.",
-    "toStations": "Go to stations"
+    "toStations": "Go to stations",
+    "previousLabel": "Previous day, {date}",
+    "nextLabel": "Next day, {date}",
+    "previousStation": "Previous station",
+    "nextStation": "Next station"
   },
   "stations": {
     "title": "Stations",
@@ -175,6 +182,8 @@
       "description": "Description (optional)",
       "descriptionHint": "Helpers will see this description, e.g. \"rubber boots needed\".",
       "cancel": "Cancel"
-    }
+    },
+    "editNamed": "Edit station {name}",
+    "deleteNamed": "Delete station {name}"
   }
 }

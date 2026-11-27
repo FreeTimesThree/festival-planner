@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ShiftDto, StationDto } from '~/composables/api-types'
-import { buildDays, defaultDayIndex, fillStatus, indexFromScroll, layoutDay, layoutStationColumns, phaseLabelKey, shiftEndsOnOtherDay, shiftRows, shiftsOfDay, shiftTimes, toShiftItem } from '~/utils/day-overview'
+import { buildDays, defaultDayIndex, fillStatus, indexFromScroll, layoutDay, layoutStationColumns, phaseLabelKey, proposedStartTime, shiftEndsOnOtherDay, shiftRows, shiftsOfDay, shiftTimes, toShiftItem } from '~/utils/day-overview'
 
 const ZONE = 'Europe/Berlin'
 const event = { id: 'e1', timezone: ZONE, startsAt: '2026-07-09T22:00:00.000Z', endsAt: '2026-07-12T22:00:00.000Z' } // 10.-12.07.
@@ -135,5 +135,25 @@ describe('layoutStationColumns', () => {
   it('ignores a shift of an unknown station and handles an empty day', () => {
     expect(layout([item('a', 'gone', t(9), t(12))]).columns).toEqual([])
     expect(layout([]).rows).toEqual({ total: 96, afterMidnightUsed: false })
+  })
+})
+
+describe('proposedStartTime', () => {
+  const day = '2026-07-10'
+  it('is the latest end of the station on that day', () => {
+    const list = [
+      shift('a', '2026-07-10T07:00:00.000Z', '2026-07-10T11:00:00.000Z'), // ends 13:00
+      shift('b', '2026-07-10T11:00:00.000Z', '2026-07-10T13:30:00.000Z'), // ends 15:30
+      shift('o', '2026-07-10T14:00:00.000Z', '2026-07-10T18:00:00.000Z', 'event', 's2'), // other station
+    ]
+    expect(proposedStartTime(list, 's1', day, ZONE)).toBe('15:30')
+  })
+  it('is null without a shift of the station that day', () => {
+    expect(proposedStartTime([shift('a', '2026-07-10T07:00:00.000Z', '2026-07-10T11:00:00.000Z')], 's1', '2026-07-11', ZONE)).toBeNull()
+    expect(proposedStartTime([], 's1', day, ZONE)).toBeNull()
+  })
+  it('is null when the latest shift ends on the next day or at 24:00', () => {
+    expect(proposedStartTime([shift('n', '2026-07-10T20:00:00.000Z', '2026-07-11T01:00:00.000Z')], 's1', day, ZONE)).toBeNull()
+    expect(proposedStartTime([shift('m', '2026-07-10T20:00:00.000Z', '2026-07-10T22:00:00.000Z')], 's1', day, ZONE)).toBeNull()
   })
 })

@@ -124,6 +124,7 @@
       "deleteConfirm": "Schicht wirklich löschen",
       "station": "Station",
       "endDate": "Ende (Tag)",
+      "endsOtherDay": "Endet an einem anderen Tag",
       "capacity": "Benötigte Helfer",
       "chooseStation": "Bitte wählen"
     },
@@ -135,8 +136,10 @@
     }
   },
   "days": {
-    "previous": "Vorheriger Tag",
-    "next": "Nächster Tag",
+    "previous": "← Tag",
+    "next": "Tag →",
+    "strip": "Alle Tage",
+    "dayNumber": "Tag {n}",
     "addShift": "+ Schicht",
     "addSetup": "+ Aufbau",
     "addTeardown": "+ Abbau",
@@ -149,7 +152,11 @@
     "emptyDay": "Für diesen Tag gibt es noch keine Schichten.",
     "endsOn": "→ {date}",
     "noStations": "Lege zuerst mindestens eine Station an, dann kannst du Schichten planen.",
-    "toStations": "Zur Stationsverwaltung"
+    "toStations": "Zur Stationsverwaltung",
+    "previousLabel": "Vorheriger Tag, {date}",
+    "nextLabel": "Nächster Tag, {date}",
+    "previousStation": "Vorherige Station",
+    "nextStation": "Nächste Station"
   },
   "stations": {
     "title": "Stationen",
@@ -175,6 +182,8 @@
       "description": "Beschreibung (optional)",
       "descriptionHint": "Helfer sehen diese Beschreibung, z. B. „Gummistiefel nötig“.",
       "cancel": "Abbrechen"
-    }
+    },
+    "editNamed": "Station {name} bearbeiten",
+    "deleteNamed": "Station {name} löschen"
   }
 }

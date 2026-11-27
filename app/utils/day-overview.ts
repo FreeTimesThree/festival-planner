@@ -70,13 +70,31 @@ export function fillStatus(count: number, capacity: number): { label: string, le
 
 /** Heading of a day column, e.g. `12.07.2026`. */
 export function dayHeading(date: string, zone: string, locale: Locale): string {
-  return formatDate(localToInstant(date, '12:00', zone), zone, locale)
+  const instant = localToInstant(date, '12:00', zone)
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: zone }).format(instant)
+  return `${weekday}, ${formatDate(instant, zone, locale)}`
 }
 
 /** Index of the column (day or station) that fills the track at this scroll position (one per track width). */
 export function indexFromScroll(scrollLeft: number, trackWidth: number, count: number): number {
   if (trackWidth <= 0 || count <= 0) return 0
   return Math.min(count - 1, Math.max(0, Math.round(scrollLeft / trackWidth)))
+}
+
+export interface StationNav { visible: boolean, canPrevious: boolean, canNext: boolean }
+
+/** Previous/next station buttons: shown only when the columns do not all fit; disabled at the scroll ends. */
+export function stationNav(scrollLeft: number, clientWidth: number, scrollWidth: number, count: number): StationNav {
+  const visible = count > 1 && scrollWidth > clientWidth + 1
+  return { visible, canPrevious: visible && scrollLeft > 1, canNext: visible && scrollLeft + clientWidth < scrollWidth - 1 }
+}
+
+/** Scroll position of the neighbouring station column (one column = scrollWidth / count), clamped to the scrollable range. */
+export function stationScrollTarget(direction: -1 | 1, scrollLeft: number, clientWidth: number, scrollWidth: number, count: number): number {
+  if (count <= 0) return 0
+  const column = scrollWidth / count
+  const current = indexFromScroll(scrollLeft, column, count)
+  return Math.min(Math.max(0, scrollWidth - clientWidth), Math.max(0, (current + direction) * column))
 }
 
 /** Quarter-hour rows of a day (00:00 to 24:00). */
@@ -166,4 +184,28 @@ export function layoutStationColumns<T extends { stationId: string, startsAt: Da
   }
   const afterMidnightUsed = columns.some(c => c.items.some(i => i.rowEnd === GRID_ROWS))
   return { columns, rows: { total: afterMidnightUsed ? GRID_ROWS : DAY_ROWS, afterMidnightUsed } }
+}
+
+/**
+ * Proposed start time (HH:MM) of a new shift at a station on a day: the latest end of the station's shifts that start
+ * on that day, but only when that end lies on the same day (not after midnight, not 24:00); otherwise null.
+ */
+export function proposedStartTime(shifts: readonly { stationId: string, startsAt: Date | string, endsAt: Date | string }[], stationId: string, day: string, zone: string): string | null {
+  const own = shiftsOfDay(shifts.filter(s => s.stationId === stationId), day, zone)
+  if (own.length === 0) return null
+  const latest = own.reduce((a, b) => (new Date(b.endsAt).getTime() > new Date(a.endsAt).getTime() ? b : a))
+  const { date, endDate, endTime } = shiftLocalTimes({ startsAt: new Date(latest.startsAt).toISOString(), endsAt: new Date(latest.endsAt).toISOString() }, zone)
+  return endDate === date && endTime !== '24:00' ? endTime : null
+}
+
+export interface DayStripEntry {
+  /** 1-based position in the list of all days. */
+  number: number
+  date: string
+  phase: 'setup' | 'teardown' | null
+}
+
+/** Entries of the day strip: all days in order, with their 1-based number and the setup/teardown marker. */
+export function dayStrip(days: readonly { date: string, phase?: Phase }[]): DayStripEntry[] {
+  return days.map((d, i) => ({ number: i + 1, date: d.date, phase: phaseLabelKey(d.phase) }))
 }

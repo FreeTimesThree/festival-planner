@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import DayOverview from '~/components/DayOverview.vue'
 import StationColumns from '~/components/StationColumns.vue'
 import type { ShiftDto, StationDto } from '~/composables/api-types'
-import { buildDays, layoutStationColumns } from '~/utils/day-overview'
+import { buildDays, layoutStationColumns, stationNav, stationScrollTarget } from '~/utils/day-overview'
 
 const ZONE = 'Europe/Berlin'
 const event = { id: 'e1', name: 'E', timezone: ZONE, startsAt: '2026-07-09T22:00:00.000Z', endsAt: '2026-07-12T22:00:00.000Z' } as never // 10.-12.07.
@@ -80,7 +80,12 @@ describe('StationColumns', () => {
     await w.findAll('[data-test="shift"]')[0]!.trigger('click')
     await w.findAll('[data-test="add-shift"]')[1]!.trigger('click')
     expect(w.emitted('edit')).toEqual([['a']])
-    expect(w.emitted('add')).toEqual([['2026-07-10', 's2']])
+    expect(w.emitted('add')).toEqual([['2026-07-10', 's2', undefined]]) // s2's latest shift ends next day: no proposal
+  })
+  it('proposes no start time when the station has a shift past midnight', async () => {
+    const w = columns('2026-07-10')
+    await w.findAll('[data-test="add-shift"]')[0]!.trigger('click')
+    expect(w.emitted('add')).toEqual([['2026-07-10', 's1', '14:00']])
   })
   it('shows an empty state with an add button on a day without shifts', async () => {
     const w = columns('2026-07-11')
@@ -94,6 +99,16 @@ describe('StationColumns', () => {
 describe('DayOverview', () => {
   const render = () => mount(DayOverview, { props: { event, shifts, stations }, global: { ...global, stubs: { StationColumns: true } } })
   // The default day is the first day (today is outside the event)
+  it('selects a day from the strip, numbers all days and marks the current one', async () => {
+    const w = render()
+    const entries = w.findAll('[data-test="strip-day"]')
+    expect(entries).toHaveLength(5) // setup day, 3 event days, teardown day
+    expect(entries[0]!.attributes('aria-current')).toBe('date')
+    await entries[2]!.trigger('click')
+    const after = w.findAll('[data-test="strip-day"]')
+    expect(after.map(e => e.attributes('aria-current'))).toEqual([undefined, undefined, 'date', undefined, undefined])
+    expect(w.findAll('[data-test="strip-day"]')[2]!.text()).toContain('days.dayNumber')
+  })
   it('shows "+ Aufbau" at the first day and a previous button only after switching', async () => {
     const w = render()
     expect(w.get('[data-test="add-setup"]').text()).toBe('+ Aufbau')
@@ -112,5 +127,51 @@ describe('DayOverview', () => {
     expect(w.get('[data-test="day-label"]').text()).toBe('Abbau')
     await w.get('[data-test="add-teardown"]').trigger('click')
     expect(w.emitted('add')).toEqual([['2026-07-14']])
+  })
+  it('names the day buttons by the target day, without the date as visible text', async () => {
+    const w = render()
+    await w.get('[data-test="next"]').trigger('click') // 10.07.
+    const prev = w.get('[data-test="previous"]')
+    const next = w.get('[data-test="next"]')
+    expect(prev.text()).toBe('days.previous')
+    expect(next.text()).toBe('days.next')
+    expect(prev.attributes('aria-label')).toContain('days.previousLabel')
+    expect(prev.attributes('aria-label')).toContain('09.07.')
+    expect(next.attributes('aria-label')).toContain('days.nextLabel')
+    expect(next.attributes('aria-label')).toContain('11.07.')
+  })
+  it('decides when station buttons show and where they stop', () => {
+    expect(stationNav(0, 400, 400, 3).visible).toBe(false) // everything fits
+    expect(stationNav(0, 400, 1200, 1).visible).toBe(false)
+    expect(stationNav(0, 400, 1200, 3)).toEqual({ visible: true, canPrevious: false, canNext: true })
+    expect(stationNav(400, 400, 1200, 3)).toEqual({ visible: true, canPrevious: true, canNext: true })
+    expect(stationNav(800, 400, 1200, 3)).toEqual({ visible: true, canPrevious: true, canNext: false })
+  })
+  it('scrolls by one column and stays in range', () => {
+    expect(stationScrollTarget(1, 0, 400, 1200, 3)).toBe(400)
+    expect(stationScrollTarget(1, 400, 400, 1200, 3)).toBe(800)
+    expect(stationScrollTarget(1, 800, 400, 1200, 3)).toBe(800)
+    expect(stationScrollTarget(-1, 800, 400, 1200, 3)).toBe(400)
+    expect(stationScrollTarget(-1, 0, 400, 1200, 3)).toBe(0)
+    expect(stationScrollTarget(1, 0, 500, 1000, 4)).toBe(250) // columns narrower than the track: the end is the limit
+  })
+  it('shows the station buttons only when columns overflow, disables them at the ends and scrolls one column', async () => {
+    const w = columns('2026-07-10') // two stations
+    expect(w.find('[data-test="station-next"]').exists()).toBe(false)
+    const track = w.get('[data-test="track"]').element as HTMLElement
+    const scrollTo = vi.fn()
+    track.scrollTo = scrollTo as never
+    let left = 0
+    Object.defineProperties(track, { clientWidth: { value: 400 }, scrollWidth: { value: 800 }, scrollLeft: { get: () => left } })
+    await w.get('[data-test="track"]').trigger('scroll')
+    expect(w.get('[data-test="station-previous"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-test="station-next"]').attributes('disabled')).toBeUndefined()
+    await w.get('[data-test="station-next"]').trigger('click')
+    expect(scrollTo).toHaveBeenCalledWith({ left: 400, behavior: 'smooth' })
+    left = 400
+    await w.get('[data-test="track"]').trigger('scroll')
+    expect(w.get('[data-test="station-next"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-test="station-previous"]').trigger('click')
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'smooth' })
   })
 })

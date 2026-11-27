@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { Locale } from '#shared/domain'
 import StationColumns from '~/components/StationColumns.vue'
 import type { EventDto, ShiftDto, StationDto } from '~/composables/api-types'
 import { dayAfter, dayBefore } from '~/utils/calendar-days'
 import { dayNavigation } from '~/utils/day-navigation'
-import { buildDays, dayHeading, defaultDayIndex, phaseLabelKey } from '~/utils/day-overview'
+import { buildDays, dayHeading, dayStrip, defaultDayIndex, phaseLabelKey } from '~/utils/day-overview'
 
 // Shows one day at a time with previous/next buttons; at the first and last day the edge button adds a day before/after
 // ("+ Aufbau" / "+ Abbau"). The hosting page owns data and dialog and reacts to `add` and `edit`.
 const props = defineProps<{ event: EventDto, shifts: ShiftDto[], stations: StationDto[] }>()
-const emit = defineEmits<{ add: [day: string, stationId?: string], edit: [shiftId: string] }>()
+const emit = defineEmits<{ add: [day: string, stationId?: string, startTime?: string], edit: [shiftId: string] }>()
 
 const { locale } = useI18n()
 const days = computed(() => buildDays(props.event, props.shifts))
@@ -19,21 +19,55 @@ const selected = ref(defaultDayIndex(days.value, new Date(), props.event.timezon
 const index = computed(() => Math.min(selected.value, days.value.length - 1))
 const day = computed(() => days.value[index.value]!)
 const navigation = computed(() => dayNavigation(days.value, index.value))
+const strip = computed(() => dayStrip(days.value))
+const stripEl = ref<HTMLElement | null>(null)
+// Keep the selected entry visible in the horizontally scrolling strip
+watch(index, async () => {
+  await nextTick()
+  stripEl.value?.querySelector('[aria-current="date"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+}, { flush: 'post' })
 const heading = (date: string) => dayHeading(date, props.event.timezone, locale.value as Locale)
 </script>
 
 <template>
   <section class="day-overview">
+    <ol
+      ref="stripEl"
+      class="strip"
+      data-test="strip"
+      :aria-label="$t('days.strip')"
+    >
+      <li
+        v-for="(entry, i) in strip"
+        :key="entry.date"
+      >
+        <button
+          type="button"
+          class="strip-day"
+          :class="{ current: i === index }"
+          data-test="strip-day"
+          :aria-current="i === index ? 'date' : undefined"
+          @click="selected = i"
+        >
+          <span class="strip-number">{{ $t('days.dayNumber', { n: entry.number }) }}</span>
+          <span
+            v-if="entry.phase"
+            class="label"
+            data-test="strip-label"
+          >{{ $t(`days.phase.${entry.phase}`) }}</span>
+        </button>
+      </li>
+    </ol>
     <div class="day-bar">
       <button
         v-if="navigation.previous !== null"
         type="button"
         class="nav"
         data-test="previous"
-        :aria-label="$t('days.previous')"
+        :aria-label="$t('days.previousLabel', { date: heading(days[navigation.previous]!.date) })"
         @click="selected = navigation.previous!"
       >
-        {{ `‹ ${heading(days[navigation.previous]!.date)}` }}
+        {{ $t('days.previous') }}
       </button>
       <button
         v-else
@@ -59,10 +93,10 @@ const heading = (date: string) => dayHeading(date, props.event.timezone, locale.
         type="button"
         class="nav"
         data-test="next"
-        :aria-label="$t('days.next')"
+        :aria-label="$t('days.nextLabel', { date: heading(days[navigation.next]!.date) })"
         @click="selected = navigation.next!"
       >
-        {{ `${heading(days[navigation.next]!.date)} ›` }}
+        {{ $t('days.next') }}
       </button>
       <button
         v-else
@@ -79,7 +113,7 @@ const heading = (date: string) => dayHeading(date, props.event.timezone, locale.
       :event="event"
       :day="day"
       :stations="stations"
-      @add="(date, stationId) => emit('add', date, stationId)"
+      @add="(date, stationId, startTime) => emit('add', date, stationId, startTime)"
       @edit="emit('edit', $event)"
     />
   </section>
@@ -90,6 +124,53 @@ const heading = (date: string) => dayHeading(date, props.event.timezone, locale.
   display: flex;
   flex-direction: column;
   gap: var(--spacing-md);
+}
+
+.strip {
+  display: flex;
+  gap: var(--spacing-sm);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0 0 var(--spacing-xs);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.strip li {
+  flex: none;
+  scroll-snap-align: center;
+}
+
+.strip-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-height: var(--tap-target);
+  min-width: 5rem;
+  padding: var(--spacing-xs) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.strip-day.current {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.strip-number {
+  font-weight: 600;
+}
+
+.strip-day.current .label {
+  color: var(--color-text);
 }
 
 .day-bar {

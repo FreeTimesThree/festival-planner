@@ -61,7 +61,7 @@ async function onRemove(stationId: string) {
         </div>
         <div
           v-if="removal.confirmingId.value !== s.id"
-          class="actions"
+          class="row-actions"
         >
           <button
             type="button"
@@ -69,7 +69,13 @@ async function onRemove(stationId: string) {
             data-test="edit-station"
             @click="form = { station: s }"
           >
-            {{ $t('stations.edit') }}
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            ><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+            <span class="sr-only">{{ $t('stations.editNamed', { name: s.name }) }}</span>
           </button>
           <button
             type="button"
@@ -77,7 +83,13 @@ async function onRemove(stationId: string) {
             data-test="delete-station"
             @click="removal.ask(s.id)"
           >
-            {{ $t('stations.delete') }}
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            ><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6" /></svg>
+            <span class="sr-only">{{ $t('stations.deleteNamed', { name: s.name }) }}</span>
           </button>
         </div>
         <div
@@ -135,6 +147,8 @@ async function onRemove(stationId: string) {
 
 <style scoped>
 .list {
+  max-width: 1024px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-md);
@@ -175,6 +189,23 @@ async function onRemove(stationId: string) {
   gap: var(--spacing-md);
 }
 
+.icon {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--spacing-sm);
+}
+
 .button {
   min-height: var(--tap-target);
   padding: 0 var(--spacing-md);
@@ -182,6 +213,14 @@ async function onRemove(stationId: string) {
   border-radius: var(--radius);
   background: var(--color-primary);
   color: var(--color-on-primary);
+}
+
+.row-actions .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap-target);
+  padding: 0;
 }
 
 .button.secondary {

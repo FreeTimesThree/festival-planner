@@ -25,6 +25,13 @@ describe('station list', () => {
     expect(wrapper.find('[data-test="required"]').exists()).toBe(false)
   })
 
+  it('names the row buttons with the station', () => {
+    const named = (key: string, p?: { name?: string }) => `${key} ${p?.name ?? ''}`
+    const wrapper = mount(StationList, { props: { eventId: 'e1', stations: [station('a', 'Bar')] }, global: { mocks: { $t: named } } })
+    expect(wrapper.get('[data-test="edit-station"]').text()).toContain('Bar')
+    expect(wrapper.get('[data-test="delete-station"]').text()).toContain('Bar')
+  })
+
   it('creates a station with name, place and description (the form shows the description field)', async () => {
     create.mockResolvedValueOnce(station('n', 'Info'))
     const wrapper = render([])
