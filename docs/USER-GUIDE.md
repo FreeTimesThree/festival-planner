@@ -63,6 +63,6 @@ The event starts at 00:00 of its first day and ends at 24:00 of its last day, un
 | --- | --- |
 | Overview | Change name, dates and languages; open the event for helpers. |
 | Stations | Create, edit and delete stations (name, place, description). |
-| Days and shifts | See one day with the stations as columns and the fill status of each shift; add, edit and delete shifts. |
+| Days and shifts | Pick a day in the timeline on top (or step with previous/next), see the stations as columns with the fill status of each shift; add, edit and delete shifts. |
 
 The planning flow: create the event, create the **stations**, add **shifts** to the days (station, times, number of helpers), then open the event for helpers.
