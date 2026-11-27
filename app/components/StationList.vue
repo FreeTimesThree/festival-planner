@@ -4,7 +4,7 @@ import StationFormDialog from '~/components/StationFormDialog.vue'
 import type { StationDto } from '~/composables/api-types'
 import { createStationRemoval } from '~/utils/station-form'
 
-// All stations of the event (the floater is built in and not listed). The page loads them and refreshes on `refresh`.
+// All stations of the event. The page loads them and refreshes on `refresh`.
 // State and decisions live in `createStationRemoval` and `createStationDetailsForm`.
 const props = defineProps<{ eventId: string, stations: StationDto[] }>()
 const emit = defineEmits<{ refresh: [] }>()

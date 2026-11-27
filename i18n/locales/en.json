@@ -14,8 +14,8 @@
     "menu": "Menu",
     "main": "Main navigation",
     "overview": "Overview",
-    "daysAndSlots": "Days and timeslots",
-    "stations": "Stations"
+    "stations": "Stations",
+    "daysAndShifts": "Days and shifts"
   },
   "auth": {
     "login": "Sign in",
@@ -84,10 +84,10 @@
     "event_archived": "The event is archived.",
     "event_has_assignments": "The event already has assignments.",
     "event_start_in_past": "The first day cannot be in the past.",
-    "station_has_assignments": "The station already has sign-ups.",
+    "station_has_assignments": "The station already has sign-ups and cannot be deleted.",
     "shift_change_conflict": "The change affects existing sign-ups.",
-    "shift_capacity_below_assignments": "The capacity cannot be lowered below the number of sign-ups.",
-    "shift_has_assignments": "The timeslot already has sign-ups."
+    "shift_capacity_below_assignments": "The capacity cannot be lowered below the {count} current sign-ups.",
+    "shift_has_assignments": "The shift already has {count} sign-ups and cannot be deleted."
   },
   "overview": {
     "dates": "Period",
@@ -100,8 +100,8 @@
     },
     "nextSteps": {
       "title": "Next steps",
-      "shifts": "Add days and shifts.",
       "stations": "Add stations.",
+      "shifts": "Add days and shifts.",
       "open": "Open the event for helpers."
     },
     "edit": "Edit",
@@ -111,17 +111,17 @@
   },
   "shifts": {
     "dialog": {
-      "titleNew": "Add timeslot",
-      "titleEdit": "Edit timeslot",
+      "titleNew": "Add shift",
+      "titleEdit": "Edit shift",
       "date": "Day",
       "startTime": "Start (time)",
       "endTime": "End (time)",
-      "timeHint": "Without an end the timeslot ends at 24:00 (00:00 of the next day).",
+      "timeHint": "Without an end time the shift ends at 24:00 (00:00 of the next day).",
       "zone": "Time zone: {zone}",
       "save": "Save",
       "cancel": "Cancel",
       "delete": "Delete",
-      "deleteConfirm": "Really delete timeslot",
+      "deleteConfirm": "Really delete shift",
       "station": "Station",
       "endDate": "End (day)",
       "capacity": "Helpers needed",
@@ -147,15 +147,9 @@
     "fillTitle": "{count} of {capacity} places taken",
     "full": "full",
     "emptyDay": "There are no shifts on this day yet.",
-    "endsOn": "→ {date}"
-  },
-  "shiftView": {
-    "edit": "Edit timeslot",
-    "delete": "Delete timeslot",
-    "deleteQuestion": "Really delete this timeslot?",
-    "deleteConfirm": "Yes, delete timeslot",
-    "deleteCancel": "Cancel",
-    "back": "Back to days and timeslots"
+    "endsOn": "→ {date}",
+    "noStations": "Create at least one station first, then you can plan shifts.",
+    "toStations": "Go to stations"
   },
   "stations": {
     "title": "Stations",
@@ -174,6 +168,13 @@
       "nameTooLong": "The name can be at most 100 characters long.",
       "locationTooLong": "The place can be at most 200 characters long.",
       "descriptionTooLong": "The description can be at most 2000 characters long."
+    },
+    "dialog": {
+      "name": "Name",
+      "location": "Place (optional)",
+      "description": "Description (optional)",
+      "descriptionHint": "Helpers will see this description, e.g. \"rubber boots needed\".",
+      "cancel": "Cancel"
     }
   }
 }

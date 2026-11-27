@@ -88,8 +88,8 @@ async function setStatus(status: EventStatusInput) {
         {{ $t('overview.nextSteps.title') }}
       </h2>
       <ol>
-        <li>{{ $t('overview.nextSteps.shifts') }}</li>
         <li>{{ $t('overview.nextSteps.stations') }}</li>
+        <li>{{ $t('overview.nextSteps.shifts') }}</li>
         <li>{{ $t('overview.nextSteps.open') }}</li>
       </ol>
     </div>

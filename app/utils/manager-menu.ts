@@ -10,7 +10,7 @@ export function managerMenu(eventId: string | null): MenuEntry[] {
   const base = `/manager/events/${encodeURIComponent(eventId)}`
   return [
     { labelKey: 'nav.overview', to: base },
-    { labelKey: 'nav.daysAndSlots', to: `${base}/days` },
     { labelKey: 'nav.stations', to: `${base}/stations` },
+    { labelKey: 'nav.daysAndShifts', to: `${base}/days` },
   ]
 }

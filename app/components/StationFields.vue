@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StationDetailsErrors } from '~/utils/station-form'
 
-// Name, place and description of a station. Shared by the shift dialog (new station) and the station form.
+// Name, place and description of a station. Used by the station form.
 // The hosting form owns the values (`v-model:name` and so on) and the checks (`station-form.ts`).
 defineProps<{ errors: StationDetailsErrors }>()
 const name = defineModel<string>('name', { required: true })
@@ -47,7 +47,15 @@ const description = defineModel<string>('description', { required: true })
     rows="3"
     maxlength="2000"
     data-test="description"
+    aria-describedby="station-description-hint"
   />
+  <p
+    id="station-description-hint"
+    class="text-muted text-sm"
+    data-test="description-hint"
+  >
+    {{ $t('stations.dialog.descriptionHint') }}
+  </p>
   <p
     v-if="errors.description"
     class="error"

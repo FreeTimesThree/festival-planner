@@ -121,6 +121,11 @@ export interface ShiftFormOptions {
 }
 
 const errorKeyOf = (err: unknown) => errorMessageKey((err as { code?: unknown } | null)?.code as string | undefined)
+/** Number of sign-ups named by a refusal (`count` in the error body), or null. */
+const errorCountOf = (err: unknown): number | null => {
+  const count = (err as { body?: { count?: unknown } } | null)?.body?.count
+  return typeof count === 'number' ? count : null
+}
 
 /** State and actions of the shift dialog (create, edit, delete). */
 export function createShiftForm(options: ShiftFormOptions) {
@@ -129,6 +134,8 @@ export function createShiftForm(options: ShiftFormOptions) {
   const busy = ref(false)
   /** i18n key of the failed action, or null. */
   const errorKey = ref<string | null>(null)
+  /** Sign-ups named by the failed action (capacity below sign-ups, delete with sign-ups), or null. */
+  const errorCount = ref<number | null>(null)
 
   const result = computed(() => validateShiftForm(values, zone))
   const canSave = computed(() => result.value.input !== null && !busy.value)
@@ -151,12 +158,14 @@ export function createShiftForm(options: ShiftFormOptions) {
     if (!input || busy.value) return null
     busy.value = true
     errorKey.value = null
+    errorCount.value = null
     try {
       if (shift) return await api.update(eventId, shift.id, { startsAt: input.startsAt, endsAt: input.endsAt, capacity: input.capacity })
       return await api.create(eventId, input)
     }
     catch (err) {
       errorKey.value = errorKeyOf(err)
+      errorCount.value = errorCountOf(err)
       return null
     }
     finally {
@@ -169,12 +178,14 @@ export function createShiftForm(options: ShiftFormOptions) {
     if (!shift || busy.value) return false
     busy.value = true
     errorKey.value = null
+    errorCount.value = null
     try {
       await api.remove(eventId, shift.id)
       return true
     }
     catch (err) {
       errorKey.value = errorKeyOf(err)
+      errorCount.value = errorCountOf(err)
       return false
     }
     finally {
@@ -182,5 +193,5 @@ export function createShiftForm(options: ShiftFormOptions) {
     }
   }
 
-  return { values, busy, errorKey, canSave, shownErrors, save, remove }
+  return { values, busy, errorKey, errorCount, canSave, shownErrors, save, remove }
 }

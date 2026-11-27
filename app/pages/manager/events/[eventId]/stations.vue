@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import StationList from '~/components/StationList.vue'
 import { errorMessageKey } from '~/utils/error-message-key'
-import { listedStations } from '~/utils/station-form'
 
 const route = useRoute()
 const stationApi = useStationApi()
 const eventId = String(route.params.eventId)
 const { data: stations, error, refresh } = await useAsyncData(`stations-${eventId}`, () => stationApi.list(eventId))
-const listed = computed(() => listedStations(stations.value ?? []))
 </script>
 
 <template>
@@ -26,7 +24,7 @@ const listed = computed(() => listedStations(stations.value ?? []))
     <StationList
       v-else
       :event-id="eventId"
-      :stations="listed"
+      :stations="stations"
       @refresh="refresh()"
     />
   </main>

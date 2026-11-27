@@ -1,34 +1,30 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { formatDate } from '#shared/time'
-import type { Locale } from '#shared/domain'
-import type { EventDto, SlotDto } from '~/composables/api-types'
+import type { EventDto, ShiftDto, StationDto } from '~/composables/api-types'
 import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control'
-import { createSlotForm } from '~/utils/slot-form'
+import { createShiftForm } from '~/utils/shift-form'
 
-// Dialog to add, copy or edit (and delete) a shift. Modal on the desktop, bottom sheet on the phone. The hosting page
-// mounts it (`v-if`) and refreshes its data on `saved`. State and decisions live in `createSlotForm` (`~/utils/slot-form`).
+// Dialog to add, edit or delete a shift. Modal on the desktop, bottom sheet on the phone. The hosting page mounts it
+// (`v-if`) and refreshes its data on `saved`. State and decisions live in `createShiftForm` (`~/utils/shift-form`).
 const props = defineProps<{
   event: Pick<EventDto, 'id' | 'timezone'>
   /** The clicked or target day, YYYY-MM-DD in the event zone. */
   day: string
-  /** All shifts of the event; the ones on other days can be copied. */
-  shifts: SlotDto[]
-  /** Set: edit mode (update and delete). */
-  shift?: SlotDto
+  stations: StationDto[]
+  /** Preselected station of a new shift. */
+  stationId?: string
+  /** Set: edit mode (update and delete); the station is fixed. */
+  shift?: ShiftDto
 }>()
-const emit = defineEmits<{ saved: [shift: SlotDto | null], cancelled: [] }>()
+const emit = defineEmits<{ saved: [shift: ShiftDto | null], cancelled: [] }>()
 
-const { locale } = useI18n()
-const loc = () => locale.value as Locale
-const flow = createSlotForm({
+const flow = createShiftForm({
   eventId: props.event.id,
   zone: props.event.timezone,
-  locale: loc,
   day: props.day,
-  shifts: props.shifts,
+  stationId: props.stationId,
   shift: props.shift,
-  api: useSlotApi(),
+  api: useShiftApi(),
 })
 const { values } = flow
 
@@ -38,7 +34,7 @@ let finished = false
 
 onMounted(() => openDialog(dialog.value))
 
-function finish(event: 'saved' | 'cancelled', shift: SlotDto | null = null) {
+function finish(event: 'saved' | 'cancelled', shift: ShiftDto | null = null) {
   if (finished) return
   finished = true
   if (event === 'saved') emit('saved', shift)
@@ -58,8 +54,6 @@ async function remove() {
 function onBackdrop(e: MouseEvent) {
   if (isBackdropClick(e)) finish('cancelled')
 }
-
-const sourceLabel = (s: SlotDto) => `${s.name} (${formatDate(new Date(s.startsAt), props.event.timezone, loc())})`
 </script>
 
 <template>
@@ -85,63 +79,27 @@ const sourceLabel = (s: SlotDto) => `${s.name} (${formatDate(new Date(s.startsAt
         {{ shift ? $t('shifts.dialog.titleEdit') : $t('shifts.dialog.titleNew') }}
       </h2>
 
-      <fieldset
-        v-if="flow.candidates.length > 0"
-        class="stack"
-        data-test="copy-offer"
+      <label for="shift-station">{{ $t('shifts.dialog.station') }}</label>
+      <select
+        id="shift-station"
+        v-model="values.stationId"
+        :disabled="shift !== undefined"
+        data-test="station"
       >
-        <legend>{{ $t('shifts.dialog.copyTitle') }}</legend>
-        <label for="shift-source">{{ $t('shifts.dialog.copySource') }}</label>
-        <select
-          id="shift-source"
-          data-test="source"
-          :value="flow.copySource.value?.id ?? ''"
-          @change="flow.chooseSource(($event.target as HTMLSelectElement).value || null)"
+        <option
+          value=""
+          disabled
         >
-          <option value="">
-            {{ $t('shifts.dialog.copyNone') }}
-          </option>
-          <option
-            v-for="s in flow.candidates"
-            :key="s.id"
-            :value="s.id"
-          >
-            {{ sourceLabel(s) }}
-          </option>
-        </select>
-        <template v-if="flow.copySource.value">
-          <p
-            class="text-muted text-sm"
-            data-test="source-name"
-          >
-            {{ $t('shifts.dialog.copyFrom', { name: flow.copySource.value.name }) }}
-          </p>
-          <label class="check">
-            <input
-              v-model="flow.copyStations.value"
-              type="checkbox"
-              data-test="copy-stations"
-            >
-            {{ $t('shifts.dialog.copyStations') }}
-          </label>
-        </template>
-      </fieldset>
-
-      <label for="shift-name">{{ $t('shifts.dialog.name') }}</label>
-      <input
-        id="shift-name"
-        :value="values.name"
-        type="text"
-        maxlength="100"
-        data-test="name"
-        @input="flow.setName(($event.target as HTMLInputElement).value)"
-      >
-      <p
-        v-if="flow.shownErrors.value.name"
-        class="error"
-      >
-        {{ $t(`shifts.error.${flow.shownErrors.value.name}`) }}
-      </p>
+          {{ $t('shifts.dialog.chooseStation') }}
+        </option>
+        <option
+          v-for="s in stations"
+          :key="s.id"
+          :value="s.id"
+        >
+          {{ s.name }}
+        </option>
+      </select>
 
       <label for="shift-date">{{ $t('shifts.dialog.date') }}</label>
       <input
@@ -158,26 +116,51 @@ const sourceLabel = (s: SlotDto) => `${s.name} (${formatDate(new Date(s.startsAt
         type="time"
         data-test="start-time"
       >
+      <label for="shift-end-date">{{ $t('shifts.dialog.endDate') }}</label>
+      <input
+        id="shift-end-date"
+        v-model="values.endDate"
+        type="date"
+        data-test="end-date"
+      >
       <label for="shift-end">{{ $t('shifts.dialog.endTime') }}</label>
       <input
         id="shift-end"
         v-model="values.endTime"
         type="time"
-        :disabled="flow.copySource.value !== null"
         data-test="end-time"
       >
       <p class="text-muted text-sm">
-        {{ flow.copySource.value ? $t('shifts.dialog.sameLength') : $t('shifts.dialog.timeHint') }}
+        {{ $t('shifts.dialog.timeHint') }}
       </p>
       <p class="text-muted text-sm">
         {{ $t('shifts.dialog.zone', { zone: event.timezone }) }}
       </p>
       <p
-        v-if="flow.shownErrors.value.date || flow.shownErrors.value.startTime || flow.shownErrors.value.endTime"
+        v-if="flow.shownErrors.value.date || flow.shownErrors.value.startTime || flow.shownErrors.value.endDate || flow.shownErrors.value.endTime"
         class="error"
         data-test="time-error"
       >
-        {{ $t(`shifts.error.${flow.shownErrors.value.date ?? flow.shownErrors.value.startTime ?? flow.shownErrors.value.endTime}`) }}
+        {{ $t(`shifts.error.${flow.shownErrors.value.date ?? flow.shownErrors.value.startTime ?? flow.shownErrors.value.endDate ?? flow.shownErrors.value.endTime}`) }}
+      </p>
+
+      <label for="shift-capacity">{{ $t('shifts.dialog.capacity') }}</label>
+      <input
+        id="shift-capacity"
+        v-model="values.capacity"
+        type="number"
+        min="1"
+        max="1000"
+        step="1"
+        inputmode="numeric"
+        data-test="capacity"
+      >
+      <p
+        v-if="flow.shownErrors.value.capacity"
+        class="error"
+        data-test="capacity-error"
+      >
+        {{ $t(`shifts.error.${flow.shownErrors.value.capacity}`) }}
       </p>
 
       <p
@@ -186,7 +169,7 @@ const sourceLabel = (s: SlotDto) => `${s.name} (${formatDate(new Date(s.startsAt
         role="alert"
         data-test="error"
       >
-        {{ $t(flow.errorKey.value) }}
+        {{ $t(flow.errorKey.value, { count: flow.errorCount.value ?? 0 }) }}
       </p>
 
       <div class="actions">
@@ -277,6 +260,7 @@ const sourceLabel = (s: SlotDto) => `${s.name} (${formatDate(new Date(s.startsAt
 input[type='text'],
 input[type='date'],
 input[type='time'],
+input[type='number'],
 select {
   min-height: var(--tap-target);
   padding: 0 var(--spacing-md);

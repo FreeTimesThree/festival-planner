@@ -14,8 +14,8 @@
     "menu": "Menü",
     "main": "Hauptnavigation",
     "overview": "Übersicht",
-    "daysAndSlots": "Tage und Schichten",
-    "stations": "Stationen"
+    "stations": "Stationen",
+    "daysAndShifts": "Tage und Schichten"
   },
   "auth": {
     "login": "Anmelden",
@@ -84,10 +84,10 @@
     "event_archived": "Das Event ist archiviert.",
     "event_has_assignments": "Das Event hat bereits Einteilungen.",
     "event_start_in_past": "Der erste Tag darf nicht in der Vergangenheit liegen.",
-    "station_has_assignments": "Die Station hat bereits Anmeldungen.",
+    "station_has_assignments": "Die Station hat bereits Anmeldungen und kann nicht gelöscht werden.",
     "shift_change_conflict": "Die Änderung betrifft bestehende Anmeldungen.",
-    "shift_capacity_below_assignments": "Die Kapazität kann nicht unter die Zahl der Angemeldeten gesenkt werden.",
-    "shift_has_assignments": "Die Schicht hat bereits Anmeldungen."
+    "shift_capacity_below_assignments": "Die Kapazität kann nicht unter die {count} bestehenden Anmeldungen gesenkt werden.",
+    "shift_has_assignments": "Die Schicht hat bereits {count} Anmeldungen und kann nicht gelöscht werden."
   },
   "overview": {
     "dates": "Zeitraum",
@@ -100,8 +100,8 @@
     },
     "nextSteps": {
       "title": "Nächste Schritte",
-      "shifts": "Tage und Schichten anlegen.",
       "stations": "Stationen anlegen.",
+      "shifts": "Tage und Schichten anlegen.",
       "open": "Das Event für Helfer öffnen."
     },
     "edit": "Bearbeiten",
@@ -147,15 +147,9 @@
     "fillTitle": "{count} von {capacity} Plätzen belegt",
     "full": "voll",
     "emptyDay": "Für diesen Tag gibt es noch keine Schichten.",
-    "endsOn": "→ {date}"
-  },
-  "shiftView": {
-    "edit": "Schicht bearbeiten",
-    "delete": "Schicht löschen",
-    "deleteQuestion": "Schicht wirklich löschen?",
-    "deleteConfirm": "Ja, Schicht löschen",
-    "deleteCancel": "Abbrechen",
-    "back": "Zurück zu Tage und Schichten"
+    "endsOn": "→ {date}",
+    "noStations": "Lege zuerst mindestens eine Station an, dann kannst du Schichten planen.",
+    "toStations": "Zur Stationsverwaltung"
   },
   "stations": {
     "title": "Stationen",
@@ -174,6 +168,13 @@
       "nameTooLong": "Der Name darf höchstens 100 Zeichen lang sein.",
       "locationTooLong": "Der Ort darf höchstens 200 Zeichen lang sein.",
       "descriptionTooLong": "Die Beschreibung darf höchstens 2000 Zeichen lang sein."
+    },
+    "dialog": {
+      "name": "Name",
+      "location": "Ort (optional)",
+      "description": "Beschreibung (optional)",
+      "descriptionHint": "Helfer sehen diese Beschreibung, z. B. „Gummistiefel nötig“.",
+      "cancel": "Abbrechen"
     }
   }
 }
