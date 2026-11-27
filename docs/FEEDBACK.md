@@ -4,8 +4,8 @@ Collected from discussions and tests. Each item has a status (open, planned, don
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Event saved: Edit secondary, primary button to Days and shifts | planned: shift-model |
-| 2 | Order: stations before shifts | planned: shift-model |
+| 1 | Event saved: Edit secondary, primary button to Days and shifts | done (primary button leads to Stations, then Days and shifts) |
+| 2 | Order: stations before shifts | done (UX guidance, not enforced) |
 | 3 | Helper view: grey out other stations after a choice | planned: shift-model (helper plan) |
 | 4 | Helper view: all shifts full | planned: shift-model (helper plan) |
 | 5 | Floater: maximum per shift | obsolete (shift model) |
