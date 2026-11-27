@@ -218,7 +218,32 @@ describe('event overview', () => {
   vi.stubGlobal('useEventApi', () => ({ update, setStatus }))
   vi.stubGlobal('useI18n', () => ({ locale: ref('de') }))
   vi.stubGlobal('refreshNuxtData', vi.fn())
-  const render = (over: Partial<EventDto> = {}) => mount(EventOverview, { props: { event: event(over) }, global: { mocks: { $t: t } } })
+  const render = (over: Partial<EventDto> = {}, hasStations = false) => mount(EventOverview, {
+    props: { event: event(over), hasStations },
+    global: { mocks: { $t: t }, stubs: { NuxtLink } },
+  })
+
+  it('leads the primary step to stations while the event has none, then to days and shifts', () => {
+    expect(render().get('[data-test="next-step"]').attributes('href')).toBe('/manager/events/e1/stations')
+    expect(render({}, true).get('[data-test="next-step"]').attributes('href')).toBe('/manager/events/e1/days')
+  })
+
+  it('makes edit a secondary button next to the primary step', () => {
+    const edit = render().get('[data-test="edit"]')
+    expect(edit.classes()).toContain('secondary')
+    expect(render().get('[data-test="next-step"]').classes()).not.toContain('secondary')
+  })
+
+  it('still lets the owner open the event with no station or shift', async () => {
+    setStatus.mockResolvedValueOnce(event({ isOwner: true, status: 'ongoing' }))
+    const wrapper = render({ isOwner: true }, false)
+    const open = wrapper.get('[data-test="open"]')
+    expect(open.attributes('disabled')).toBeUndefined()
+    await open.trigger('click')
+    await flushPromises()
+    expect(setStatus).toHaveBeenLastCalledWith('e1', 'ongoing')
+    expect(wrapper.get('[data-test="status"]').text()).toBe('events.status.ongoing')
+  })
 
   it('decides the buttons by role and status', () => {
     expect(eventActions(event({ isOwner: true, isManager: true }))).toEqual({ edit: true, open: true, backToConcept: false, nextSteps: true })

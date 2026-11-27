@@ -85,7 +85,8 @@ async function onSaved() {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-md);
-  padding: var(--spacing-md) 0;
+  padding-block: var(--spacing-md);
+  padding-inline: max(1%, 0.5rem);
 }
 
 .error {

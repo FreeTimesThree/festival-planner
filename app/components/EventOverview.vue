@@ -6,9 +6,9 @@ import type { EventDto, EventStatusInput } from '~/composables/api-types'
 import { errorMessageKey } from '~/utils/error-message-key'
 import { createEventForm, eventToFormValues } from '~/utils/event-form'
 import { eventDateRange } from '~/utils/event-list'
-import { eventActions } from '~/utils/event-overview'
+import { eventActions, nextStep } from '~/utils/event-overview'
 
-const props = defineProps<{ event: EventDto }>()
+const props = withDefaults(defineProps<{ event: EventDto, hasStations?: boolean }>(), { hasStations: false })
 
 const api = useEventApi()
 const { locale } = useI18n()
@@ -19,6 +19,7 @@ const statusBusy = ref(false)
 const statusErrorKey = ref<string | null>(null)
 
 const actions = computed(() => eventActions(current.value))
+const next = computed(() => nextStep(current.value.id, props.hasStations))
 
 // The edit form saves through `update`; its result replaces the shown event.
 let flow = makeFlow()
@@ -95,19 +96,33 @@ async function setStatus(status: EventStatusInput) {
     </div>
 
     <div class="buttons">
+      <NuxtLink
+        v-if="actions.nextSteps"
+        :to="next.to"
+        class="button"
+        data-test="next-step"
+      >
+        {{ $t(next.labelKey) }}
+      </NuxtLink>
       <button
         v-if="actions.edit && !editing"
         type="button"
-        class="button"
+        class="button secondary"
         data-test="edit"
         @click="startEdit"
       >
         {{ $t('overview.edit') }}
       </button>
+    </div>
+    <div
+      v-if="actions.open || actions.backToConcept"
+      class="buttons"
+      data-test="status-actions"
+    >
       <button
         v-if="actions.open"
         type="button"
-        class="button"
+        class="button secondary status"
         data-test="open"
         :disabled="statusBusy"
         @click="setStatus('ongoing')"
@@ -117,7 +132,7 @@ async function setStatus(status: EventStatusInput) {
       <button
         v-if="actions.backToConcept"
         type="button"
-        class="button secondary"
+        class="button secondary status"
         data-test="back-to-concept"
         :disabled="statusBusy"
         @click="setStatus('concept')"
@@ -177,18 +192,27 @@ async function setStatus(status: EventStatusInput) {
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--tap-target);
   padding: 0 var(--spacing-md);
   border: 0;
   border-radius: var(--radius);
   background: var(--color-primary);
   color: var(--color-on-primary);
+  text-decoration: none;
 }
 
 .button.secondary {
   border: 1px solid var(--color-border);
   background: transparent;
   color: inherit;
+}
+
+.button.status {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 
 .button:disabled {

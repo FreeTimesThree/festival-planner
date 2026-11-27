@@ -5,7 +5,9 @@ import { errorMessageKey } from '~/utils/error-message-key'
 const route = useRoute()
 const eventApi = useEventApi()
 const eventId = String(route.params.eventId)
+const stationApi = useStationApi()
 const { data: event, error } = await useAsyncData(`event-overview-${eventId}`, () => eventApi.get(eventId))
+const { data: stations } = await useAsyncData(`event-overview-stations-${eventId}`, () => stationApi.list(eventId))
 </script>
 
 <template>
@@ -21,6 +23,7 @@ const { data: event, error } = await useAsyncData(`event-overview-${eventId}`, (
     <EventOverview
       v-else
       :event="event"
+      :has-stations="(stations?.length ?? 0) > 0"
     />
   </main>
 </template>
