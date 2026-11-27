@@ -1,4 +1,4 @@
-// Event and slot times must lie in this range. A typo such as the year 0227 is refused instead of stored:
+// Event and shift times must lie in this range. A typo such as the year 0227 is refused instead of stored:
 // such a value cannot be read back as a valid date and made the create request fail after the insert.
 // Plain TypeScript (no Zod), so the client forms can use it too.
 export const MIN_INSTANT_MS = Date.UTC(2000, 0, 1)
