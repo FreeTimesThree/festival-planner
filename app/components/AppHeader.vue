@@ -253,6 +253,11 @@ function onSignOut() {
     text-align: left;
   }
 
+  /* Without a menu (no event open) nothing else fills the bar: push the profile button to the right edge */
+  .profile-button {
+    margin-left: auto;
+  }
+
   .desktop-nav {
     display: flex;
     flex: 1;
