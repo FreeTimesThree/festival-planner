@@ -33,4 +33,17 @@ describe('AppHeader', () => {
     await wrapper.get('[data-test="sign-out"]').trigger('click')
     expect(wrapper.emitted('signOut')).toHaveLength(1)
   })
+
+  it('offers Home to the event list and names the event entry after the event', () => {
+    const wrapper = render({ signedIn: true, eventId: 'e1', eventName: 'Bike Fest' })
+    const links = wrapper.get('.desktop-nav').findAll('a')
+    expect(links.map(a => a.attributes('href'))).toEqual([
+      '/manager',
+      '/manager/events/e1',
+      '/manager/events/e1/stations',
+      '/manager/events/e1/days',
+    ])
+    expect(links[0]!.text()).toBe('nav.home')
+    expect(links[1]!.text()).toBe('Bike Fest')
+  })
 })

@@ -10,7 +10,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ signOut: [] }>()
 
-const entries = computed(() => managerMenu(props.eventId))
+const entries = computed(() => managerMenu(props.eventId, props.eventName))
 const menuOpen = ref(false)
 const profileOpen = ref(false)
 
@@ -89,7 +89,7 @@ function onSignOut() {
             :to="entry.to"
             class="tap"
           >
-            {{ $t(entry.labelKey) }}
+            {{ entry.label ?? $t(entry.labelKey) }}
           </NuxtLink>
         </nav>
         <button
@@ -132,7 +132,7 @@ function onSignOut() {
         class="tap"
         @click="menuOpen = false"
       >
-        {{ $t(entry.labelKey) }}
+        {{ entry.label ?? $t(entry.labelKey) }}
       </NuxtLink>
     </nav>
     <div

@@ -13,6 +13,7 @@
   "nav": {
     "menu": "Menu",
     "main": "Main navigation",
+    "home": "Home",
     "overview": "Overview",
     "stations": "Stations",
     "daysAndShifts": "Days and shifts"
