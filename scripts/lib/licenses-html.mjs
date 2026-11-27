@@ -16,6 +16,20 @@ export function readLicenseText(dir) {
   return texts.join('\n\n')
 }
 
+// Case-sensitive on purpose: wording such as "copyright notice and ..." must stay in the shared body.
+const COPYRIGHT_LINE = /^\s*(?:Copyright\b(?!\s+(?:notice|holders?|owner|and|law)\b)|COPYRIGHT\b|\(c\)\s|©)/
+
+/** Splits a license text into its copyright lines (differ per package) and the remaining wording (shared). */
+export function splitLicenseText(text) {
+  const copyrights = []
+  const body = []
+  for (const line of text.split(/\r?\n/)) {
+    if (COPYRIGHT_LINE.test(line)) copyrights.push(line.trim())
+    else body.push(line.trimEnd())
+  }
+  return { copyrights, body: body.join('\n').replace(/\n{3,}/g, '\n\n').trim() }
+}
+
 function packageUrl(name, homepage, versions) {
   const npm = `https://www.npmjs.com/package/${name}`
   if (!homepage || versions.some(v => homepage.includes(v))) return npm
@@ -31,38 +45,65 @@ function licenseUrl(licenseId) {
  * @param {object} input.prod parsed `pnpm licenses list --json --prod` output
  * @param {string} input.repositoryUrl
  * @param {string} input.resetCss CSS of the shared reset file, inlined at the start of the page style
- * @param {{ page: string, block: string, item: string }} input.templates template sources
+ * @param {{ page: string, block: string, item: string, anchorItem: string, text: string, copyright: string }} input.templates template sources
  * @param {(dir: string) => string} [input.readText] reads the license text of a package folder
- * @returns {string} the page HTML
+ * @returns {string} the page HTML: one definition list entry per license (link) with its packages; below it one
+ *   text section per license wording with the copyright lines of all packages that use it. A package with a text
+ *   links to that section (anchor), any other to its homepage.
  */
 export function generateLicensesHtml({ prod, repositoryUrl, resetCss, templates, readText = readLicenseText }) {
-  const groups = new Map()
-  const seen = new Set()
+  const byLicense = new Map() // licenseId -> Map(name -> { url, anchor })
+  const sections = new Map() // `${licenseId}\0${normalised body}` -> { id, licenseId, body, copyrights: Map(line -> Set(names)), names }
   for (const [licenseId, entries] of Object.entries(prod)) {
+    if (!byLicense.has(licenseId)) byLicense.set(licenseId, new Map())
     for (const entry of entries) {
-      if (seen.has(`${licenseId}\0${entry.name}`)) continue
-      seen.add(`${licenseId}\0${entry.name}`)
+      if (byLicense.get(licenseId).has(entry.name)) continue
       const text = (entry.paths ?? []).map(readText).find(Boolean)?.trim() ?? ''
-      const key = `${licenseId}\0${text}`
-      if (!groups.has(key)) groups.set(key, { licenseId, text, packages: [] })
-      groups.get(key).packages.push({ name: entry.name, url: packageUrl(entry.name, entry.homepage, entry.versions ?? []) })
+      const url = packageUrl(entry.name, entry.homepage, entry.versions ?? [])
+      let anchor = null
+      if (text !== '') {
+        const { copyrights, body } = splitLicenseText(text)
+        const key = `${licenseId}\0${body.replace(/\s+/g, ' ').toLowerCase()}`
+        if (!sections.has(key)) {
+          sections.set(key, { id: `text-${sections.size + 1}`, licenseId, body, copyrights: new Map(), names: new Set() })
+        }
+        const section = sections.get(key)
+        section.names.add(entry.name)
+        for (const line of copyrights) {
+          if (!section.copyrights.has(line)) section.copyrights.set(line, new Set())
+          section.copyrights.get(line).add(entry.name)
+        }
+        anchor = section.id
+      }
+      byLicense.get(licenseId).set(entry.name, { url, anchor })
     }
   }
-  const ordered = [...groups.values()].sort((a, b) =>
-    Number(a.text === '') - Number(b.text === '') || a.licenseId.localeCompare(b.licenseId) || b.packages.length - a.packages.length)
-  const blocks = ordered.map(group => render(templates.block, {
-    licenseId: group.licenseId,
-    licenseUrl: licenseUrl(group.licenseId),
-    text: group.text === '' ? 'license text not found' : group.text,
-    packages: group.packages
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map(pkg => render(templates.item, pkg).trimEnd())
+  const ordered = [...byLicense.entries()].sort(([a, pa], [b, pb]) => pb.size - pa.size || a.localeCompare(b))
+  const blocks = ordered.map(([licenseId, packages]) => render(templates.block, {
+    licenseId,
+    licenseUrl: licenseUrl(licenseId),
+    packages: [...packages.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, { url, anchor }]) => (anchor
+        ? render(templates.anchorItem, { name, anchor })
+        : render(templates.item, { name, url })).trimEnd())
       .join('\n'),
   }))
+  const textBlocks = [...sections.values()]
+    .sort((a, b) => a.licenseId.localeCompare(b.licenseId) || b.names.size - a.names.size)
+    .map(section => render(templates.text, {
+      id: section.id,
+      licenseId: section.licenseId,
+      copyrights: [...section.copyrights.entries()]
+        .map(([line, names]) => render(templates.copyright, { line, names: [...names].sort((a, b) => a.localeCompare(b)).join(', ') }).trimEnd())
+        .join('\n'),
+      text: section.body,
+    }))
   return render(templates.page, {
-    title: 'Lizenzen / Licenses',
+    title: 'Licenses',
     repositoryUrl,
     resetCss,
     blocks: blocks.join('\n'),
+    texts: textBlocks.join('\n'),
   })
 }

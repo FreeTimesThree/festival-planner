@@ -30,6 +30,9 @@ const html = generateLicensesHtml({
     page: template('licenses-page.html'),
     block: template('license-block.html'),
     item: template('package-item.html'),
+    anchorItem: template('package-anchor-item.html'),
+    text: template('license-text.html'),
+    copyright: template('copyright-item.html'),
   },
 })
 

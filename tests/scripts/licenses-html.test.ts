@@ -5,15 +5,18 @@ import { render } from '../../scripts/lib/render.mjs'
 import { generateLicensesHtml } from '../../scripts/lib/licenses-html.mjs'
 
 const templates = {
-  page: '<title>{{title}}</title><style>{{{resetCss}}}</style><a href="{{repositoryUrl}}">repo</a>{{{blocks}}}',
-  block: '<section><a href="{{licenseUrl}}">{{licenseId}}</a><pre>{{text}}</pre><ul>{{{packages}}}</ul></section>',
+  page: '<title>{{title}}</title><style>{{{resetCss}}}</style><a href="{{repositoryUrl}}">repo</a>{{{blocks}}}{{{texts}}}',
+  block: '<dt><a href="{{licenseUrl}}">{{licenseId}}</a></dt><dd><ul>{{{packages}}}</ul></dd>',
   item: '<li><a href="{{url}}">{{name}}</a></li>',
+  anchorItem: '<li><a href="#{{anchor}}">{{name}}</a></li>',
+  text: '<section id="{{id}}"><h3>{{licenseId}}</h3><ul>{{{copyrights}}}</ul><pre>{{text}}</pre></section>',
+  copyright: '<li>{{line}} ({{names}})</li>',
 }
 
 const texts: Record<string, string> = {
-  '/p/alpha': 'MIT Copyright A\n',
-  '/p/beta': '  MIT Copyright A  ',
-  '/p/gamma': 'MIT Copyright <b>C</b> & co',
+  '/p/alpha': 'Copyright (c) 2020 Ann\nPermission is granted.\n',
+  '/p/beta': '  Copyright (c) 2021 Ben\nPermission is   granted.  ',
+  '/p/gamma': 'Copyright <b>C</b> & co\nOther wording, copyright notice stays.',
 }
 
 function entry(name: string, license: string, extra: object = {}) {
@@ -53,23 +56,34 @@ describe('licenses-html', () => {
     for (const name of ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']) expect(html).toContain(`>${name}</a>`)
     expect(html).toContain('>MIT</a>')
     expect(html).toContain('>ISC</a>')
-    expect(html).toContain('license text not found')
   })
   it('inlines the reset CSS unescaped', () => {
     expect(html).toContain('<style>*{box-sizing:border-box}</style>')
   })
-  it('shares one block between packages with identical text', () => {
-    expect(html.split('MIT Copyright A').length - 1).toBe(1)
+  it('shares one text section per wording and lists the copyright lines of all its packages', () => {
+    expect(html.split('Permission is granted.').length - 1).toBe(1)
+    expect(html).toContain('<li>Copyright (c) 2020 Ann (alpha)</li>')
+    expect(html).toContain('<li>Copyright (c) 2021 Ben (beta)</li>')
+    expect(html).toMatch(/<li><a href="#text-1">alpha<\/a><\/li>/)
+    expect(html).toMatch(/<li><a href="#text-1">beta<\/a><\/li>/)
+    expect(html).toContain('<section id="text-2">')
+  })
+  it('keeps wording such as "copyright notice" in the shared text, not in the copyright lines', () => {
+    expect(html).toContain('Other wording, copyright notice stays.')
+  })
+  it('keeps the homepage link for a package without a text', () => {
+    expect(html).toContain('href="https://www.npmjs.com/package/delta"')
+    expect(html).not.toContain('#text-3')
   })
   it('escapes HTML in license text', () => {
-    expect(html).toContain('&lt;b&gt;C&lt;/b&gt; &amp; co')
+    expect(html).toContain('Copyright &lt;b&gt;C&lt;/b&gt; &amp; co')
     expect(html).not.toContain('<b>')
   })
   it('contains no script', () => {
     expect(html).not.toContain('<script')
   })
   it('uses the homepage, or the npm fallback for a version in the URL or a missing homepage', () => {
-    expect(html).toContain('href="https://example.org/alpha"')
+    expect(html).toContain('href="https://example.org/zeta"')
     expect(html).toContain('href="https://www.npmjs.com/package/delta"')
     expect(html).toContain('href="https://www.npmjs.com/package/epsilon"')
   })

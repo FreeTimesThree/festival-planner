@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,19 +8,24 @@
 {{{resetCss}}}
   :root { color-scheme: light dark; }
   body { font-family: system-ui, sans-serif; max-width: 60rem; margin-inline: auto; padding: 1rem; }
+  dt { margin-top: 1.5rem; font-weight: 600; }
+  dd { margin-inline-start: 0; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85rem; padding: 0.75rem; border: 1px solid; }
-  ul { columns: 16rem; padding-left: 1.25rem; }
-  .license { margin-block: 2rem; }
+  section { margin-block: 1.5rem; }
+  ul:not(.copyrights) { columns: 16rem; margin-block: 0.5rem 0; padding-left: 1.25rem; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Lizenzen / Licenses</h1>
-  <p lang="de">Diese Seite listet die verwendeten Open-Source-Bibliotheken mit ihren Lizenzen auf, dazu den Link zum <a href="{{repositoryUrl}}" target="_blank" rel="noopener noreferrer">Quellcode</a>.</p>
-  <p lang="en">This page lists the open-source libraries used, with their licenses, and a link to the <a href="{{repositoryUrl}}" target="_blank" rel="noopener noreferrer">source code</a>.</p>
+  <h1>Licenses</h1>
+  <p>This page lists the open-source libraries used, grouped by license, and links to the <a href="{{repositoryUrl}}" target="_blank" rel="noopener noreferrer">source code</a>.</p>
 </header>
 <main>
+<dl>
 {{{blocks}}}
+</dl>
+<h2>License texts</h2>
+{{{texts}}}
 </main>
 </body>
 </html>
