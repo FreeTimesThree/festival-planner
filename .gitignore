@@ -14,3 +14,6 @@ node_modules
 .env
 public/licenses.html
 .data/
+
+# Local deploy settings
+.deploy.env
