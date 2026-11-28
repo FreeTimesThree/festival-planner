@@ -152,7 +152,8 @@
       "teardown": "Teardown"
     },
     "fillTitle": "{count} of {capacity} places taken",
-    "full": "full",
+    "assigned": "ass.:",
+    "required": "req.:",
     "emptyDay": "There are no shifts on this day yet.",
     "endsOn": "→ {date}",
     "noStations": "Create at least one station first, then you can plan shifts.",

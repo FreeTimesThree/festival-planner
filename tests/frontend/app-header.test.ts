@@ -2,25 +2,19 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import AppHeader from '~/components/AppHeader.vue'
 
-const messages: Record<string, string> = {
-  'common.appTitle': 'Festival Planner',
-  'auth.login': 'Anmelden',
-  'auth.signOut': 'Abmelden',
-  'nav.stations': 'Stationen',
-}
 const NuxtLink = { props: ['to'], template: '<a :href="to"><slot /></a>' }
 
 function render(props: { signedIn: boolean, eventId?: string | null, eventName?: string | null }) {
   return mount(AppHeader, {
     props: { eventId: null, eventName: null, ...props },
-    global: { mocks: { $t: (key: string) => messages[key] ?? key }, stubs: { NuxtLink } },
+    global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink } },
   })
 }
 
 describe('AppHeader', () => {
   it('shows the login link and no profile button when signed out', () => {
     const wrapper = render({ signedIn: false })
-    expect(wrapper.get('[data-test="login"]').text()).toBe('Anmelden')
+    expect(wrapper.get('[data-test="login"]').text()).toBe('auth.login')
     expect(wrapper.find('[data-test="profile-button"]').exists()).toBe(false)
   })
 

@@ -22,11 +22,8 @@ const shifts = [
 ]
 
 vi.stubGlobal('useI18n', () => ({ locale: ref('de') }))
-const messages: Record<string, string> = {
-  'days.addShift': '+ Schicht', 'days.addSetup': '+ Aufbau', 'days.addTeardown': '+ Abbau', 'days.phase.setup': 'Aufbau', 'days.phase.teardown': 'Abbau',
-  'days.full': 'voll', 'days.emptyDay': 'Keine Schichten',
-}
-const $t = (k: string, p?: Record<string, unknown>) => (messages[k] ?? k) + (p ? ` ${JSON.stringify(p)}` : '')
+// The mock returns the key (plus the params), so the tests do not depend on the wording of the locale files.
+const $t = (k: string, p?: Record<string, unknown>) => k + (p ? ` ${JSON.stringify(p)}` : '')
 const global = { mocks: { $t } }
 
 const days = buildDays(event, shifts)
@@ -38,17 +35,17 @@ describe('StationColumns', () => {
     const w = columns('2026-07-10')
     expect(w.findAll('[data-test="station"]').map(s => s.attributes('data-station'))).toEqual(['s1', 's2'])
   })
-  it('shows the fill label, the full text, the level class and the phase pill only for setup and teardown', () => {
+  it('shows people and needed numbers, marks the count missing or reached, and the phase pill only for setup and teardown', () => {
     const w = columns('2026-07-10')
     const [a, b] = w.findAll('[data-test="shift"]')
-    expect(a!.get('[data-test="fill"]').text()).toBe('2/3')
-    expect(a!.classes()).toContain('level-free')
-    expect(a!.find('[data-test="full"]').exists()).toBe(false)
-    expect(b!.get('[data-test="fill"]').text()).toBe('3/3')
-    expect(b!.get('[data-test="full"]').text()).toBe('voll')
-    expect(b!.classes()).toContain('level-full')
+    expect(a!.get('[data-test="fill-assigned"]').text()).toBe('2')
+    expect(a!.get('[data-test="fill-required"]').text()).toBe('3')
+    expect(a!.get('[data-test="fill"]').classes()).toContain('missing')
+    expect(b!.get('[data-test="fill-assigned"]').text()).toBe('3')
+    expect(b!.get('[data-test="fill-required"]').text()).toBe('3')
+    expect(b!.get('[data-test="fill"]').classes()).toContain('reached')
     expect(w.find('[data-test="shift-label"]').exists()).toBe(false)
-    expect(columns('2026-07-09').get('[data-test="shift-label"]').text()).toBe('Aufbau')
+    expect(columns('2026-07-09').get('[data-test="shift-label"]').text()).toBe('days.phase.setup')
   })
   it('shows the time range and a date hint when the shift ends on another day', () => {
     const w = columns('2026-07-10')
@@ -90,7 +87,7 @@ describe('StationColumns', () => {
   it('shows an empty state with an add button on a day without shifts', async () => {
     const w = columns('2026-07-11')
     expect(w.find('[data-test="station"]').exists()).toBe(false)
-    expect(w.get('[data-test="empty"]').text()).toContain('Keine Schichten')
+    expect(w.get('[data-test="empty"]').text()).toContain('days.emptyDay')
     await w.get('[data-test="add-shift-empty"]').trigger('click')
     expect(w.emitted('add')).toEqual([['2026-07-11']])
   })
@@ -111,9 +108,9 @@ describe('DayOverview', () => {
   })
   it('shows "+ Aufbau" at the first day and a previous button only after switching', async () => {
     const w = render()
-    expect(w.get('[data-test="add-setup"]').text()).toBe('+ Aufbau')
+    expect(w.get('[data-test="add-setup"]').text()).toBe('days.addSetup')
     expect(w.find('[data-test="previous"]').exists()).toBe(false)
-    expect(w.get('[data-test="day-label"]').text()).toBe('Aufbau')
+    expect(w.get('[data-test="day-label"]').text()).toBe('days.phase.setup')
     await w.get('[data-test="add-setup"]').trigger('click')
     expect(w.emitted('add')).toEqual([['2026-07-08']])
     await w.get('[data-test="next"]').trigger('click')
@@ -124,7 +121,7 @@ describe('DayOverview', () => {
     const w = render()
     for (let i = 0; i < 4; i++) await w.get('[data-test="next"]').trigger('click')
     expect(w.find('[data-test="next"]').exists()).toBe(false)
-    expect(w.get('[data-test="day-label"]').text()).toBe('Abbau')
+    expect(w.get('[data-test="day-label"]').text()).toBe('days.phase.teardown')
     await w.get('[data-test="add-teardown"]').trigger('click')
     expect(w.emitted('add')).toEqual([['2026-07-14']])
   })

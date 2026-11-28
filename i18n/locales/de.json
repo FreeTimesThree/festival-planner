@@ -152,7 +152,8 @@
       "teardown": "Abbau"
     },
     "fillTitle": "{count} von {capacity} Plätzen belegt",
-    "full": "voll",
+    "assigned": "Pers.:",
+    "required": "von:",
     "emptyDay": "Für diesen Tag gibt es noch keine Schichten.",
     "endsOn": "→ {date}",
     "noStations": "Lege zuerst mindestens eine Station an, dann kannst du Schichten planen.",

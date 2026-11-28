@@ -120,29 +120,34 @@ onBeforeUnmount(() => observer?.disconnect())
                 >{{ $t('days.endsOn', { date: shiftEndDateHint(shift.source, event.timezone) }) }}</span>
               </span>
               <span
-                class="fill"
-                :title="$t('days.fillTitle', { count: shift.count, capacity: shift.capacity })"
-                :aria-label="$t('days.fillTitle', { count: shift.count, capacity: shift.capacity })"
-              >
-                <span data-test="fill">{{ fillStatus(shift.count, shift.capacity).label }}</span>
-                <span
-                  v-if="fillStatus(shift.count, shift.capacity).level === 'full'"
-                  class="full"
-                  data-test="full"
-                >{{ $t('days.full') }}</span>
-              </span>
-              <span
                 class="bar"
                 aria-hidden="true"
               ><span
                 class="bar-fill"
                 :style="{ width: `${fillPercent(shift.count, shift.capacity)}%` }"
               /></span>
-              <span
-                v-if="phaseLabelKey(shift.phase)"
-                class="label"
-                data-test="shift-label"
-              >{{ $t(`days.phase.${phaseLabelKey(shift.phase)}`) }}</span>
+              <span class="shift-foot">
+                <span
+                  class="people"
+                  :class="shift.count >= shift.capacity ? 'reached' : 'missing'"
+                  :title="$t('days.fillTitle', { count: shift.count, capacity: shift.capacity })"
+                  :aria-label="$t('days.fillTitle', { count: shift.count, capacity: shift.capacity })"
+                  data-test="fill"
+                >
+                  {{ $t('days.assigned') }}
+                  <span
+                    class="assigned"
+                    data-test="fill-assigned"
+                  >{{ shift.count }}</span>
+                  {{ $t('days.required') }}
+                  <span data-test="fill-required">{{ shift.capacity }}</span>
+                </span>
+                <span
+                  v-if="phaseLabelKey(shift.phase)"
+                  class="label"
+                  data-test="shift-label"
+                >{{ $t(`days.phase.${phaseLabelKey(shift.phase)}`) }}</span>
+              </span>
             </button>
           </li>
         </ul>
@@ -302,14 +307,30 @@ onBeforeUnmount(() => observer?.disconnect())
   font-weight: 600;
 }
 
-.fill {
+.shift-foot {
   display: flex;
-  gap: var(--spacing-xs);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--spacing-xs) var(--spacing-sm);
+  width: 100%;
+}
+
+.people {
   font-size: var(--text-sm);
 }
 
-.full {
+/* The numbers carry the information; colour is only extra */
+.people .assigned {
   font-weight: 600;
+}
+
+.people.missing .assigned {
+  color: var(--color-danger);
+}
+
+.people.reached .assigned {
+  color: var(--color-primary-strong);
 }
 
 .bar {
@@ -335,11 +356,8 @@ onBeforeUnmount(() => observer?.disconnect())
   background: var(--color-danger);
 }
 
-.level-full .full {
-  color: var(--color-danger);
-}
-
 .label {
+  margin-left: auto;
   padding: 0 var(--spacing-sm);
   border-radius: var(--radius);
   background: var(--color-accent-soft);
