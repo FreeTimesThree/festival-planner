@@ -40,7 +40,7 @@ describe('shift dialog', () => {
     const wrapper = render()
     await wrapper.get('[data-test="station"]').setValue(STATION)
     await wrapper.get('[data-test="start-time"]').setValue('22:00')
-    await wrapper.get('[data-test="ends-other-day"]').setValue(true)
+    await wrapper.get('[data-test="adjust-days"]').setValue(true)
     await wrapper.get('[data-test="end-date"]').setValue('2026-07-12')
     await wrapper.get('[data-test="end-time"]').setValue('02:00')
     await wrapper.get('form').trigger('submit')
@@ -87,28 +87,46 @@ describe('shift dialog', () => {
     expect(wrapper.emitted('saved')).toBeUndefined()
   })
 
-  it('keeps the end date on the start date when the start date changes with the checkbox off', async () => {
+  it('locks both days by default and posts the clicked day', async () => {
     create.mockResolvedValueOnce(shift)
     const wrapper = render()
+    expect(wrapper.get('[data-test="date"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-test="end-date"]').attributes('disabled')).toBeDefined()
     await wrapper.get('[data-test="station"]').setValue(STATION)
-    await wrapper.get('[data-test="date"]').setValue('2026-07-14')
     await wrapper.get('[data-test="start-time"]').setValue('09:00')
     await wrapper.get('[data-test="end-time"]').setValue('13:00')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(create).toHaveBeenLastCalledWith('e1', {
-      stationId: STATION, startsAt: '2026-07-14T07:00:00.000Z', endsAt: '2026-07-14T11:00:00.000Z', capacity: 1,
+      stationId: STATION, startsAt: '2026-07-11T07:00:00.000Z', endsAt: '2026-07-11T11:00:00.000Z', capacity: 1,
     })
+  })
+
+  it('unlocks both days with the checkbox and returns to the clicked day when it is switched off', async () => {
+    create.mockResolvedValueOnce(shift)
+    const wrapper = render()
+    await wrapper.get('[data-test="station"]').setValue(STATION)
+    await wrapper.get('[data-test="adjust-days"]').setValue(true)
+    expect(wrapper.get('[data-test="date"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-test="end-date"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-test="date"]').setValue('2026-07-14')
+    await wrapper.get('[data-test="adjust-days"]').setValue(false)
+    await wrapper.get('[data-test="start-time"]').setValue('09:00')
+    await wrapper.get('[data-test="end-time"]').setValue('13:00')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(create).toHaveBeenLastCalledWith('e1', expect.objectContaining({
+      startsAt: '2026-07-11T07:00:00.000Z', endsAt: '2026-07-11T11:00:00.000Z',
+    }))
   })
 
   it('falls back to the start date when the checkbox is switched off again', async () => {
     create.mockResolvedValueOnce(shift)
     const wrapper = render()
     await wrapper.get('[data-test="station"]').setValue(STATION)
-    await wrapper.get('[data-test="ends-other-day"]').setValue(true)
+    await wrapper.get('[data-test="adjust-days"]').setValue(true)
     await wrapper.get('[data-test="end-date"]').setValue('2026-07-13')
-    await wrapper.get('[data-test="ends-other-day"]').setValue(false)
+    await wrapper.get('[data-test="adjust-days"]').setValue(false)
     await wrapper.get('[data-test="start-time"]').setValue('09:00')
     await wrapper.get('[data-test="end-time"]').setValue('13:00')
     await wrapper.get('form').trigger('submit')
@@ -119,10 +137,10 @@ describe('shift dialog', () => {
   it('opens a shift across midnight with the checkbox on, a same-day shift with it off', () => {
     const night: ShiftDto = { ...shift, startsAt: '2026-07-10T20:00:00.000Z', endsAt: '2026-07-11T00:00:00.000Z' } // 22:00 to 02:00
     const over = render({ shift: night })
-    expect((over.get('[data-test="ends-other-day"]').element as HTMLInputElement).checked).toBe(true)
+    expect((over.get('[data-test="adjust-days"]').element as HTMLInputElement).checked).toBe(true)
     expect(over.get('[data-test="end-date"]').attributes('disabled')).toBeUndefined()
     const same = render({ shift })
-    expect((same.get('[data-test="ends-other-day"]').element as HTMLInputElement).checked).toBe(false)
+    expect((same.get('[data-test="adjust-days"]').element as HTMLInputElement).checked).toBe(false)
   })
 
   it('starts a new shift at the proposed start time', async () => {

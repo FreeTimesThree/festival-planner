@@ -30,6 +30,14 @@ const flow = createShiftForm({
   api: useShiftApi(),
 })
 const { values, endsOtherDay } = flow
+const initialDate = values.date
+
+// Both days are locked by default (the common case is only changing times); switching the lock back on
+// returns the start day to its initial value and the end day follows it again.
+function onAdjustDays(on: boolean) {
+  endsOtherDay.value = on
+  if (!on) values.date = initialDate
+}
 
 const dialog = ref<HTMLDialogElement | null>(null)
 const confirmDelete = ref(false)
@@ -104,62 +112,84 @@ function onBackdrop(e: MouseEvent) {
         </option>
       </select>
 
-      <div class="row">
-        <div class="field">
-          <label for="shift-date">{{ $t('shifts.dialog.date') }}</label>
-          <input
-            id="shift-date"
-            v-model="values.date"
-            type="date"
-            required
-            data-test="date"
-          >
-        </div>
-        <div class="field">
-          <label for="shift-start">{{ $t('shifts.dialog.startTime') }}</label>
-          <input
-            id="shift-start"
-            v-model="values.startTime"
-            type="time"
-            data-test="start-time"
-          >
-        </div>
-      </div>
-      <div class="row">
-        <div class="field">
-          <label for="shift-end-date">{{ $t('shifts.dialog.endDate') }}</label>
-          <input
-            id="shift-end-date"
-            v-model="values.endDate"
-            type="date"
-            :disabled="!endsOtherDay"
-            data-test="end-date"
-          >
-        </div>
-        <div class="field">
-          <label for="shift-end">{{ $t('shifts.dialog.endTime') }}</label>
-          <input
-            id="shift-end"
-            v-model="values.endTime"
-            type="time"
-            data-test="end-time"
-          >
-        </div>
-      </div>
-      <label class="check">
+      <fieldset class="times">
+        <legend class="sr-only">
+          {{ $t('shifts.dialog.when') }}
+        </legend>
+        <span class="heading">{{ $t('shifts.dialog.start') }}</span>
+        <span aria-hidden="true" />
+        <span class="heading">{{ $t('shifts.dialog.end') }}</span>
+
+        <label
+          class="sr-only"
+          for="shift-start"
+        >{{ $t('shifts.dialog.startTime') }}</label>
         <input
-          v-model="endsOtherDay"
-          type="checkbox"
-          data-test="ends-other-day"
+          id="shift-start"
+          v-model="values.startTime"
+          type="time"
+          data-test="start-time"
         >
-        {{ $t('shifts.dialog.endsOtherDay') }}
-      </label>
-      <p class="text-muted text-sm">
-        {{ $t('shifts.dialog.timeHint') }}
-      </p>
-      <p class="text-muted text-sm">
-        {{ $t('shifts.dialog.zone', { zone: event.timezone }) }}
-      </p>
+        <span
+          class="dash"
+          aria-hidden="true"
+        />
+        <label
+          class="sr-only"
+          for="shift-end"
+        >{{ $t('shifts.dialog.endTime') }}</label>
+        <input
+          id="shift-end"
+          v-model="values.endTime"
+          type="time"
+          data-test="end-time"
+        >
+
+        <label
+          class="sr-only"
+          for="shift-date"
+        >{{ $t('shifts.dialog.date') }}</label>
+        <input
+          id="shift-date"
+          v-model="values.date"
+          type="date"
+          required
+          :disabled="!endsOtherDay"
+          data-test="date"
+        >
+        <span
+          class="dash"
+          aria-hidden="true"
+        />
+        <label
+          class="sr-only"
+          for="shift-end-date"
+        >{{ $t('shifts.dialog.endDate') }}</label>
+        <input
+          id="shift-end-date"
+          v-model="values.endDate"
+          type="date"
+          :disabled="!endsOtherDay"
+          data-test="end-date"
+        >
+
+        <label class="check wide">
+          <input
+            :checked="endsOtherDay"
+            type="checkbox"
+            data-test="adjust-days"
+            @change="onAdjustDays(($event.target as HTMLInputElement).checked)"
+          >
+          {{ $t('shifts.dialog.adjustDays') }}
+        </label>
+        <p class="text-muted text-sm note">
+          {{ $t('shifts.dialog.zone', { zone: event.timezone }) }}
+        </p>
+        <span aria-hidden="true" />
+        <p class="text-muted text-sm note">
+          {{ $t('shifts.dialog.timeHint') }}
+        </p>
+      </fieldset>
       <p
         v-if="flow.shownErrors.value.date || flow.shownErrors.value.startTime || flow.shownErrors.value.endDate || flow.shownErrors.value.endTime"
         class="error"
@@ -272,24 +302,36 @@ function onBackdrop(e: MouseEvent) {
   }
 }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-md);
+.times {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.field {
-  flex: 1 1 8rem;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
+.times input {
   min-width: 0;
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
+.note {
+  margin: 0;
+  align-self: start;
+}
+
+.dash::before {
+  content: '–';
+}
+
+.heading {
+  font-weight: 600;
+}
+
+.wide {
+  grid-column: 1 / -1;
 }
 
 .stack {
