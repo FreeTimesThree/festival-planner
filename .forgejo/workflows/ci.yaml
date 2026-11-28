@@ -41,6 +41,8 @@ jobs:
 
       - uses: https://code.forgejo.org/actions/setup-node@v4
         with:
+          # Intentionally one major behind .nvmrc (26): the Forgejo runner does not offer Node 26 yet. Move to 26
+          # when it does. pnpm only warns about "engines" here (no engine-strict).
           node-version: 24
 
       # Uses the pnpm version pinned in package.json "packageManager".

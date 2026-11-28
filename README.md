@@ -14,7 +14,7 @@ further info see [the concept](./docs/CONCEPT.md) and the [architecture](./docs/
 
 ## Development
 
-Prerequisites: Node 24 (see [`.nvmrc`](./.nvmrc)), pnpm, Docker.
+Prerequisites: Node 26 (see [`.nvmrc`](./.nvmrc)), pnpm, Docker.
 
 ```sh
 pnpm install
