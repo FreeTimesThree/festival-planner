@@ -225,11 +225,19 @@ Undecided. Figures from search results and third-party sites (November 2026), no
 
 Order of implementation:
 
-1. Data model and validation rules (shifts, overlap, capacity as a transaction)
-2. Login by email code, sessions, roles, owner allowlist
-3. Manager area: event, stations, shifts. Built: app frame, login page, event list, create and overview. Being rebuilt for the shift model: stations, day view with shift dialog. Remaining: members and invites (a "Team" page per event: list of members, add managers and helpers by address, a pasted list of many addresses), platform admin screens (owner allowlist; a list of all events with name, dates, status and owner but without their content, since a platform admin sees no event data today; still to decide: whether an admin may join an event and how that is logged), the public pages of the frame (landing page, imprint, privacy notice, language menu, bottom bar)
-4. Helper area: pick shift, sign up, fill status, day overview; manager interventions and change log; reminder mails (5 and 1 day before a shift)
-5. Messaging, inbox, web push; team mail
-6. Archiving, deletion run, helper pool; `pg_dump` backup (Uberspace backs up only daily, so take an extra dump before the event)
+1. Data model and validation rules (shifts, overlap, capacity as a transaction): done
+2. Login by email code, sessions, roles, owner allowlist: done
+3. Manager area: event, stations, shifts: done (stations, day view with shift dialog, event overview)
+4. Team page: list of members, add managers and helpers by address (also a pasted list of many addresses), login release; no mail yet
+5. Mail: router over several providers, queue with priorities (login codes first), invitations; SPF/DKIM/DMARC, delivery test, how background jobs run on Uberspace
+6. Helper area: pick shift, sign up, fill status, day overview; manager interventions and change log
+7. Platform admin screens: owner allowlist, list of all events (name, dates, status, owner, no content); still to decide: whether an admin may join an event and how that is logged
+8. Reminder mails (5 and 1 day before a shift), team mail
+9. Messaging, inbox, web push (check Web Push on a few real iPhones and Android devices early, it decides whether a wrapper is needed)
+10. Remaining public pages: landing page, imprint, privacy notice, language menu, bottom bar (start the privacy clarification early, it takes time)
+11. Archiving, deletion run, helper pool; `pg_dump` backup (Uberspace backs up only daily, so take an extra dump before the event)
+12. Distribution: either a wrapped app in the app stores (for example Capacitor) or an install guide for the web app (add to the home screen on iOS, install on Android); decide after the push test (step 9). iOS push works only for an installed web app and many helpers are not IT people, so the store route is likely; the developer accounts are also meant for further projects, and enrolling takes time (start early)
+
+Small things (for example redesigning the day timeline, see `docs/FEEDBACK.md`) are done in between when they come up.
 
 Later: active-event limit per owner, reserve (`max`), additional helper at a station, check-in, copy a shift or a day, OpenStreetMap links, passkeys, French, time zone field in the UI (column and function parameter exist).
