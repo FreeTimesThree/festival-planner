@@ -16,7 +16,8 @@
     "home": "Home",
     "overview": "Übersicht",
     "stations": "Stationen",
-    "daysAndShifts": "Tage und Schichten"
+    "daysAndShifts": "Tage und Schichten",
+    "team": "Team"
   },
   "auth": {
     "login": "Anmelden",
@@ -88,7 +89,12 @@
     "station_has_assignments": "Die Station hat bereits Anmeldungen und kann nicht gelöscht werden.",
     "shift_change_conflict": "Die Änderung betrifft bestehende Anmeldungen.",
     "shift_capacity_below_assignments": "Die Kapazität kann nicht unter die {count} bestehenden Anmeldungen gesenkt werden.",
-    "shift_has_assignments": "Die Schicht hat bereits {count} Anmeldungen und kann nicht gelöscht werden."
+    "shift_has_assignments": "Die Schicht hat bereits {count} Anmeldungen und kann nicht gelöscht werden.",
+    "owner_protected": "Die Eigentümerin oder der Eigentümer des Events kann nicht geändert oder entfernt werden.",
+    "member_is_manager": "Bitte zuerst die Manager-Rolle entziehen, dann die Person entfernen.",
+    "too_many_members": "Zu viele Adressen auf einmal (höchstens 1000).",
+    "invalid_address": "Mindestens eine Adresse ist ungültig.",
+    "member_not_found": "Diese Person gehört nicht zum Event."
   },
   "overview": {
     "dates": "Zeitraum",
@@ -190,5 +196,55 @@
     },
     "editNamed": "Station {name} bearbeiten",
     "deleteNamed": "Station {name} löschen"
+  },
+  "members": {
+    "title": "Team",
+    "empty": "Noch keine Mitglieder.",
+    "role": {
+      "owner": "Eigentümer:in",
+      "manager": "Manager:in",
+      "helper": "Helfer:in"
+    },
+    "filter": {
+      "label": "Nach Adresse oder Name filtern",
+      "clear": "Filter löschen",
+      "count": "{count} von {total} angezeigt",
+      "empty": "Niemand passt zum Filter."
+    },
+    "remove": "Entfernen",
+    "makeManager": "Zum Manager machen",
+    "makeHelper": "Zur Helferin machen",
+    "release": "Anmeldung freigeben",
+    "removeQuestion": "{count} Anmeldungen: entfernen und {count} Anmeldungen löschen?",
+    "removeConfirm": "Entfernen",
+    "cancel": "Abbrechen",
+    "undo": "Rückgängig",
+    "removed": "{address} wurde entfernt.",
+    "removedWithSignups": "{address} wurde entfernt, {count} Anmeldungen wurden gelöscht. Die Person wurde nicht benachrichtigt.",
+    "loginStatus": {
+      "ok": "Anmeldung möglich",
+      "code_locked": "Anmeldung gesperrt (zu viele falsche Codes)",
+      "rate_limited": "Anmeldung pausiert (zu viele Anfragen)",
+      "mail_capped": "Anmeldung pausiert (Mail-Limit erreicht)"
+    },
+    "add": {
+      "title": "Personen hinzufügen",
+      "notice": "Es wird noch niemand benachrichtigt. Sag den Personen selbst Bescheid: Sie melden sich mit der hier eingetragenen Adresse an.",
+      "role": "Rolle",
+      "addresses": "E-Mail-Adressen",
+      "hint": "Eine oder viele, getrennt durch Zeilenumbruch, Komma oder Semikolon. Einträge wie Name <Adresse> funktionieren auch; der Name wird nicht gespeichert.",
+      "valid": "{count} gültig",
+      "invalid": "{count} ungültig",
+      "counter": "{count} von {max}",
+      "invalidEntries": "Ungültige Einträge bitte korrigieren oder löschen, dann speichern.",
+      "overLimit": "Zu viele Adressen auf einmal (höchstens 1000).",
+      "save": "Hinzufügen",
+      "result": "{added} hinzugefügt, {promoted} zu Managern gemacht, {alreadyMember} waren schon Mitglied.",
+      "resultOf": {
+        "added": "hinzugefügt",
+        "promoted": "zum Manager gemacht",
+        "already_member": "schon Mitglied"
+      }
+    }
   }
 }

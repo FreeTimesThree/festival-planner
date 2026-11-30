@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import type { EventStatus, Locale } from '#shared/domain'
+import type { AddMemberResult, EventStatus, Locale } from '#shared/domain'
 import type { EventInput, ShiftInput as ShiftBody, ShiftUpdateInput as ShiftUpdateBody, StationInput, eventStatusInputSchema } from '#shared/schemas'
 import type { Phase } from '#shared/time'
 
@@ -35,6 +35,34 @@ export interface StationDto {
   name: string
   location: string | null
   description: string | null
+}
+
+/** Login status of a member as the manager sees it (mirrors `LOGIN_STATUS` of the identity module). */
+export type MemberLoginStatus = 'ok' | 'code_locked' | 'rate_limited' | 'mail_capped'
+
+/** One row of `GET /api/manager/events/:eventId/members`. */
+export interface MemberDto {
+  personId: string
+  name: string | null
+  address: string
+  isManager: boolean
+  isOwner: boolean
+  assignmentCount: number
+  loginStatus: MemberLoginStatus
+}
+
+/** Response of `POST .../members`. */
+export interface MemberAddResultDto {
+  added: number
+  promoted: number
+  alreadyMember: number
+  results: { address: string, personId: string, result: AddMemberResult }[]
+}
+
+/** Response of `PATCH .../members/:personId`. */
+export interface MemberRoleChangeDto {
+  isManager: boolean
+  isOwner: boolean
 }
 
 /** `GET /api/me`. */

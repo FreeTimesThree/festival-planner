@@ -36,6 +36,7 @@ describe('AppHeader', () => {
       '/manager/events/e1',
       '/manager/events/e1/stations',
       '/manager/events/e1/days',
+      '/manager/events/e1/team',
     ])
     expect(links[0]!.text()).toBe('nav.home')
     expect(links[1]!.text()).toBe('Bike Fest')

@@ -3,6 +3,7 @@ const KNOWN_CODES = [
   'validation_error', 'unauthenticated', 'invalid_code', 'forbidden', 'not_found', 'too_many_requests',
   'event_archived', 'event_has_assignments', 'event_start_in_past', 'station_has_assignments',
   'shift_change_conflict', 'shift_capacity_below_assignments', 'shift_has_assignments',
+  'owner_protected', 'member_is_manager', 'too_many_members', 'invalid_address', 'member_not_found',
 ] as const
 
 export const GENERIC_ERROR_KEY = 'errors.generic'

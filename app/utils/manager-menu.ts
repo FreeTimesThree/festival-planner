@@ -18,5 +18,6 @@ export function managerMenu(eventId: string | null, eventName: string | null = n
     { labelKey: 'nav.overview', label: eventName || undefined, to: base },
     { labelKey: 'nav.stations', to: `${base}/stations` },
     { labelKey: 'nav.daysAndShifts', to: `${base}/days` },
+    { labelKey: 'nav.team', to: `${base}/team` },
   ]
 }

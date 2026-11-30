@@ -16,7 +16,8 @@
     "home": "Home",
     "overview": "Overview",
     "stations": "Stations",
-    "daysAndShifts": "Days and shifts"
+    "daysAndShifts": "Days and shifts",
+    "team": "Team"
   },
   "auth": {
     "login": "Sign in",
@@ -88,7 +89,12 @@
     "station_has_assignments": "The station already has sign-ups and cannot be deleted.",
     "shift_change_conflict": "The change affects existing sign-ups.",
     "shift_capacity_below_assignments": "The capacity cannot be lowered below the {count} current sign-ups.",
-    "shift_has_assignments": "The shift already has {count} sign-ups and cannot be deleted."
+    "shift_has_assignments": "The shift already has {count} sign-ups and cannot be deleted.",
+    "owner_protected": "The owner of the event cannot be changed or removed.",
+    "member_is_manager": "Withdraw the manager role first, then remove the person.",
+    "too_many_members": "Too many addresses at once (at most 1000).",
+    "invalid_address": "At least one address is invalid.",
+    "member_not_found": "This person is not a member of the event."
   },
   "overview": {
     "dates": "Period",
@@ -190,5 +196,55 @@
     },
     "editNamed": "Edit station {name}",
     "deleteNamed": "Delete station {name}"
+  },
+  "members": {
+    "title": "Team",
+    "empty": "There are no members yet.",
+    "role": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "helper": "Helper"
+    },
+    "filter": {
+      "label": "Filter by address or name",
+      "clear": "Clear filter",
+      "count": "{count} of {total} shown",
+      "empty": "Nobody matches the filter."
+    },
+    "remove": "Remove",
+    "makeManager": "Make manager",
+    "makeHelper": "Make helper",
+    "release": "Release login",
+    "removeQuestion": "{count} sign-ups: remove and delete {count} sign-ups?",
+    "removeConfirm": "Remove",
+    "cancel": "Cancel",
+    "undo": "Undo",
+    "removed": "{address} was removed.",
+    "removedWithSignups": "{address} was removed and {count} sign-ups were deleted. The person was not notified.",
+    "loginStatus": {
+      "ok": "Sign-in works",
+      "code_locked": "Sign-in locked (too many wrong codes)",
+      "rate_limited": "Sign-in paused (too many requests)",
+      "mail_capped": "Sign-in paused (mail limit reached)"
+    },
+    "add": {
+      "title": "Add people",
+      "notice": "Nobody is notified yet. Tell the people yourself: they sign in with the address you enter here.",
+      "role": "Role",
+      "addresses": "Email addresses",
+      "hint": "One or many, separated by line break, comma or semicolon. Entries like Name <address> work too; the name is not stored.",
+      "valid": "{count} valid",
+      "invalid": "{count} invalid",
+      "counter": "{count} of {max}",
+      "invalidEntries": "Fix or delete the invalid entries before saving.",
+      "overLimit": "Too many addresses at once (at most 1000).",
+      "save": "Add",
+      "result": "{added} added, {promoted} made manager, {alreadyMember} already members.",
+      "resultOf": {
+        "added": "added",
+        "promoted": "made manager",
+        "already_member": "already a member"
+      }
+    }
   }
 }
