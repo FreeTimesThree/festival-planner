@@ -12,7 +12,9 @@
 #                  longer in the build output (not the .env)
 #
 # Server settings come from `.deploy.env` (not committed, see `.deploy.env.example`).
-# Order on the server: stop service -> upload -> (migrate) -> start service. After a
+# The mail worker (.output/worker.mjs) and config/ (mail.json) go up with the app; if DEPLOY_WORKER_SERVICE is set
+# in .deploy.env, that service is stopped and started with the app.
+# Order on the server: stop service(s) -> upload -> (migrate) -> start service(s). After a
 # failure the service stays stopped on purpose, so the old code never runs against a
 # half-migrated database.
 set -euo pipefail
@@ -48,6 +50,7 @@ source .deploy.env
 : "${DEPLOY_SETUP_DIR:?DEPLOY_SETUP_DIR is not set in .deploy.env}"
 : "${DEPLOY_SERVICE:?DEPLOY_SERVICE is not set in .deploy.env}"
 DEPLOY_URL="${DEPLOY_URL:-}"
+DEPLOY_WORKER_SERVICE="${DEPLOY_WORKER_SERVICE:-}"
 
 for tool in pnpm rsync ssh node; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
@@ -80,21 +83,32 @@ pnpm check:build
 # layout changes between builds, e.g. server/node_modules/nostics); it never deletes anything else.
 rsync_app=(rsync -a --force --exclude=/.env ${rsync_delete[@]+"${rsync_delete[@]}"} .output/ "$DEPLOY_HOST:$DEPLOY_APP_DIR/")
 
+# The mail config (providers and budgets, no secrets) lives in config/ next to .output/ on the server, not inside it.
+rsync_config=(rsync -a ${rsync_delete[@]+"${rsync_delete[@]}"} config/ "$DEPLOY_HOST:$DEPLOY_APP_DIR/config/")
+
 if $dry_run; then
   step "dry run: files rsync would transfer to $DEPLOY_APP_DIR"
   "${rsync_app[@]}" --dry-run --itemize-changes
+  "${rsync_config[@]}" --dry-run --itemize-changes
   if $with_db; then
     echo "(--db: the migration files and 'pnpm db:setup' would run on the server too)"
   fi
   exit 0
 fi
 
-step "stop $DEPLOY_SERVICE"
-remote "systemctl --user stop $DEPLOY_SERVICE"
-trap 'echo; echo "FAILED. The service $DEPLOY_SERVICE is still STOPPED. Fix the problem, then run the script again or start it with: ssh $DEPLOY_HOST systemctl --user start $DEPLOY_SERVICE" >&2' ERR
+services=("$DEPLOY_SERVICE")
+if [[ -n "$DEPLOY_WORKER_SERVICE" ]]; then
+  services+=("$DEPLOY_WORKER_SERVICE")
+fi
+
+step "stop ${services[*]}"
+remote "systemctl --user stop ${services[*]}"
+trap 'echo; echo "FAILED. The service(s) ${services[*]} are still STOPPED. Fix the problem, then run the script again or start them with: ssh $DEPLOY_HOST systemctl --user start ${services[*]}" >&2' ERR
 
 step "upload the build to $DEPLOY_APP_DIR"
 "${rsync_app[@]}"
+step "upload config/ to $DEPLOY_APP_DIR/config"
+"${rsync_config[@]}"
 
 if $with_db; then
   step "upload the migration files to $DEPLOY_SETUP_DIR"
@@ -109,11 +123,13 @@ if $with_db; then
   ssh -t "$DEPLOY_HOST" "bash -lc 'cd $DEPLOY_SETUP_DIR && pnpm install --prod --frozen-lockfile --ignore-scripts && pnpm db:setup'"
 fi
 
-step "start $DEPLOY_SERVICE"
-remote "systemctl --user start $DEPLOY_SERVICE"
+step "start ${services[*]}"
+remote "systemctl --user start ${services[*]}"
 trap - ERR
 sleep 3
-remote "systemctl --user is-active $DEPLOY_SERVICE"
+for service in "${services[@]}"; do
+  remote "systemctl --user is-active $service"
+done
 
 if [[ -n "$DEPLOY_URL" ]]; then
   step "check $DEPLOY_URL"

@@ -48,14 +48,20 @@ export async function finishClaim(
   return row
 }
 
-export async function deleteSentBefore(db: DbOrTx, before: Date): Promise<number> {
-  const r = await db.delete(mailOutbox)
+/** Deletes at most `limit` old `sent` rows; returns how many. */
+export async function deleteSentBefore(db: DbOrTx, before: Date, limit: number): Promise<number> {
+  const old = db.select({ id: mailOutbox.id }).from(mailOutbox)
     .where(and(eq(mailOutbox.status, MAIL_OUTBOX_STATUS.SENT), lt(mailOutbox.sentAt, before)))
+    .limit(limit)
+  const r = await db.delete(mailOutbox).where(inArray(mailOutbox.id, old))
   return r.rowCount ?? 0
 }
 
-export async function deleteFailedBefore(db: DbOrTx, before: Date): Promise<number> {
-  const r = await db.delete(mailOutbox)
+/** Deletes at most `limit` old `failed` rows; returns how many. */
+export async function deleteFailedBefore(db: DbOrTx, before: Date, limit: number): Promise<number> {
+  const old = db.select({ id: mailOutbox.id }).from(mailOutbox)
     .where(and(eq(mailOutbox.status, MAIL_OUTBOX_STATUS.FAILED), lt(mailOutbox.createdAt, before)))
+    .limit(limit)
+  const r = await db.delete(mailOutbox).where(inArray(mailOutbox.id, old))
   return r.rowCount ?? 0
 }

@@ -100,7 +100,24 @@ Statuses: `concept` (managers fill the event with stations and shifts), `ongoing
 
 ## Background jobs and UI
 
-- **Module `jobs`**: mail queue with priorities (codes first) and a mail router over several providers (budget per provider, failover, see the [Concept](./CONCEPT.md)); staggered invitations, deletion run after archiving, helper pool expiry after 24 months, push sending. How jobs run on Uberspace (persistent worker or cron) is open, see the [Concept](./CONCEPT.md).
+- **Module `jobs`**: mail queue with priorities (codes first) and a mail router over several providers (budget per provider, failover, see the [Concept](./CONCEPT.md)); staggered invitations, deletion run after archiving, helper pool expiry after 24 months, push sending. The mail queue runs in the mail worker below; for the other jobs, how they run on Uberspace is still open, see the [Concept](./CONCEPT.md).
+- **Mail worker**: a second Node process (`server/worker/main.ts`, no HTTP, no Nitro) that runs the mail outbox queue (`startMailWorker` in `messaging`) and the retention (outbox and budget log, at most hourly, in chunks of 1000). `pnpm build` also bundles it with its dependencies into `.output/worker.mjs`; `pnpm mail:worker` runs it locally. It reads the same environment as the app (`DATABASE_URL`, SMTP secrets) and `config/mail.json` (or `MAIL_CONFIG`) relative to its working directory; `MAIL_WORKER_POLL_MS` sets the poll interval (default 5000). On SIGTERM/SIGINT it stops claiming, finishes the running send and closes the pool. Logs hold fixed texts and counts only. `build-upload-festplan.sh` uploads `.output/` and `config/` and stops and starts the worker service named by `DEPLOY_WORKER_SERVICE` together with the app. The service is a user unit like the app's (`~/.config/systemd/user/<name>.service`; with the supervisord style the same `command`, `directory` and `autorestart`):
+
+  ```ini
+  [Unit]
+  Description=Helferplanung mail worker
+  [Service]
+  WorkingDirectory=%h/<DEPLOY_APP_DIR>
+  EnvironmentFile=%h/<DEPLOY_APP_DIR>/.env
+  Environment=NODE_ENV=production
+  ExecStart=/usr/bin/node worker.mjs
+  Restart=always
+  RestartSec=5
+  [Install]
+  WantedBy=default.target
+  ```
+
+  `pnpm mail:test <address>` sends one test mail through the configured router (`IMMEDIATE`) and prints provider and status.
 - **Pages by role** mirror the API prefixes. **Composables per domain module** wrap that module's typed API calls; Zod schemas from `shared/` serve server validation; the client validates with plain TypeScript (see below). Nuxt layers only pay off with a second frontend.
 - **Thin components, logic in TypeScript**: Vue components render and wire events; decisions live in plain TypeScript that can be tested without rendering: `shared/time` (zone conversion, day grouping, phase), `app/utils` (form validation, day and menu logic, error code to message key, shift names) and `app/composables` (typed API clients per domain, session, form state).
 - **Zod stays out of the client bundle**: its build puts Zod-internal URLs into the output, which `pnpm check:build` rejects. The forms therefore validate with plain TypeScript in `app/utils` that mirrors the shared schema and returns the same message keys; the frontend tests compare it with the schema on a set of samples (same verdict, body and messages), so the two cannot drift apart. The server always validates with the schema.

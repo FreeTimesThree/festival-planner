@@ -6,6 +6,7 @@ import {
   claimDue, deleteFailedBefore, deleteSentBefore, finishClaim, insertOutboxRow, releaseStuck, type MailOutboxRow,
 } from '../outbound/mail-outbox'
 import { OUTBOX_CONFIG } from './outbox-config'
+import { PURGE_CHUNK_SIZE, deleteInChunks } from './purge'
 import type { MailRouter } from './router'
 
 export type EnqueueMail = {
@@ -118,9 +119,14 @@ export async function runQueueOnce(deps: RunQueueDeps): Promise<number> {
   return claimed.length
 }
 
-/** Deletes `sent` rows older than 7 days (by `sent_at`) and `failed` rows older than 30 days (by `created_at`). */
-export async function purgeOutbox(db: DbOrTx, now: Date): Promise<number> {
-  const sent = await deleteSentBefore(db, new Date(now.getTime() - OUTBOX_CONFIG.sentRetentionMs))
-  const failed = await deleteFailedBefore(db, new Date(now.getTime() - OUTBOX_CONFIG.failedRetentionMs))
+/**
+ * Deletes `sent` rows older than 7 days (by `sent_at`) and `failed` rows older than 30 days (by `created_at`),
+ * in chunks of `chunkSize` rows.
+ */
+export async function purgeOutbox(db: DbOrTx, now: Date, chunkSize = PURGE_CHUNK_SIZE): Promise<number> {
+  const sentBefore = new Date(now.getTime() - OUTBOX_CONFIG.sentRetentionMs)
+  const failedBefore = new Date(now.getTime() - OUTBOX_CONFIG.failedRetentionMs)
+  const sent = await deleteInChunks(limit => deleteSentBefore(db, sentBefore, limit), chunkSize)
+  const failed = await deleteInChunks(limit => deleteFailedBefore(db, failedBefore, limit), chunkSize)
   return sent + failed
 }

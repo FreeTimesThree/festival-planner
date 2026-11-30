@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { mailSend } from '../../../database/schema'
 import type { MailSendOutcome } from '#shared/domain/mail-send-outcome'
@@ -49,8 +49,9 @@ export async function setAttemptOutcome(db: DbOrTx, id: string, outcome: MailSen
   await db.update(mailSend).set({ outcome }).where(eq(mailSend.id, id))
 }
 
-/** Deletes attempts older than `before`; returns the number of rows deleted. */
-export async function deleteAttemptsBefore(db: DbOrTx, before: Date): Promise<number> {
-  const result = await db.delete(mailSend).where(lt(mailSend.attemptedAt, before))
+/** Deletes at most `limit` attempts older than `before`; returns the number of rows deleted. */
+export async function deleteAttemptsBefore(db: DbOrTx, before: Date, limit: number): Promise<number> {
+  const old = db.select({ id: mailSend.id }).from(mailSend).where(lt(mailSend.attemptedAt, before)).limit(limit)
+  const result = await db.delete(mailSend).where(inArray(mailSend.id, old))
   return result.rowCount ?? 0
 }

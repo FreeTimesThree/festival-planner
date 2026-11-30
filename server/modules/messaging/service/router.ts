@@ -11,6 +11,7 @@ import {
   attemptAtOffset, countAttemptsSince, deleteAttemptsBefore, insertAttempt, lockProvider, setAttemptOutcome,
 } from '../outbound/mail-send'
 import { createSmtpMailer, type SmtpTransport } from '../outbound/smtp'
+import { PURGE_CHUNK_SIZE, deleteInChunks } from './purge'
 import { MAIL_TRANSPORT, type MailConfig, type MailProviderConfig } from './config'
 
 /** One sending route: an adapter plus its budget and sender addresses per kind. */
@@ -184,6 +185,7 @@ export function createMailRouterFromConfig(
 }
 
 /** Deletes budget-log rows older than two days; called by the worker. Returns the number of rows deleted. */
-export async function purgeMailSend(db: DbOrTx, now: Date): Promise<number> {
-  return deleteAttemptsBefore(db, new Date(now.getTime() - MAIL_SEND_RETENTION_MS))
+export async function purgeMailSend(db: DbOrTx, now: Date, chunkSize = PURGE_CHUNK_SIZE): Promise<number> {
+  const before = new Date(now.getTime() - MAIL_SEND_RETENTION_MS)
+  return deleteInChunks(limit => deleteAttemptsBefore(db, before, limit), chunkSize)
 }
