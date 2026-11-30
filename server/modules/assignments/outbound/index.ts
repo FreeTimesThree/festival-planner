@@ -160,6 +160,22 @@ export async function insertLog(tx: DbOrTx, entry: AssignmentLogEntry): Promise<
   return row
 }
 
+/** All assignments of one person in the event, ascending shift id. */
+export async function selectForPerson(tx: DbOrTx, eventId: string, personId: string): Promise<AssignmentRow[]> {
+  return tx.select().from(assignment)
+    .where(and(eq(assignment.eventId, eventId), eq(assignment.personId, personId)))
+    .orderBy(asc(assignment.shiftId))
+}
+
+/** Assignment count per person of the event, one grouped query (people without assignments are missing). */
+export async function countByPerson(tx: DbOrTx, eventId: string): Promise<Map<string, number>> {
+  const rows = await tx.select({ personId: assignment.personId, n: count() })
+    .from(assignment)
+    .where(eq(assignment.eventId, eventId))
+    .groupBy(assignment.personId)
+  return new Map(rows.map(r => [r.personId, r.n]))
+}
+
 export async function countForEvent(tx: DbOrTx, eventId: string): Promise<number> {
   const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, eventId))
   return row?.n ?? 0

@@ -129,13 +129,16 @@ export interface LockedContext {
 /**
  * Step 4: locks the person, then the touched shifts in ascending id, and reads the person's assignments in
  * them. Every path that changes the assignments of a person holds that person's lock, so they cannot change
- * until commit.
+ * until commit. The membership is read again under the person lock: ending a membership (events module,
+ * `removeMember`) takes the same lock before it deletes the sign-ups and the membership, so a change that
+ * waited for it sees the membership gone and no sign-up of a non-member can remain.
  */
 export async function lockForChange(
   tx: Tx,
   input: { eventId: string, personId: string, shiftIds: string[] },
 ): Promise<LockedContext> {
   await lockPerson(tx, input.personId)
+  await requireMembership(tx, input.eventId, input.personId)
   const locked = await lockShifts(tx, input.eventId, input.shiftIds)
   const existing = new Map<string, AssignmentRow | null>()
   for (const shiftId of new Set(input.shiftIds)) {

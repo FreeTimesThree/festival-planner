@@ -1,6 +1,7 @@
 // Read-only helpers behind the public module exports (no business decisions).
 import type { DbOrTx } from '../../../database'
 import {
+  countByPerson,
   countByShift,
   countForEvent,
   countForShiftId,
@@ -20,6 +21,9 @@ export const countAssignmentsForShift = (tx: DbOrTx, shiftId: string) => countFo
 
 /** Assignment count per shift of the event (shifts without assignments are missing). */
 export const countAssignmentsByShift = (tx: DbOrTx, eventId: string) => countByShift(tx, eventId)
+
+/** Assignment count per person of the event (people without assignments are missing). */
+export const countAssignmentsByPerson = (tx: DbOrTx, eventId: string) => countByPerson(tx, eventId)
 
 export const listAssignmentsForShift = (tx: DbOrTx, eventId: string, shiftId: string) => listForShift(tx, eventId, shiftId)
 export const listAssignmentsForPerson = (tx: DbOrTx, eventId: string, personId: string) => listForPerson(tx, eventId, personId)

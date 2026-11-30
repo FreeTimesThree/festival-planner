@@ -16,3 +16,13 @@ export {
   updateEvent,
 } from './service'
 export type { EventForMember } from './service'
+export {
+  InvalidAddressError,
+  MemberIsManagerError,
+  MemberNotFoundError,
+  OwnerProtectedError,
+  TooManyMembersError,
+} from './entities/members'
+export type { MemberFlags } from './entities/members'
+export { addMembers, listMembers, removeMember, setMemberRole } from './service/members'
+export type { AddMembersEntry, Member } from './service/members'

@@ -1,5 +1,5 @@
 import { and, count, desc, eq } from 'drizzle-orm'
-import type { Database, DbOrTx } from '../../database'
+import type { Database } from '../../database'
 import { assignment, event, membership } from '../../database/schema'
 import { ForbiddenError, isOwnerAllowlisted } from '#modules/identity'
 import { EVENT_STATUS } from '#shared/domain'
@@ -7,7 +7,7 @@ import { DEFAULT_ZONE } from '#shared/time'
 import type { EventStatus } from '#shared/domain'
 import { parseOrThrow } from '#shared/errors'
 import { eventInputSchema, eventStatusInputSchema } from '#shared/schemas'
-import { assertEventWritable, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError, isStartInPast } from './event'
+import { assertEventWritable, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError, isStartInPast, loadEventForUpdate } from './event'
 import type { Event } from './event'
 
 interface Deps { db: Database }
@@ -16,15 +16,6 @@ type DateInput = Date | string
 export type EventForMember = Event & { isManager: boolean, isOwner: boolean }
 
 const toIso = (value: DateInput) => (value instanceof Date ? value.toISOString() : value)
-
-/** Loads and locks the event row, so concurrent changes of the same event run one after the other. */
-async function loadEventForUpdate(tx: DbOrTx, eventId: string): Promise<Event> {
-  const [row] = await tx.select().from(event).where(eq(event.id, eventId)).limit(1).for('update')
-  if (!row) {
-    throw new EventNotFoundError(eventId)
-  }
-  return row
-}
 
 /**
  * Creates the event, and the owner's membership in one transaction.

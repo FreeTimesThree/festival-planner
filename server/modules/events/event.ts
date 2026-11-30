@@ -55,6 +55,15 @@ export async function getEvent(tx: DbOrTx, eventId: string): Promise<Event> {
   return row
 }
 
+/** Loads and locks the event row, so concurrent changes of the same event run one after the other. */
+export async function loadEventForUpdate(tx: DbOrTx, eventId: string): Promise<Event> {
+  const [row] = await tx.select().from(event).where(eq(event.id, eventId)).limit(1).for('update')
+  if (!row) {
+    throw new EventNotFoundError(eventId)
+  }
+  return row
+}
+
 export function assertEventWritable(event: Pick<Event, 'id' | 'status'>): void {
   if (event.status === EVENT_STATUS.ARCHIVED) {
     throw new EventArchivedError(event.id)

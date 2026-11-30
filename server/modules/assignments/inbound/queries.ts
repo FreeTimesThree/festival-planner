@@ -1,4 +1,5 @@
 export {
+  countAssignmentsByPerson,
   countAssignmentsByShift,
   countAssignmentsForEvent,
   countAssignmentsForShift,
