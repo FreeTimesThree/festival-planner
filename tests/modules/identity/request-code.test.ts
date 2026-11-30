@@ -703,6 +703,20 @@ describe('requestCode: global login mail cap', () => {
     expect(sent.map(s => [s.priority, s.sender])).toEqual([[MAIL_PRIORITY.IMMEDIATE, MAIL_SENDER.CODES]])
   })
 
+  it('applies no global cap when none is configured', async () => {
+    const addresses = Array.from({ length: 6 }, () => addr())
+    for (const address of addresses) {
+      await createPerson(db, { email: address })
+    }
+    const ctx = setup()
+    ctx.deps.loginMails = { countSince: async () => 1_000_000 }
+    for (const address of addresses) {
+      await requestCode(ctx.deps, { ip: null, address })
+      await settlePendingMail()
+    }
+    expect(ctx.sent).toHaveLength(6)
+  })
+
   it('gives the neutral answer and no mail at the cap, and frees up after the hour', async () => {
     const [a, b, c] = [addr(), addr(), addr()]
     for (const address of [a, b, c]) {

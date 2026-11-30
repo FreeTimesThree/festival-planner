@@ -295,11 +295,9 @@ describe('parseMailConfig', () => {
     expect(parseMailConfig({ ...dev, codeReservePercent: 90 }, devEnv).codeReservePercent).toBe(90)
     expect(parseMailConfig(dev, devEnv).codeReservePercent).toBe(20)
   })
-  it('computes the login-code cap from the hourly budgets unless set', () => {
-    expect(parseMailConfig(dev, devEnv).loginCodesPerHour).toBe(Math.floor(3060 * 0.2))
-    expect(parseMailConfig({ ...dev, codeReservePercent: 50 }, devEnv).loginCodesPerHour).toBe(1530)
+  it('has no global login-code cap unless the file sets one', () => {
+    expect(parseMailConfig(dev, devEnv).loginCodesPerHour).toBeUndefined()
     expect(parseMailConfig({ ...dev, loginCodesPerHour: 7 }, devEnv).loginCodesPerHour).toBe(7)
-    expect(parseMailConfig({ providers: [file('x')] }, devEnv).loginCodesPerHour).toBe(1)
   })
   it('keeps secret values out of error messages', () => {
     const secret = 'hunter2-distinct'
@@ -341,7 +339,7 @@ describe('readMailConfig sources', () => {
     expect(c.providers).toHaveLength(1)
     expect(c.providers[0]).toMatchObject({ name: 'default', type: 'smtp', smtpUrl: 'smtp://x', fromCodes: 'f@x.org', fromInvitations: 'f@x.org' })
     expect(c.providers[0]!.budget).toEqual({})
-    expect(readMailConfig({ MAIL_TRANSPORT: 'file', NODE_ENV: 'test' }).loginCodesPerHour).toBe(1)
+    expect(readMailConfig({ MAIL_TRANSPORT: 'file', NODE_ENV: 'test' }).loginCodesPerHour).toBeUndefined()
   })
   it('throws for an unreadable or invalid file without naming secrets', () => {
     expect(() => readMailConfig({ MAIL_CONFIG: 'config/does-not-exist.json' })).toThrow(/does-not-exist\.json/)

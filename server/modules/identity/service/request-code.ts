@@ -43,6 +43,9 @@ const pendingMail = new Set<Promise<void>>()
  * scheduled in this process and not yet settled, which the log may not show yet.
  */
 async function globalCapReached(deps: IdentityDeps, now: Date): Promise<boolean> {
+  if (deps.loginMails.perHour === undefined) {
+    return false
+  }
   const logged = await deps.loginMails.countSince(new Date(now.getTime() - HOUR_MS))
   return logged + pendingMail.size >= deps.loginMails.perHour
 }

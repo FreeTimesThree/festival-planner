@@ -29,8 +29,8 @@ export type MailConfig = {
   providers: MailProviderConfig[]
   /** Share of every provider budget kept free for login codes (0 to 90). */
   codeReservePercent: number
-  /** Global cap of login-code mails per hour over all addresses. */
-  loginCodesPerHour: number
+  /** Optional global cap of login-code mails per hour over all addresses; absent means no cap (provider budgets and per-address limits still apply). */
+  loginCodesPerHour?: number
 }
 
 export const DEFAULT_MAIL_FILE_DIR = '.data/mails'
@@ -130,7 +130,6 @@ export function parseMailConfig(json: unknown, env: Env, source = DEFAULT_MAIL_C
 
 function withMirror(providers: MailProviderConfig[], nodeEnv: string, codeReservePercent: number, explicitCap?: number): MailConfig {
   const first = providers[0]!
-  const hourlySum = providers.reduce((sum, p) => sum + (p.budget.perHour ?? 0), 0)
   return {
     transport: first.type,
     fileDir: first.fileDir ?? DEFAULT_MAIL_FILE_DIR,
@@ -139,7 +138,7 @@ function withMirror(providers: MailProviderConfig[], nodeEnv: string, codeReserv
     nodeEnv,
     providers,
     codeReservePercent,
-    loginCodesPerHour: explicitCap ?? Math.max(1, Math.floor(hourlySum * codeReservePercent / 100)),
+    loginCodesPerHour: explicitCap,
   }
 }
 
