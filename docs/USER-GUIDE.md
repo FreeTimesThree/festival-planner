@@ -44,6 +44,10 @@ How someone gets a role:
 1. The platform admin puts an email address on the **allowlist**. That person can create events and becomes the owner of them.
 2. The owner or a manager adds managers and helpers to the event by email address. Only known addresses receive a login code.
 
+## Invitations by mail
+
+When you add people to an event that is open for helpers ("ongoing"), each new person gets one invitation mail with the event, the dates, their role and a link to sign in. While the event is still in planning, nothing is sent; the invitations go out when you open the event. Nobody is invited twice: removing and re-adding someone does not send again. On the **Team** page each row shows the invitation status (waiting, sent or failed), and **Send again** sends it once more (at most once a minute per person).
+
 ## An event over time
 
 ![Event over time](images/event_timeline.svg)

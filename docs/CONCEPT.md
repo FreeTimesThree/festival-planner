@@ -129,6 +129,20 @@ Passwordless via email address, which is the identity.
 - **No OAuth/OpenID Connect**: it would route every login through third parties, not everyone has such an account, and an own identity provider only pays off with several apps.
 - **Later**: passkeys as optional second method (they add a `credential` table, so several methods per person are possible then).
 
+## Mail
+
+Login codes go out at once; invitations (and later mail) go through a queue that a separate worker process works off. The structure (providers in priority order, budgets, sender addresses, code reserve, optional login-code cap) is in `config/mail.json` (development: `config/mail.dev.json`, selected by `MAIL_CONFIG`). Only secrets, the SMTP URLs, stay in `.env`, referenced there by variable name.
+
+- **Router** (`messaging`): sends over the first provider with free budget and moves on when a send fails. Budgets per provider per second, hour and day. A share of each hourly budget (`codeReservePercent`, 20 %) is kept for login codes. Login codes never wait: with no budget left, the user gets "try again later". Queued mail waits for the next free slot.
+- **Login-code cap**: `loginCodesPerHour` limits login mails over all addresses per hour. It is optional; absent means no cap. Set it once Uberspace sends login codes.
+- **Budget log** `mail_send`: one row per provider attempt (provider, priority, time, outcome `reserved`, `sent` or `failed`), with no address and no text. The app and the worker count against the same rows, so budgets hold across processes. Rows are deleted after 2 days.
+- **Outbox** `mail_outbox`: queued mail with address and text, written in the transaction of the change that causes it, so a rolled-back change sends nothing. The worker retries with backoff (1, 5, 30 and 120 minutes) and marks a row `failed` after five attempts. Sent rows are deleted after 7 days, failed rows after 30.
+- **Worker**: a separate process (`server/worker/main.ts`) that works off the outbox and runs its retention. See [Architecture](./ARCHITECTURE.md).
+- **Senders**: one address for login codes and one for invitations (both on `fest-plan.eu`), so invitation mail does not touch the reputation of codes.
+- **Invitations**: when a manager adds people to an `ongoing` event, each new person gets one invitation in the same transaction. In `concept` nothing is sent; opening the event (`concept` to `ongoing`) queues the invitations of all members not yet invited. The owner is never invited. Each event and person gets at most one invitation, stored in `event_invitation` (state `queued`, `sent` or `failed`) and kept apart from the membership. Removing and re-adding a person, undo, and promotion to manager send nothing new. "Send again" on the Team page sends it once more (at most once a minute per person; not in `concept` or `archived`).
+- **Invitation content**: event name, dates, role, a link to the sign-in page with the address in the URL fragment (no code), and a note on the code and on push on iPhone. Language: `person.locale`, else the event's default language. No name of the inviting manager.
+- **Logs** contain no addresses, names or mail text.
+
 ## Privacy and helper pool
 
 Personal data is deleted automatically after archiving; only people who explicitly consent stay in an owner's pool.
@@ -160,6 +174,9 @@ Every event-related table carries the event ID and every query filters by it.
 | `message` | event, sender, target type, station, shift, text, time | station, shift optional |
 | `message_recipient` | message, person, read at, hidden | one per recipient |
 | `push_subscription` | person, device, endpoint, keys | one per device |
+| `mail_outbox` | kind, address, subject, text, locale, priority, status, attempts, next attempt, event, person | queued, sent or failed mail; sent rows deleted after 7 days, failed after 30 |
+| `mail_send` | provider, priority, attempted at, outcome | budget log, no address or text; deleted after 2 days |
+| `event_invitation` | event, person, invited at, state, outbox | one per event and person, kept when the membership ends |
 | `helper_pool` | owner, email, name, consent at, last participation | only with consent; deleted after 24 months |
 
 See [Architecture](./ARCHITECTURE.md) for the technical structure.
@@ -181,7 +198,7 @@ The project is licensed under GPL-3.0-or-later, see [LICENSE](../LICENSE).
 | Email | Scaleway TEM (SMTP) as default, Uberspace SMTP as fallback, behind an own interface | provisional until the delivery test; sender domain `fest-plan.eu`; alternatives below; link tracking off |
 | Language | German and English from the start (i18n) | more languages later via translation files |
 
-**Mail limit**: Uberspace SMTP allows 60 mails per hour per account (1,440 per day), 25 MB per mail. Support confirmed on 11 Nov 2026 that paid accounts cannot get a higher limit; mails over the limit go out with a delay. An invitation wave to about 200 helpers takes about 3.5 hours, and login codes share the limit with invitations, reminders and manager mails. Invitations go through a queue with rate limit. Strategy proposal: a **mail router** in front of several providers (adapters behind one interface). Each provider has a configured budget (per second, hour, day) and a priority; the router sends over the first provider with budget left and moves on to the next when a send fails. Login codes go first. Scaleway or Brevo is the main path, Uberspace SMTP (60/hour) one more provider; adding a provider is configuration plus an adapter, so the setup scales to the real event (summer 2027). Separate sender addresses for codes and for invitations/reminders protect the reputation of the codes. The spike tests an external relay first (e.g. a Brevo account with our sender domain, SPF/DKIM/DMARC) and deliverability at Gmail, Outlook, GMX/web.de. The UI still shows a plain "try again later" message when a send fails or the per-address limit hits, but no one-hour wait notice is planned.
+**Mail limit**: Uberspace SMTP allows 60 mails per hour per account (1,440 per day), 25 MB per mail. Support confirmed on 11 Nov 2026 that paid accounts cannot get a higher limit; mails over the limit go out with a delay. An invitation wave to about 200 helpers takes about 3.5 hours, and login codes share the limit with invitations, reminders and manager mails. Invitations go through a queue with rate limit. Built as a **mail router** with a queue over several providers, see [Mail](#mail). Adding a provider is configuration plus an adapter, so the setup scales to the real event (summer 2027). Deliverability checks (SPF/DKIM/DMARC, inbox tests) are still open, see Open points. The UI still shows a plain "try again later" message when a send fails or the per-address limit hits, but no one-hour wait notice is planned.
 
 ### Hosting options
 
@@ -219,7 +236,8 @@ Undecided. Figures from search results and third-party sites (November 2026), no
 
 ## Open points and order
 
-- [ ] **Mail relay**: Scaleway TEM is the default (account and sender domain `fest-plan.eu` set up, user, Nov 2026), Uberspace SMTP the fallback (60/hour fixed). Still to do: SPF/DKIM/DMARC records (DMARC starting with `p=none`), delivery test at Gmail, Outlook and GMX/web.de, and a check whether Scaleway treats invitation mails (for example to last year's helpers) as promotional, which may force those onto another route; also settle how background jobs (mail queue, deletion run) run: persistent worker or cron.
+- [x] **Background jobs**: decided: a separate worker process as a second service next to the app (built for the mail queue and its retention; a systemd user unit, see [Architecture](./ARCHITECTURE.md)). The other jobs (purge of codes and sessions) still run in the app process.
+- [ ] **Mail relay**: SPF/DKIM/DMARC records (DMARC starting with `p=none`); delivery test with `pnpm mail:test` at Gmail, Outlook and GMX/web.de; a check whether Scaleway treats invitation mails (for example to last year's helpers) as promotional, which may force those onto another route (the router supports that by configuration).
 - [ ] **Hosting decision** (Uberspace vs. Hetzner VPS, see Hosting options) after the spike. **PostgreSQL on Uberspace**: check version and access, watch the Uberspace changelog for `btree_gist` (announced, not yet available), and the RAM/CPU limits Node and the database share.
 - [ ] **Privacy**: clarify pool responsibility and the beta privacy policy with a GDPR-savvy person.
 
@@ -229,7 +247,7 @@ Order of implementation:
 2. Login by email code, sessions, roles, owner allowlist: done
 3. Manager area: event, stations, shifts: done (stations, day view with shift dialog, event overview)
 4. Team page: list of members, add managers and helpers by address (also a pasted list of many addresses), login release; no mail yet: done
-5. Mail: router over several providers, queue with priorities (login codes first), invitations; SPF/DKIM/DMARC, delivery test, how background jobs run on Uberspace
+5. Mail: router over several providers, queue with priorities (login codes first), invitations: done (see [Mail](#mail)); deliverability checks open, see Open points
 6. Helper area: pick shift, sign up, fill status, day overview; manager interventions and change log (a read-only change log view for managers is its own item, see `docs/FEEDBACK.md` 11)
 7. Platform admin screens: owner allowlist, list of all events (name, dates, status, owner, no content); still to decide: whether an admin may join an event and how that is logged
 8. Reminder mails (5 and 1 day before a shift), team mail
