@@ -19,9 +19,9 @@ export type SmtpTransport = { sendMail(options: { from: string, to: string, subj
 export function createSmtpMailer(options: { url: string, from: string, transport?: SmtpTransport }): Mailer {
   const transport = options.transport ?? nodemailer.createTransport(smtpTransportOptions(options.url))
   return {
-    async send(message) {
+    async send(message, { from }) {
       try {
-        await transport.sendMail({ from: options.from, to: message.to, subject: message.subject, text: message.text })
+        await transport.sendMail({ from: from ?? options.from, to: message.to, subject: message.subject, text: message.text })
         return { status: MAIL_STATUS.SENT }
       }
       catch {
