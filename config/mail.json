@@ -4,7 +4,7 @@
     {
       "name": "scaleway",
       "type": "smtp",
-      "smtpUrlEnv": "smtp.tem.scaleway.com",
+      "smtpUrlEnv": "MAIL_SCALEWAY_SMTP_URL",
       "budget": { "perSecond": 5, "perHour": 3000 },
       "from": { "codes": "login@fest-plan.eu", "invitations": "einladung@fest-plan.eu" }
     },

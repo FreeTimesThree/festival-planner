@@ -119,7 +119,7 @@ Statuses: `concept` (managers fill the event with stations and shifts), `ongoing
   WantedBy=default.target
   ```
 
-  `pnpm mail:test <address>` sends one test mail through the configured router (`IMMEDIATE`) and prints provider and status.
+  `pnpm mail:test <address>` sends one test mail through the configured router (`IMMEDIATE`) and prints provider and status. On the server (no tsx there) run the bundled `node mail-test.mjs <address>` in the app directory.
 - **Pages by role** mirror the API prefixes. **Composables per domain module** wrap that module's typed API calls; Zod schemas from `shared/` serve server validation; the client validates with plain TypeScript (see below). Nuxt layers only pay off with a second frontend.
 - **Thin components, logic in TypeScript**: Vue components render and wire events; decisions live in plain TypeScript that can be tested without rendering: `shared/time` (zone conversion, day grouping, phase), `app/utils` (form validation, day and menu logic, error code to message key, shift names) and `app/composables` (typed API clients per domain, session, form state).
 - **Zod stays out of the client bundle**: its build puts Zod-internal URLs into the output, which `pnpm check:build` rejects. The forms therefore validate with plain TypeScript in `app/utils` that mirrors the shared schema and returns the same message keys; the frontend tests compare it with the schema on a set of samples (same verdict, body and messages), so the two cannot drift apart. The server always validates with the schema.
