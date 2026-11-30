@@ -13,3 +13,9 @@ export {
   createMailRouter, createMailRouterFromConfig, createProviderMailer, purgeMailSend, MAIL_SEND_RETENTION_MS,
 } from './service/router'
 export type { MailRouter, MailRouterDeps, RouterProvider } from './service/router'
+export { MAIL_OUTBOX_KIND, senderForKind, nextStepAfterFailure } from './entities'
+export type { OutboxOutcome, FailureStep } from './entities'
+export { enqueueMail, runQueueOnce, purgeOutbox } from './service/outbox'
+export type { EnqueueMail, RunQueueDeps, OutboxResultHook } from './service/outbox'
+export { OUTBOX_CONFIG } from './service/outbox-config'
+export type { MailOutboxRow } from './outbound/mail-outbox'
