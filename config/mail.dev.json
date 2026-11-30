@@ -1,0 +1,19 @@
+{
+  "codeReservePercent": 20,
+  "providers": [
+    {
+      "name": "scaleway",
+      "type": "file",
+      "dir": ".data/mails/scaleway",
+      "budget": { "perHour": 2 },
+      "from": { "codes": "login@fest-plan.eu", "invitations": "einladung@fest-plan.eu" }
+    },
+    {
+      "name": "uberspace",
+      "type": "file",
+      "dir": ".data/mails/uberspace",
+      "budget": { "perHour": 20 },
+      "from": { "codes": "login@fest-plan.eu", "invitations": "einladung@fest-plan.eu" }
+    }
+  ]
+}

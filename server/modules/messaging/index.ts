@@ -6,6 +6,6 @@ export {
 export type {
   MailPriority, MailStatus, MailMessage, MailResult, Mailer, MailTemplate, MailTemplateKind,
 } from './entities'
-export { readMailConfig } from './service/config'
+export { loadMailConfig, parseMailConfig, readMailConfig } from './service/config'
 export type { MailConfig } from './service/config'
 export { createMailer } from './service/create-mailer'

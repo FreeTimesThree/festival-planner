@@ -1,0 +1,19 @@
+{
+  "codeReservePercent": 20,
+  "providers": [
+    {
+      "name": "scaleway",
+      "type": "smtp",
+      "smtpUrlEnv": "MAIL_SCALEWAY_SMTP_URL",
+      "budget": { "perSecond": 5, "perHour": 3000 },
+      "from": { "codes": "login@fest-plan.eu", "invitations": "einladung@fest-plan.eu" }
+    },
+    {
+      "name": "uberspace",
+      "type": "smtp",
+      "smtpUrlEnv": "MAIL_UBERSPACE_SMTP_URL",
+      "budget": { "perHour": 60 },
+      "from": { "codes": "login@fest-plan.eu", "invitations": "einladung@fest-plan.eu" }
+    }
+  ]
+}

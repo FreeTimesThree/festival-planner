@@ -7,7 +7,7 @@ import { LOCALE } from '#shared/domain/locale'
 import { objectValues } from '#shared/types'
 import {
   MAIL_PRIORITY, MAIL_STATUS, MAIL_TEMPLATE_KIND, MailConfigError, TemplateError,
-  buildLoginCodeMail, createMailer, readMailConfig, renderTemplate, resolveTemplate,
+  buildLoginCodeMail, createMailer, parseMailConfig, readMailConfig, renderTemplate, resolveTemplate,
 } from '#modules/messaging'
 import { DEFAULT_TEMPLATES } from '#modules/messaging/entities/templates'
 import { createFileMailer } from '#modules/messaging/outbound/file'
@@ -227,5 +227,136 @@ describe('createMailer', () => {
   })
   it('defaults the file directory', () => {
     expect(readMailConfig({ MAIL_TRANSPORT: 'file' }).fileDir).toBe('.data/mails')
+  })
+})
+
+describe('parseMailConfig', () => {
+  const file = (name: string, extra: object = {}) => ({ name, type: 'file', ...extra })
+  const dev = { providers: [file('scaleway'), file('uberspace')] }
+  const smtpProvider = { name: 'scaleway', type: 'smtp', smtpUrlEnv: 'MAIL_X_URL', from: { codes: 'c@x.org' } }
+  const smtp = { providers: [smtpProvider] }
+  const devEnv = { NODE_ENV: 'development' }
+  const prodEnv = { NODE_ENV: 'production', MAIL_X_URL: 'smtp://x' }
+
+  it('parses two file providers with default folders and budgets in order', () => {
+    const c = parseMailConfig(dev, devEnv)
+    expect(c.providers.map(p => p.name)).toEqual(['scaleway', 'uberspace'])
+    expect(c.providers[0]).toMatchObject({ fileDir: '.data/mails/scaleway', budget: { perSecond: 5, perHour: 3000 } })
+    expect(c.providers[1]).toMatchObject({ fileDir: '.data/mails/uberspace', budget: { perHour: 60 } })
+    expect(c).toMatchObject({ transport: 'file', fileDir: '.data/mails/scaleway' })
+  })
+  it('lets explicit budgets and folders override defaults', () => {
+    const c = parseMailConfig({ providers: [file('scaleway', { budget: { perHour: 100, perDay: 500 } }), file('uberspace', { dir: 'x/u' })] }, devEnv)
+    expect(c.providers[0]!.budget).toEqual({ perHour: 100, perDay: 500 })
+    expect(c.providers[1]!.fileDir).toBe('x/u')
+  })
+  it('reads the secret URL from the variable named in smtpUrlEnv, one sender serving both kinds', () => {
+    const c = parseMailConfig(smtp, prodEnv)
+    expect(c.providers[0]).toMatchObject({ smtpUrl: 'smtp://x', fromCodes: 'c@x.org', fromInvitations: 'c@x.org' })
+    expect(c).toMatchObject({ transport: 'smtp', smtpUrl: 'smtp://x', from: 'c@x.org' })
+  })
+  it('throws for a missing or empty env variable, naming it but not other values', () => {
+    for (const env of [{ NODE_ENV: 'production' }, { ...prodEnv, MAIL_X_URL: ' ' }]) {
+      expect(() => parseMailConfig(smtp, env)).toThrow(/MAIL_X_URL/)
+    }
+    expect(() => parseMailConfig({ providers: [{ ...smtpProvider, smtpUrlEnv: undefined }] }, prodEnv)).toThrow(MailConfigError)
+  })
+  it('rejects bad structure', () => {
+    const bad: unknown[] = [
+      { providers: [{ ...smtpProvider, from: undefined }] },
+      { providers: [{ ...smtpProvider, from: {} }] },
+      { providers: [{ ...smtpProvider, type: 'pigeon' }] },
+      { ...smtp, extra: 1 },
+      { providers: [{ ...smtpProvider, extra: 1 }] },
+      { providers: [smtpProvider, smtpProvider] },
+      { providers: [{ ...smtpProvider, name: 'Bad Name' }] },
+      { providers: [] },
+      'text',
+    ]
+    for (const j of bad) expect(() => parseMailConfig(j, prodEnv)).toThrow(MailConfigError)
+  })
+  it('rejects non-positive budgets', () => {
+    for (const v of [0, -1, 'abc', 1.5]) {
+      expect(() => parseMailConfig({ providers: [file('a', { budget: { perHour: v } })] }, devEnv)).toThrow(MailConfigError)
+    }
+  })
+  it('fails closed in production', () => {
+    expect(() => parseMailConfig(dev, { NODE_ENV: 'production' })).toThrow(MailConfigError)
+    expect(() => parseMailConfig(dev, {})).toThrow(MailConfigError)
+    expect(() => parseMailConfig({ providers: [smtpProvider, file('b')] }, prodEnv)).toThrow(MailConfigError)
+  })
+  it('validates the reserve percent', () => {
+    for (const v of [-1, 91, 'x', 1.5]) {
+      expect(() => parseMailConfig({ ...dev, codeReservePercent: v }, devEnv)).toThrow(MailConfigError)
+    }
+    expect(parseMailConfig({ ...dev, codeReservePercent: 0 }, devEnv).codeReservePercent).toBe(0)
+    expect(parseMailConfig({ ...dev, codeReservePercent: 90 }, devEnv).codeReservePercent).toBe(90)
+    expect(parseMailConfig(dev, devEnv).codeReservePercent).toBe(20)
+  })
+  it('computes the login-code cap from the hourly budgets unless set', () => {
+    expect(parseMailConfig(dev, devEnv).loginCodesPerHour).toBe(Math.floor(3060 * 0.2))
+    expect(parseMailConfig({ ...dev, codeReservePercent: 50 }, devEnv).loginCodesPerHour).toBe(1530)
+    expect(parseMailConfig({ ...dev, loginCodesPerHour: 7 }, devEnv).loginCodesPerHour).toBe(7)
+    expect(parseMailConfig({ providers: [file('x')] }, devEnv).loginCodesPerHour).toBe(1)
+  })
+  it('keeps secret values out of error messages', () => {
+    const secret = 'hunter2-distinct'
+    const env = { NODE_ENV: 'production', MAIL_X_URL: `smtps://user:${secret}@host:465` }
+    const cases: unknown[] = [
+      { providers: [{ ...smtpProvider, from: undefined }] },
+      { providers: [{ ...smtpProvider, type: 'pigeon' }] },
+      { providers: [{ ...smtpProvider, extra: 1 }] },
+      { providers: [smtpProvider, smtpProvider] },
+      { providers: [smtpProvider, file('b')] },
+      { codeReservePercent: 99, providers: [smtpProvider] },
+    ]
+    for (const j of cases) {
+      try {
+        parseMailConfig(j, env)
+        expect.unreachable()
+      }
+      catch (e) {
+        expect(e).toBeInstanceOf(MailConfigError)
+        expect((e as Error).message).not.toContain(secret)
+      }
+    }
+  })
+})
+
+describe('readMailConfig sources', () => {
+  it('reads the file named by MAIL_CONFIG', () => {
+    const c = readMailConfig({ MAIL_CONFIG: 'config/mail.dev.json', NODE_ENV: 'development' })
+    expect(c.providers.map(p => p.name)).toEqual(['scaleway', 'uberspace'])
+    expect(c.providers[0]).toMatchObject({ type: 'file', fileDir: '.data/mails/scaleway', budget: { perHour: 2 } })
+    expect(c.providers[1]).toMatchObject({ fileDir: '.data/mails/uberspace' })
+  })
+  it('lets MAIL_CONFIG win over the legacy variables', () => {
+    const c = readMailConfig({ MAIL_CONFIG: 'config/mail.dev.json', MAIL_TRANSPORT: 'console', NODE_ENV: 'development' })
+    expect(c.providers).toHaveLength(2)
+  })
+  it('falls back to one default provider from the old variables', () => {
+    const c = readMailConfig({ MAIL_TRANSPORT: 'smtp', SMTP_URL: 'smtp://x', MAIL_FROM: 'f@x.org', NODE_ENV: 'production' })
+    expect(c.providers).toHaveLength(1)
+    expect(c.providers[0]).toMatchObject({ name: 'default', type: 'smtp', smtpUrl: 'smtp://x', fromCodes: 'f@x.org', fromInvitations: 'f@x.org' })
+    expect(c.providers[0]!.budget).toEqual({})
+    expect(readMailConfig({ MAIL_TRANSPORT: 'file', NODE_ENV: 'test' }).loginCodesPerHour).toBe(1)
+  })
+  it('throws for an unreadable or invalid file without naming secrets', () => {
+    expect(() => readMailConfig({ MAIL_CONFIG: 'config/does-not-exist.json' })).toThrow(/does-not-exist\.json/)
+    expect(() => readMailConfig({ MAIL_CONFIG: 'package.json' })).toThrow(MailConfigError)
+  })
+  it('parses the committed files', () => {
+    const dev = readMailConfig({ MAIL_CONFIG: 'config/mail.dev.json', NODE_ENV: 'development' })
+    expect(dev.providers).toHaveLength(2)
+    const prod = readMailConfig({
+      MAIL_CONFIG: 'config/mail.json', NODE_ENV: 'production',
+      MAIL_SCALEWAY_SMTP_URL: 'smtps://u:p@a.example:465', MAIL_UBERSPACE_SMTP_URL: 'smtps://u:p@b.example:465',
+    })
+    expect(prod.nodeEnv).toBe('production')
+    expect(prod.providers.map(p => [p.name, p.type, p.budget])).toEqual([
+      ['scaleway', 'smtp', { perSecond: 5, perHour: 3000 }],
+      ['uberspace', 'smtp', { perHour: 60 }],
+    ])
+    expect(prod.providers[0]).toMatchObject({ fromCodes: 'login@fest-plan.eu', fromInvitations: 'einladung@fest-plan.eu' })
   })
 })
