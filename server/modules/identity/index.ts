@@ -6,3 +6,4 @@ export { ROLE, hasRole, createRateLimiter, createAbuseSignals, formatSignalsSumm
 export type { Role, AbuseSignal, AbuseSignals } from './entities'
 export { IDENTITY_LIMITS, ABUSE_THRESHOLDS } from './config'
 export type { IdentityLimits } from './config'
+export { ensurePeople } from './outbound/people'

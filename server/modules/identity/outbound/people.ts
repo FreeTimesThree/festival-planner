@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Locale } from '#shared/domain/locale'
 import type { DbOrTx } from '../../../database'
 import { membership, ownerAllowlist, person, platformAdmin } from '../../../database/schema'
@@ -62,4 +62,20 @@ export async function findMembership(
     .from(membership)
     .where(and(eq(membership.eventId, eventId), eq(membership.personId, personId)))
   return row ?? null
+}
+
+/**
+ * Makes sure a person row exists for every address (already normalised, see `normalizeAddress` in
+ * `#shared/schemas/address`) and returns address to person id. New rows get `name` null; existing rows stay
+ * untouched. Creates no allowlist or admin rows. One insert with `ON CONFLICT DO NOTHING`, then one select;
+ * addresses are inserted in sorted order so parallel callers do not deadlock on the unique index.
+ */
+export async function ensurePeople(tx: DbOrTx, addresses: readonly string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(addresses)].sort()
+  const ids = new Map<string, string>()
+  if (unique.length === 0) return ids
+  await tx.insert(person).values(unique.map(email => ({ email }))).onConflictDoNothing({ target: person.email })
+  const rows = await tx.select({ id: person.id, email: person.email }).from(person).where(inArray(person.email, unique))
+  for (const row of rows) ids.set(row.email, row.id)
+  return ids
 }
