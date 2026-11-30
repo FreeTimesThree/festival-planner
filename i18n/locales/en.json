@@ -228,6 +228,12 @@
     "undo": "Undo",
     "removed": "{address} was removed.",
     "removedWithSignups": "{address} was removed and {count} sign-ups were deleted. The person was not notified.",
+    "invitationStatus": {
+      "queued": "Invitation waiting",
+      "sent": "Invitation sent",
+      "failed": "Invitation failed"
+    },
+    "resend": "Send again",
     "loginStatus": {
       "ok": "Sign-in works",
       "code_locked": "Sign-in locked (too many wrong codes)",
@@ -236,7 +242,10 @@
     },
     "add": {
       "title": "Add people",
-      "notice": "Nobody is notified yet. Tell the people yourself: they sign in with the address you enter here.",
+      "notice": {
+        "ongoing": "Invitations are sent by mail.",
+        "concept": "Invitations go out when you open the event."
+      },
       "role": "Role",
       "addresses": "Email addresses",
       "hint": "One or many, separated by line break, comma or semicolon. Entries like Name {'<'}address{'>'} work too; the name is not stored.",

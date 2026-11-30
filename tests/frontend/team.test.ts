@@ -10,14 +10,15 @@ const add = vi.fn()
 const setRole = vi.fn()
 const remove = vi.fn()
 const releaseLogin = vi.fn()
-vi.stubGlobal('useMemberApi', () => ({ add, setRole, remove, releaseLogin }))
+const resendInvitation = vi.fn()
+vi.stubGlobal('useMemberApi', () => ({ add, setRole, remove, releaseLogin, resendInvitation }))
 
 const member = (address: string, over: Partial<MemberDto> = {}): MemberDto => ({
   personId: `id-${address}`, name: null, address, isManager: false, isOwner: false, assignmentCount: 0, loginStatus: 'ok', invitationStatus: 'none', ...over,
 })
 const renderList = (members: MemberDto[]) =>
   mount(TeamList, { props: { eventId: 'e1', members }, global: { mocks: { $t: t } } })
-const renderForm = (startOpen = true) => mount(MemberAddForm, { props: { eventId: 'e1', startOpen }, global: { mocks: { $t: t } } })
+const renderForm = (startOpen = true, eventStatus: 'concept' | 'ongoing' | 'archived' = 'ongoing') => mount(MemberAddForm, { props: { eventId: 'e1', startOpen, eventStatus }, global: { mocks: { $t: t } } })
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -145,7 +146,56 @@ describe('team list', () => {
   })
 })
 
+describe('invitation status in the team list', () => {
+  it('shows the status as text, nothing for none and for the owner', () => {
+    const wrapper = renderList([
+      member('owner@x.de', { isOwner: true, isManager: true, invitationStatus: 'sent' }),
+      member('a@x.de'),
+      member('b@x.de', { invitationStatus: 'queued' }),
+      member('c@x.de', { invitationStatus: 'sent' }),
+      member('d@x.de', { invitationStatus: 'failed' }),
+    ])
+    const texts = wrapper.findAll('[data-test="member-row"]').map(r => r.find('[data-test="invitation-status"]').exists() ? r.get('[data-test="invitation-status"]').text() : null)
+    expect(texts).toEqual([null, null, 'members.invitationStatus.queued', 'members.invitationStatus.sent', 'members.invitationStatus.failed'])
+  })
+
+  it('offers Send again for sent and failed only, not for the owner', () => {
+    const wrapper = renderList([
+      member('owner@x.de', { isOwner: true, isManager: true, invitationStatus: 'sent' }),
+      member('a@x.de'),
+      member('b@x.de', { invitationStatus: 'queued' }),
+      member('c@x.de', { invitationStatus: 'sent' }),
+      member('d@x.de', { invitationStatus: 'failed' }),
+    ])
+    expect(wrapper.findAll('[data-test="member-row"]').map(r => r.find('[data-test="resend"]').exists())).toEqual([false, false, false, true, true])
+  })
+
+  it('resends through the API and reloads the list', async () => {
+    resendInvitation.mockResolvedValue({ invitationStatus: 'queued' })
+    const wrapper = renderList([member('c@x.de', { invitationStatus: 'sent' })])
+    await wrapper.get('[data-test="resend"]').trigger('click')
+    await flushPromises()
+    expect(resendInvitation).toHaveBeenCalledWith('e1', 'id-c@x.de')
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+  })
+
+  it('shows the message of the API code for a refused resend and does not reload', async () => {
+    resendInvitation.mockRejectedValue({ code: 'invitation_not_allowed' })
+    const wrapper = renderList([member('c@x.de', { invitationStatus: 'failed' })])
+    await wrapper.get('[data-test="resend"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('errors.invitation_not_allowed')
+    expect(wrapper.emitted('refresh')).toBeUndefined()
+  })
+})
+
 describe('member add form', () => {
+  it('shows the notice that fits the event status', () => {
+    expect(renderForm(true, 'ongoing').get('[data-test="notice"]').text()).toBe('members.add.notice.ongoing')
+    expect(renderForm(true, 'concept').get('[data-test="notice"]').text()).toBe('members.add.notice.concept')
+    expect(renderForm(true, 'archived').find('[data-test="notice"]').exists()).toBe(false)
+  })
+
   it('starts open for an empty team and closed otherwise', async () => {
     expect(renderForm(true).get('[data-test="add-details"]').attributes('open')).toBeDefined()
     const closed = renderForm(false)
@@ -198,7 +248,7 @@ describe('member add form', () => {
 
 describe('error message keys of members', () => {
   it('maps the member codes to their own message', () => {
-    for (const code of ['owner_protected', 'member_is_manager', 'too_many_members', 'invalid_address', 'member_not_found', 'forbidden', 'event_archived']) {
+    for (const code of ['owner_protected', 'member_is_manager', 'too_many_members', 'invalid_address', 'member_not_found', 'forbidden', 'event_archived', 'invitation_not_allowed']) {
       expect(errorMessageKey(code)).toBe(`errors.${code}`)
     }
   })

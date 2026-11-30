@@ -5,7 +5,9 @@ import { errorMessageKey } from '~/utils/error-message-key'
 
 const route = useRoute()
 const memberApi = useMemberApi()
+const eventApi = useEventApi()
 const eventId = String(route.params.eventId)
+const { data: event } = await useAsyncData(`team-event-${eventId}`, () => eventApi.get(eventId))
 const { data: members, error, refresh } = await useAsyncData(`members-${eventId}`, () => memberApi.list(eventId))
 </script>
 
@@ -15,7 +17,7 @@ const { data: members, error, refresh } = await useAsyncData(`members-${eventId}
       {{ $t('members.title') }}
     </h1>
     <p
-      v-if="error || !members"
+      v-if="error || !members || !event"
       class="error"
       role="alert"
       data-test="error"
@@ -26,6 +28,7 @@ const { data: members, error, refresh } = await useAsyncData(`members-${eventId}
       <MemberAddForm
         :event-id="eventId"
         :start-open="members.length <= 1"
+        :event-status="event.status"
         @saved="refresh()"
       />
       <TeamList

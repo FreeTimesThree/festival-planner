@@ -12,6 +12,7 @@ export interface TeamApi {
   setRole: (eventId: string, personId: string, role: MemberRole) => Promise<unknown>
   remove: (eventId: string, personId: string) => Promise<unknown>
   releaseLogin: (eventId: string, personId: string) => Promise<unknown>
+  resendInvitation: (eventId: string, personId: string) => Promise<unknown>
 }
 
 /** Latest result of a removal, shown above the list. Without `deleted` the line offers Undo. */
@@ -22,11 +23,12 @@ export interface RemovalStatus {
 }
 
 /** Which row buttons a member has: the owner has none, a manager is first set back to helper before removal. */
-export function memberActions(row: Pick<MemberDto, 'isOwner' | 'isManager' | 'loginStatus'>) {
+export function memberActions(row: Pick<MemberDto, 'isOwner' | 'isManager' | 'loginStatus' | 'invitationStatus'>) {
   return {
     canChangeRole: !row.isOwner,
     canRemove: !row.isOwner && !row.isManager,
     canRelease: row.loginStatus !== 'ok',
+    canResend: !row.isOwner && (row.invitationStatus === 'sent' || row.invitationStatus === 'failed'),
   }
 }
 
@@ -113,7 +115,13 @@ export function createTeamActions(options: { eventId: string, api: TeamApi }) {
     })
   }
 
-  return { confirmingId, busy, errorKey, removal, requestRemove, confirmRemove, cancelRemove, undo, setRole, release }
+  function resend(member: MemberDto): Promise<boolean> {
+    return run(async () => {
+      await api.resendInvitation(eventId, member.personId)
+    })
+  }
+
+  return { confirmingId, busy, errorKey, removal, requestRemove, confirmRemove, cancelRemove, undo, setRole, release, resend }
 }
 
 /** Filter text and the rows it leaves; the filter is independent of the rows, so it survives a reload. */

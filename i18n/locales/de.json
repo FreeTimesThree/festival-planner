@@ -228,6 +228,12 @@
     "undo": "Rückgängig",
     "removed": "{address} wurde entfernt.",
     "removedWithSignups": "{address} wurde entfernt, {count} Anmeldungen wurden gelöscht. Die Person wurde nicht benachrichtigt.",
+    "invitationStatus": {
+      "queued": "Einladung wartet",
+      "sent": "Einladung gesendet",
+      "failed": "Einladung fehlgeschlagen"
+    },
+    "resend": "Erneut senden",
     "loginStatus": {
       "ok": "Anmeldung möglich",
       "code_locked": "Anmeldung gesperrt (zu viele falsche Codes)",
@@ -236,7 +242,10 @@
     },
     "add": {
       "title": "Personen hinzufügen",
-      "notice": "Es wird noch niemand benachrichtigt. Sag den Personen selbst Bescheid: Sie melden sich mit der hier eingetragenen Adresse an.",
+      "notice": {
+        "ongoing": "Einladungen werden per E-Mail verschickt.",
+        "concept": "Die Einladungen gehen raus, sobald du die Veranstaltung öffnest."
+      },
       "role": "Rolle",
       "addresses": "E-Mail-Adressen",
       "hint": "Eine oder viele, getrennt durch Zeilenumbruch, Komma oder Semikolon. Einträge wie Name {'<'}Adresse{'>'} funktionieren auch; der Name wird nicht gespeichert.",

@@ -136,6 +136,11 @@ function focusElement(vnode: { el: unknown }) {
               class="text-sm text-danger"
               data-test="login-status"
             >{{ $t(`members.loginStatus.${m.loginStatus}`) }}</span>
+            <span
+              v-if="!m.isOwner && m.invitationStatus !== 'none'"
+              class="text-sm"
+              data-test="invitation-status"
+            >{{ $t(`members.invitationStatus.${m.invitationStatus}`) }}</span>
           </div>
 
           <div
@@ -175,6 +180,16 @@ function focusElement(vnode: { el: unknown }) {
               @click="done(actions.release(m))"
             >
               {{ $t('members.release') }}<span class="sr-only"> {{ m.address }}</span>
+            </button>
+            <button
+              v-if="memberActions(m).canResend"
+              type="button"
+              class="button secondary"
+              data-test="resend"
+              :disabled="actions.busy.value"
+              @click="done(actions.resend(m))"
+            >
+              {{ $t('members.resend') }}<span class="sr-only"> {{ m.address }}</span>
             </button>
             <button
               v-if="memberActions(m).canChangeRole && !m.isManager"
