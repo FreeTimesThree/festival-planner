@@ -5,7 +5,7 @@ import { HOUR_MS } from '../config'
 import { ForbiddenError } from '../entities/errors'
 import { hasRole, ROLE } from '../entities/roles'
 import {
-  findMembership, findOpenCodeAttempts, findPersonById, findPersonIdByEmail, insertLoginRelease, invalidateOpenCodes, platformAdminExists,
+  findMembership, findOpenCodeAttempts, findOpenCodeAttemptsFor, findPersonById, findPersonIdByEmail, insertLoginRelease, invalidateOpenCodes, platformAdminExists,
 } from '../outbound'
 import type { DbOrTx } from '../../../database'
 import type { IdentityDeps } from './deps'
@@ -96,6 +96,14 @@ export async function releaseNetworks(deps: ReleaseDeps, input: { actorId: strin
   deps.limiter.resetPrefix('verifyfail:')
 }
 
+function statusOf(deps: StatusDeps, address: string, attempts: number | null | undefined): LoginStatus {
+  const { limiter, limits } = deps
+  if (attempts != null && attempts >= limits.maxAttempts) return LOGIN_STATUS.CODE_LOCKED
+  if (!limiter.peek(`hour:${address}`, { max: limits.requestsPerAddressPerHour, windowMs: HOUR_MS }).allowed) return LOGIN_STATUS.RATE_LIMITED
+  if (!limiter.peek(`mail:${address}`, { max: limits.mailsPerAddressPerHour, windowMs: HOUR_MS }).allowed) return LOGIN_STATUS.MAIL_CAPPED
+  return LOGIN_STATUS.OK
+}
+
 /**
  * Same permission rule as `releaseMemberLogin`. Order: locked code, hourly limit, mail cap. The 60
  * second pause is a normal throttle and never reported.
@@ -105,10 +113,15 @@ export async function getLoginStatus(
   input: { actorId: string, eventId: string, personId: string },
 ): Promise<LoginStatus> {
   const target = await authorizeMemberAccess(deps.db, input)
-  const { limiter, limits } = deps
-  const attempts = await findOpenCodeAttempts(deps.db, target.email, deps.clock())
-  if (attempts !== null && attempts >= limits.maxAttempts) return LOGIN_STATUS.CODE_LOCKED
-  if (!limiter.peek(`hour:${target.email}`, { max: limits.requestsPerAddressPerHour, windowMs: HOUR_MS }).allowed) return LOGIN_STATUS.RATE_LIMITED
-  if (!limiter.peek(`mail:${target.email}`, { max: limits.mailsPerAddressPerHour, windowMs: HOUR_MS }).allowed) return LOGIN_STATUS.MAIL_CAPPED
-  return LOGIN_STATUS.OK
+  return statusOf(deps, target.email, await findOpenCodeAttempts(deps.db, target.email, deps.clock()))
+}
+
+/**
+ * The same status for many addresses with one query (open codes) plus the in-memory limiter. No permission
+ * check: the caller has already checked that the actor is a manager of the event the addresses belong to.
+ * Keys of the result are the given addresses.
+ */
+export async function getLoginStatuses(deps: StatusDeps, addresses: readonly string[]): Promise<Map<string, LoginStatus>> {
+  const attempts = await findOpenCodeAttemptsFor(deps.db, addresses, deps.clock())
+  return new Map(addresses.map(address => [address, statusOf(deps, address, attempts.get(address))]))
 }

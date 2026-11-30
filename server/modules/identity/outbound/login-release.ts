@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { loginCode, loginRelease, person } from '../../../database/schema'
 
@@ -21,4 +21,19 @@ export async function findOpenCodeAttempts(tx: DbOrTx, address: string, now: Dat
     gt(loginCode.expiresAt, now),
   )).orderBy(desc(loginCode.createdAt)).limit(1)
   return row?.attempts ?? null
+}
+
+/** `findOpenCodeAttempts` for many addresses in one query; addresses without an open code are missing from the map. */
+export async function findOpenCodeAttemptsFor(tx: DbOrTx, addresses: readonly string[], now: Date): Promise<Map<string, number>> {
+  if (addresses.length === 0) return new Map()
+  const rows = await tx.selectDistinctOn([loginCode.address], { address: loginCode.address, attempts: loginCode.attempts })
+    .from(loginCode)
+    .where(and(
+      inArray(loginCode.address, [...addresses]),
+      isNull(loginCode.consumedAt),
+      isNull(loginCode.invalidatedAt),
+      gt(loginCode.expiresAt, now),
+    ))
+    .orderBy(loginCode.address, desc(loginCode.createdAt))
+  return new Map(rows.map(r => [r.address, r.attempts]))
 }

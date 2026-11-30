@@ -1,5 +1,15 @@
 import { ForbiddenError, IDENTITY_LIMITS, InvalidCodeError, TooManyRequestsError, UnauthenticatedError } from '#modules/identity'
-import { EventArchivedError, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError } from '#modules/events'
+import {
+  EventArchivedError,
+  EventHasAssignmentsError,
+  EventNotFoundError,
+  EventStartInPastError,
+  InvalidAddressError,
+  MemberIsManagerError,
+  MemberNotFoundError,
+  OwnerProtectedError,
+  TooManyMembersError,
+} from '#modules/events'
 import { ShiftNotFoundError as AssignmentShiftNotFoundError } from '#modules/assignments'
 import {
   ShiftCapacityBelowAssignmentsError,
@@ -28,6 +38,12 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   if (err instanceof EventStartInPastError) return { status: 400, headers: {}, body: { code: 'event_start_in_past' } }
   if (err instanceof EventArchivedError) return { status: 409, headers: {}, body: { code: 'event_archived' } }
   if (err instanceof EventHasAssignmentsError) return { status: 409, headers: {}, body: { code: 'event_has_assignments' } }
+  // Unknown, malformed or foreign person id: the same denial as an unknown event (and as the login routes).
+  if (err instanceof MemberNotFoundError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  if (err instanceof OwnerProtectedError || err instanceof MemberIsManagerError) return { status: 409, headers: {}, body: { code: err.code } }
+  if (err instanceof TooManyMembersError) return { status: 400, headers: {}, body: { code: err.code, count: err.count, max: err.max } }
+  // Positions in the request only, never the entries themselves.
+  if (err instanceof InvalidAddressError) return { status: 400, headers: {}, body: { code: err.code, positions: err.positions } }
   // Unknown id and an id of another event look the same: no leak across events.
   if (
     err instanceof ShiftNotFoundError
