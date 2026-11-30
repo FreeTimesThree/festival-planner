@@ -230,7 +230,7 @@ Order of implementation:
 3. Manager area: event, stations, shifts: done (stations, day view with shift dialog, event overview)
 4. Team page: list of members, add managers and helpers by address (also a pasted list of many addresses), login release; no mail yet
 5. Mail: router over several providers, queue with priorities (login codes first), invitations; SPF/DKIM/DMARC, delivery test, how background jobs run on Uberspace
-6. Helper area: pick shift, sign up, fill status, day overview; manager interventions and change log
+6. Helper area: pick shift, sign up, fill status, day overview; manager interventions and change log (a read-only change log view for managers is its own item, see `docs/FEEDBACK.md` 11)
 7. Platform admin screens: owner allowlist, list of all events (name, dates, status, owner, no content); still to decide: whether an admin may join an event and how that is logged
 8. Reminder mails (5 and 1 day before a shift), team mail
 9. Messaging, inbox, web push (check Web Push on a few real iPhones and Android devices early, it decides whether a wrapper is needed)

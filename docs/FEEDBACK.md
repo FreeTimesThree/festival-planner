@@ -59,3 +59,7 @@ Options to discuss:
 
 ## 10. Reminder mails
 - Own plan: mail 5 and 1 day before a shift, through the job queue (Uberspace limit 60 mails/hour).
+
+## 11. Change log view for managers
+- The assignment change log (`assignment_log`) is written, but there is no view yet. Wanted: managers of an event can read it (who changed which sign-up when, including removals with a removed member), filter by person, shift and station, paged, entries resolved to names.
+- Open: who may see it (all managers is the proposal), what happens to it at archiving and in the deletion run (personal data), whether team changes (adding, promoting, removing members) get their own log.
