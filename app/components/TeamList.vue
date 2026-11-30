@@ -13,6 +13,11 @@ const emit = defineEmits<{ refresh: [] }>()
 const actions = createTeamActions({ eventId: props.eventId, api: useMemberApi() })
 const sorted = computed(() => sortMembers(props.members))
 const filter = createTeamFilter(() => sorted.value)
+// Two sections: managers (the owner included) and helpers; an empty section is hidden.
+const groups = computed(() => [
+  { key: 'managers', titleKey: 'members.groups.managers', rows: filter.shown.value.filter(m => m.isManager || m.isOwner) },
+  { key: 'helpers', titleKey: 'members.groups.helpers', rows: filter.shown.value.filter(m => !m.isManager && !m.isOwner) },
+].filter(g => g.rows.length > 0))
 
 async function done(changed: Promise<boolean>) {
   if (await changed) emit('refresh')
@@ -88,118 +93,150 @@ function focusElement(vnode: { el: unknown }) {
       {{ $t(actions.errorKey.value) }}
     </p>
 
-    <ul
-      v-if="filter.shown.value.length > 0"
-      class="rows"
+    <section
+      v-for="g in groups"
+      :key="g.key"
+      class="group"
+      :data-test="`group-${g.key}`"
+      :aria-labelledby="`team-group-${g.key}`"
     >
-      <li
-        v-for="m in filter.shown.value"
-        :key="m.personId"
-        class="row"
-        data-test="member-row"
-        @keydown.esc="actions.cancelRemove()"
+      <h2
+        :id="`team-group-${g.key}`"
+        class="h3"
       >
-        <div class="info">
+        {{ $t(g.titleKey, { count: g.rows.length }) }}
+      </h2>
+      <ul class="rows">
+        <li
+          v-for="m in g.rows"
+          :key="m.personId"
+          class="row"
+          :class="{ manager: m.isManager || m.isOwner }"
+          data-test="member-row"
+          @keydown.esc="actions.cancelRemove()"
+        >
           <span
             class="name"
             data-test="member-address"
           >{{ m.address }}</span>
-          <span
-            v-if="m.name"
-            class="text-muted text-sm"
-            data-test="member-name"
-          >{{ m.name }}</span>
-          <span
-            class="text-sm"
-            data-test="member-role"
-          >{{ $t(memberRoleLabelKey(m)) }}</span>
-          <span
-            v-if="memberActions(m).canRelease"
-            class="text-sm text-danger"
-            data-test="login-status"
-          >{{ $t(`members.loginStatus.${m.loginStatus}`) }}</span>
-        </div>
+          <div class="meta">
+            <span
+              class="text-sm"
+              data-test="member-role"
+            >{{ $t(memberRoleLabelKey(m)) }}</span>
+            <span
+              v-if="m.name"
+              class="text-muted text-sm"
+              data-test="member-name"
+            >{{ m.name }}</span>
+            <span
+              v-if="memberActions(m).canRelease"
+              class="text-sm text-danger"
+              data-test="login-status"
+            >{{ $t(`members.loginStatus.${m.loginStatus}`) }}</span>
+          </div>
 
-        <div
-          v-if="actions.confirmingId.value === m.personId"
-          class="actions"
-        >
-          <span class="text-sm">{{ $t('members.removeQuestion', { count: m.assignmentCount }) }}</span>
-          <button
-            type="button"
-            class="button danger"
-            data-test="remove-confirm"
-            :disabled="actions.busy.value"
-            @click="done(actions.confirmRemove(m))"
+          <div
+            v-if="actions.confirmingId.value === m.personId"
+            class="actions confirm"
           >
-            {{ $t('members.removeConfirm') }}
-          </button>
-          <button
-            type="button"
-            class="button secondary"
-            data-test="remove-cancel"
-            @vue:mounted="focusElement"
-            @click="actions.cancelRemove()"
+            <span class="text-sm">{{ $t('members.removeQuestion', { count: m.assignmentCount }) }}</span>
+            <button
+              type="button"
+              class="button danger"
+              data-test="remove-confirm"
+              :disabled="actions.busy.value"
+              @click="done(actions.confirmRemove(m))"
+            >
+              {{ $t('members.removeConfirm') }}
+            </button>
+            <button
+              type="button"
+              class="button secondary"
+              data-test="remove-cancel"
+              @vue:mounted="focusElement"
+              @click="actions.cancelRemove()"
+            >
+              {{ $t('members.cancel') }}
+            </button>
+          </div>
+          <div
+            v-else
+            class="actions"
           >
-            {{ $t('members.cancel') }}
-          </button>
-        </div>
-        <div
-          v-else
-          class="actions"
-        >
-          <button
-            v-if="memberActions(m).canRelease"
-            type="button"
-            class="button secondary"
-            data-test="release"
-            :disabled="actions.busy.value"
-            @click="done(actions.release(m))"
-          >
-            {{ $t('members.release') }}<span class="sr-only"> {{ m.address }}</span>
-          </button>
-          <button
-            v-if="memberActions(m).canChangeRole && !m.isManager"
-            type="button"
-            class="button secondary"
-            data-test="make-manager"
-            :disabled="actions.busy.value"
-            @click="done(actions.setRole(m, MEMBER_ROLE.MANAGER))"
-          >
-            {{ $t('members.makeManager') }}<span class="sr-only"> {{ m.address }}</span>
-          </button>
-          <button
-            v-if="memberActions(m).canChangeRole && m.isManager"
-            type="button"
-            class="button secondary"
-            data-test="make-helper"
-            :disabled="actions.busy.value"
-            @click="done(actions.setRole(m, MEMBER_ROLE.HELPER))"
-          >
-            {{ $t('members.makeHelper') }}<span class="sr-only"> {{ m.address }}</span>
-          </button>
-          <button
-            v-if="memberActions(m).canRemove"
-            type="button"
-            class="button danger"
-            data-test="remove"
-            :disabled="actions.busy.value"
-            @click="done(actions.requestRemove(m))"
-          >
-            {{ $t('members.remove') }}<span class="sr-only"> {{ m.address }}</span>
-          </button>
-        </div>
-      </li>
-    </ul>
+            <button
+              v-if="memberActions(m).canRelease"
+              type="button"
+              class="button secondary"
+              data-test="release"
+              :disabled="actions.busy.value"
+              @click="done(actions.release(m))"
+            >
+              {{ $t('members.release') }}<span class="sr-only"> {{ m.address }}</span>
+            </button>
+            <button
+              v-if="memberActions(m).canChangeRole && !m.isManager"
+              type="button"
+              class="button secondary"
+              data-test="make-manager"
+              :disabled="actions.busy.value"
+              @click="done(actions.setRole(m, MEMBER_ROLE.MANAGER))"
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              ><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+              <span aria-hidden="true">{{ $t('members.managerShort') }}</span>
+              <span class="sr-only">{{ $t('members.makeManager') }} {{ m.address }}</span>
+            </button>
+            <button
+              v-if="memberActions(m).canChangeRole && m.isManager"
+              type="button"
+              class="button secondary"
+              data-test="make-helper"
+              :disabled="actions.busy.value"
+              @click="done(actions.setRole(m, MEMBER_ROLE.HELPER))"
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              ><path d="M12 5v14M5 12l7 7 7-7" /></svg>
+              <span aria-hidden="true">{{ $t('members.helperShort') }}</span>
+              <span class="sr-only">{{ $t('members.makeHelper') }} {{ m.address }}</span>
+            </button>
+            <button
+              v-if="memberActions(m).canRemove"
+              type="button"
+              class="button danger"
+              data-test="remove"
+              :disabled="actions.busy.value"
+              @click="done(actions.requestRemove(m))"
+            >
+              <svg
+                class="icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              ><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6" /></svg>
+              <span class="sr-only">{{ $t('members.remove') }} {{ m.address }}</span>
+            </button>
+          </div>
+        </li>
+      </ul>
+    </section>
     <p
-      v-else-if="members.length > 0"
+      v-if="groups.length === 0 && members.length > 0"
       class="text-muted"
       data-test="no-match"
     >
       {{ $t('members.filter.empty') }}
     </p>
     <p
-      v-else
+      v-if="members.length === 0"
       class="text-muted"
       data-test="no-members"
     >
@@ -210,6 +247,7 @@ function focusElement(vnode: { el: unknown }) {
 
 <style scoped>
 .list {
+  width: 100%;
   max-width: 1024px;
   margin-inline: auto;
   display: flex;
@@ -242,31 +280,48 @@ function focusElement(vnode: { el: unknown }) {
 }
 
 .rows {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
   gap: var(--spacing-sm);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.row {
+.group {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
+}
+
+.group h2 {
+  margin: 0;
+}
+
+.row.manager {
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--spacing-sm);
+  align-items: end;
   padding: var(--spacing-md);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
 }
 
-.info {
+.meta {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
 .name {
+  grid-column: 1 / -1;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -275,10 +330,31 @@ function focusElement(vnode: { el: unknown }) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--spacing-sm);
 }
 
+.actions.confirm {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+}
+
+.icon {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
   min-height: var(--tap-target);
   padding: 0 var(--spacing-md);
   border: 0;
@@ -304,13 +380,5 @@ function focusElement(vnode: { el: unknown }) {
 
 .error {
   color: var(--color-danger);
-}
-
-@media (min-width: 40rem) {
-  .row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
 }
 </style>

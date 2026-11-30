@@ -25,6 +25,7 @@ const { data: members, error, refresh } = await useAsyncData(`members-${eventId}
     <template v-else>
       <MemberAddForm
         :event-id="eventId"
+        :start-open="members.length <= 1"
         @saved="refresh()"
       />
       <TeamList
@@ -41,7 +42,14 @@ const { data: members, error, refresh } = await useAsyncData(`members-${eventId}
   display: flex;
   flex-direction: column;
   gap: var(--spacing-lg);
-  padding: var(--spacing-md) 0;
+  padding-block: var(--spacing-md);
+  padding-inline: var(--spacing-sm);
+}
+
+@media (min-width: 64rem) {
+  .wide {
+    padding-inline: var(--spacing-lg);
+  }
 }
 
 .error {

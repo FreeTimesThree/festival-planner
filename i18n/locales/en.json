@@ -205,6 +205,10 @@
       "manager": "Manager",
       "helper": "Helper"
     },
+    "groups": {
+      "managers": "Managers ({count})",
+      "helpers": "Helpers ({count})"
+    },
     "filter": {
       "label": "Filter by address or name",
       "clear": "Clear filter",
@@ -212,6 +216,8 @@
       "empty": "Nobody matches the filter."
     },
     "remove": "Remove",
+    "helperShort": "Helper",
+    "managerShort": "Manager",
     "makeManager": "Make manager",
     "makeHelper": "Make helper",
     "release": "Release login",
@@ -232,7 +238,7 @@
       "notice": "Nobody is notified yet. Tell the people yourself: they sign in with the address you enter here.",
       "role": "Role",
       "addresses": "Email addresses",
-      "hint": "One or many, separated by line break, comma or semicolon. Entries like Name <address> work too; the name is not stored.",
+      "hint": "One or many, separated by line break, comma or semicolon. Entries like Name {'<'}address{'>'} work too; the name is not stored.",
       "valid": "{count} valid",
       "invalid": "{count} invalid",
       "counter": "{count} of {max}",

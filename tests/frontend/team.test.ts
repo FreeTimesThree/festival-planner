@@ -17,7 +17,7 @@ const member = (address: string, over: Partial<MemberDto> = {}): MemberDto => ({
 })
 const renderList = (members: MemberDto[]) =>
   mount(TeamList, { props: { eventId: 'e1', members }, global: { mocks: { $t: t } } })
-const renderForm = () => mount(MemberAddForm, { props: { eventId: 'e1' }, global: { mocks: { $t: t } } })
+const renderForm = (startOpen = true) => mount(MemberAddForm, { props: { eventId: 'e1', startOpen }, global: { mocks: { $t: t } } })
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -40,6 +40,32 @@ describe('team list', () => {
     expect(rows[1]!.find('[data-test="make-helper"]').exists()).toBe(true)
     expect(rows[2]!.find('[data-test="release"]').exists()).toBe(false)
     expect(rows[3]!.find('[data-test="release"]').exists()).toBe(true)
+  })
+
+  it('groups managers (owner included) and helpers, and hides a group that has no rows', async () => {
+    const wrapper = renderList([
+      member('owner@x.de', { isOwner: true, isManager: true }),
+      member('boss@x.de', { isManager: true }),
+      member('help@x.de'),
+    ])
+    const rowsOf = (group: string) => wrapper.findAll(`[data-test="group-${group}"] [data-test="member-address"]`).map(r => r.text())
+    expect(rowsOf('managers')).toEqual(['owner@x.de', 'boss@x.de'])
+    expect(rowsOf('helpers')).toEqual(['help@x.de'])
+    const group = wrapper.get('[data-test="group-managers"]')
+    expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).element.tagName).toBe('H2')
+    await wrapper.get('[data-test="filter"]').setValue('help')
+    expect(wrapper.find('[data-test="group-managers"]').exists()).toBe(false)
+    expect(rowsOf('helpers')).toEqual(['help@x.de'])
+  })
+
+  it('shows the empty-list text only when there are no members at all', async () => {
+    const empty = renderList([])
+    expect(empty.find('[data-test="no-members"]').exists()).toBe(true)
+    const filled = renderList([member('a@x.de')])
+    expect(filled.find('[data-test="no-members"]').exists()).toBe(false)
+    await filled.get('[data-test="filter"]').setValue('nobody')
+    expect(filled.find('[data-test="no-match"]').exists()).toBe(true)
+    expect(filled.find('[data-test="no-members"]').exists()).toBe(false)
   })
 
   it('shows the name only when entered', () => {
@@ -120,6 +146,12 @@ describe('team list', () => {
 })
 
 describe('member add form', () => {
+  it('starts open for an empty team and closed otherwise', async () => {
+    expect(renderForm(true).get('[data-test="add-details"]').attributes('open')).toBeDefined()
+    const closed = renderForm(false)
+    expect(closed.get('[data-test="add-details"]').attributes('open')).toBeUndefined()
+  })
+
   it('shows valid and invalid counts and blocks saving while entries are invalid', async () => {
     const wrapper = renderForm()
     expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeDefined()
@@ -144,7 +176,7 @@ describe('member add form', () => {
   it('saves the chosen role, shows the result per address and reports the list as saved', async () => {
     add.mockResolvedValue({ added: 1, promoted: 0, alreadyMember: 0, results: [{ address: 'a@x.de', personId: 'p', result: 'added' }] })
     const wrapper = renderForm()
-    await wrapper.get('[data-test="role"]').setValue('manager')
+    await wrapper.get('[data-test="role-manager"]').setValue(true)
     await wrapper.get('[data-test="addresses"]').setValue('A@x.de')
     await wrapper.get('form').trigger('submit')
     await flushPromises()

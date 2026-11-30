@@ -205,6 +205,10 @@
       "manager": "Manager:in",
       "helper": "Helfer:in"
     },
+    "groups": {
+      "managers": "Manager ({count})",
+      "helpers": "Helfer:innen ({count})"
+    },
     "filter": {
       "label": "Nach Adresse oder Name filtern",
       "clear": "Filter löschen",
@@ -212,6 +216,8 @@
       "empty": "Niemand passt zum Filter."
     },
     "remove": "Entfernen",
+    "helperShort": "Helfer:in",
+    "managerShort": "Manager",
     "makeManager": "Zum Manager machen",
     "makeHelper": "Zur Helferin machen",
     "release": "Anmeldung freigeben",
@@ -232,7 +238,7 @@
       "notice": "Es wird noch niemand benachrichtigt. Sag den Personen selbst Bescheid: Sie melden sich mit der hier eingetragenen Adresse an.",
       "role": "Rolle",
       "addresses": "E-Mail-Adressen",
-      "hint": "Eine oder viele, getrennt durch Zeilenumbruch, Komma oder Semikolon. Einträge wie Name <Adresse> funktionieren auch; der Name wird nicht gespeichert.",
+      "hint": "Eine oder viele, getrennt durch Zeilenumbruch, Komma oder Semikolon. Einträge wie Name {'<'}Adresse{'>'} funktionieren auch; der Name wird nicht gespeichert.",
       "valid": "{count} gültig",
       "invalid": "{count} ungültig",
       "counter": "{count} von {max}",
