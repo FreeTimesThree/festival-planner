@@ -90,6 +90,7 @@
     "shift_change_conflict": "The change affects existing sign-ups.",
     "shift_capacity_below_assignments": "The capacity cannot be lowered below the {count} current sign-ups.",
     "shift_has_assignments": "The shift already has {count} sign-ups and cannot be deleted.",
+    "invitation_not_allowed": "Invitations can only be sent while the event is running.",
     "owner_protected": "The owner of the event cannot be changed or removed.",
     "member_is_manager": "Withdraw the manager role first, then remove the person.",
     "too_many_members": "Too many addresses at once (at most 1000).",

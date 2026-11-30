@@ -5,7 +5,7 @@ import { normalizeAddress } from '#shared/schemas'
 import { filterMembers, isValidAddress, memberRoleLabelKey, parseMemberList, sortMembers } from '~/utils/member-list'
 
 const row = (address: string, over: Partial<MemberDto> = {}): MemberDto => ({
-  personId: address, name: null, address, isManager: false, isOwner: false, assignmentCount: 0, loginStatus: 'ok', ...over,
+  personId: address, name: null, address, isManager: false, isOwner: false, assignmentCount: 0, loginStatus: 'ok', invitationStatus: 'none', ...over,
 })
 
 describe('parseMemberList', () => {

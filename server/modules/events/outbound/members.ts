@@ -1,16 +1,19 @@
 // Membership queries of the events module. Every function receives the caller's transaction (or db).
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
-import { membership, person } from '../../../database/schema'
+import { eventInvitation, membership, person } from '../../../database/schema'
+import type { InvitationState } from '#shared/domain/invitation-state'
 import type { MemberFlags } from '../entities/members'
 
 export interface MemberRow extends MemberFlags {
   personId: string
   name: string | null
   address: string
+  /** State of the invitation of this person in the event; null when there is none (concept, owner). */
+  invitationState: InvitationState | null
 }
 
-/** Members of one event with their address and name; owner first, then managers, then helpers, by address. */
+/** Members of one event with their address, name and invitation state; owner first, then managers, then helpers, by address. */
 export async function selectMembers(tx: DbOrTx, eventId: string): Promise<MemberRow[]> {
   return tx.select({
     personId: membership.personId,
@@ -18,9 +21,11 @@ export async function selectMembers(tx: DbOrTx, eventId: string): Promise<Member
     address: person.email,
     isManager: membership.isManager,
     isOwner: membership.isOwner,
+    invitationState: eventInvitation.state,
   })
     .from(membership)
     .innerJoin(person, eq(person.id, membership.personId))
+    .leftJoin(eventInvitation, and(eq(eventInvitation.eventId, membership.eventId), eq(eventInvitation.personId, membership.personId)))
     .where(eq(membership.eventId, eventId))
     .orderBy(sql`${membership.isOwner} desc`, sql`${membership.isManager} desc`, sql`${person.email} collate "C"`, asc(person.id))
 }

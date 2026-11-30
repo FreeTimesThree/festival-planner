@@ -90,6 +90,7 @@
     "shift_change_conflict": "Die Änderung betrifft bestehende Anmeldungen.",
     "shift_capacity_below_assignments": "Die Kapazität kann nicht unter die {count} bestehenden Anmeldungen gesenkt werden.",
     "shift_has_assignments": "Die Schicht hat bereits {count} Anmeldungen und kann nicht gelöscht werden.",
+    "invitation_not_allowed": "Einladungen können nur versendet werden, solange das Event läuft.",
     "owner_protected": "Die Eigentümerin oder der Eigentümer des Events kann nicht geändert oder entfernt werden.",
     "member_is_manager": "Bitte zuerst die Manager-Rolle entziehen, dann die Person entfernen.",
     "too_many_members": "Zu viele Adressen auf einmal (höchstens 1000).",

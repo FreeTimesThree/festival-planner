@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import type { Router } from 'h3'
-import { assignment, assignmentLog, event, loginCode, membership, person } from '../../server/database/schema'
+import { assignment, assignmentLog, event, eventInvitation, loginCode, membership, person } from '../../server/database/schema'
 import { IDENTITY_LIMITS } from '#modules/identity'
 import { EVENT_STATUS, MAX_MEMBERS_PER_REQUEST } from '#shared/domain'
 import membersGet from '../../server/api/manager/events/[eventId]/members/index.get'
 import membersPost from '../../server/api/manager/events/[eventId]/members/index.post'
+import invitationPost from '../../server/api/manager/events/[eventId]/members/[personId]/invitation.post'
 import memberPatch from '../../server/api/manager/events/[eventId]/members/[personId]/index.patch'
 import memberDelete from '../../server/api/manager/events/[eventId]/members/[personId]/index.delete'
 import { createTestDb } from '../helpers/db'
@@ -22,6 +23,7 @@ function routes(router: Router) {
   router.post(base, membersPost)
   router.patch(`${base}/:personId`, memberPatch)
   router.delete(`${base}/:personId`, memberDelete)
+  router.post(`${base}/:personId/invitation`, invitationPost)
 }
 
 beforeAll(async () => {
@@ -220,5 +222,68 @@ describe('member routes: archived event', () => {
     }
     expect(await rows(w.ev.id)).toHaveLength(4)
     expect((await h.request('GET', members(w.ev.id), { cookie: w.ownerToken })).status).toBe(200)
+  })
+})
+
+describe('member routes: invitations', () => {
+  const invitation = (id: string, personId: string) => `${memberPath(id, personId)}/invitation`
+  const status = async (w: Awaited<ReturnType<typeof world>>, personId: string) => {
+    const res = await h.request('GET', members(w.ev.id), { cookie: w.managerToken })
+    return (res.body as { personId: string, invitationStatus: string }[]).find(m => m.personId === personId)!.invitationStatus
+  }
+
+  it('lists none, queued, sent and failed per member', async () => {
+    const w = await world()
+    const [a, b, c] = [await createMember(db, w.ev), await createMember(db, w.ev), await createMember(db, w.ev)]
+    await db.insert(eventInvitation).values([
+      { eventId: w.ev.id, personId: a.id, state: 'queued' },
+      { eventId: w.ev.id, personId: b.id, state: 'sent' },
+      { eventId: w.ev.id, personId: c.id, state: 'failed' },
+    ])
+    expect(await status(w, w.target.id)).toBe('none')
+    expect(await status(w, a.id)).toBe('queued')
+    expect(await status(w, b.id)).toBe('sent')
+    expect(await status(w, c.id)).toBe('failed')
+  })
+
+  it('resends as manager, answers the new status and limits to once a minute', async () => {
+    const w = await world()
+    const c = { cookie: w.managerToken, headers: WRITE }
+    const res = await h.request('POST', invitation(w.ev.id, w.target.id), c)
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ invitationStatus: 'queued' })
+    expect(await status(w, w.target.id)).toBe('queued')
+    const again = await h.request('POST', invitation(w.ev.id, w.target.id), c)
+    expect(again.status).toBe(429)
+    expect(again.body).toMatchObject({ code: 'too_many_requests' })
+    expect(Number(again.headers.get('retry-after'))).toBeGreaterThan(0)
+  })
+
+  it('gives the same 403 to other roles and to unknown or foreign people, 409 for the owner', async () => {
+    const w = await world()
+    const foreign = await createMember(db, w.otherEvent)
+    for (const cookie of [w.helperToken, w.otherManagerToken, w.outsiderToken]) {
+      const res = await h.request('POST', invitation(w.ev.id, w.target.id), { cookie, headers: WRITE })
+      expect([res.status, res.body]).toEqual([403, { code: 'forbidden' }])
+    }
+    for (const id of [foreign.id, unknownId(), 'not-a-uuid']) {
+      const res = await h.request('POST', invitation(w.ev.id, id), { cookie: w.managerToken, headers: WRITE })
+      expect([res.status, res.body]).toEqual([403, { code: 'forbidden' }])
+    }
+    const [owner] = await db.select().from(membership).where(and(eq(membership.eventId, w.ev.id), eq(membership.isOwner, true)))
+    const res = await h.request('POST', invitation(w.ev.id, owner!.personId), { cookie: w.managerToken, headers: WRITE })
+    expect([res.status, res.body]).toEqual([409, { code: 'owner_protected' }])
+    expect(await db.select().from(eventInvitation).where(eq(eventInvitation.eventId, w.ev.id))).toHaveLength(0)
+  })
+
+  it('refuses concept and archived events with 409 invitation_not_allowed', async () => {
+    for (const status of [EVENT_STATUS.CONCEPT, EVENT_STATUS.ARCHIVED]) {
+      const w = await world()
+      await db.update(event).set({ status }).where(eq(event.id, w.ev.id))
+      const res = await h.request('POST', invitation(w.ev.id, w.target.id), { cookie: w.ownerToken, headers: WRITE })
+      // archived events refuse writes in general, as the sibling routes do
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({ code: status === EVENT_STATUS.ARCHIVED ? 'event_archived' : 'invitation_not_allowed' })
+    }
   })
 })

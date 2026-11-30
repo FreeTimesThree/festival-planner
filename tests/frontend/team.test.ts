@@ -13,7 +13,7 @@ const releaseLogin = vi.fn()
 vi.stubGlobal('useMemberApi', () => ({ add, setRole, remove, releaseLogin }))
 
 const member = (address: string, over: Partial<MemberDto> = {}): MemberDto => ({
-  personId: `id-${address}`, name: null, address, isManager: false, isOwner: false, assignmentCount: 0, loginStatus: 'ok', ...over,
+  personId: `id-${address}`, name: null, address, isManager: false, isOwner: false, assignmentCount: 0, loginStatus: 'ok', invitationStatus: 'none', ...over,
 })
 const renderList = (members: MemberDto[]) =>
   mount(TeamList, { props: { eventId: 'e1', members }, global: { mocks: { $t: t } } })

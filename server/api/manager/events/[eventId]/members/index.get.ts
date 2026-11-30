@@ -1,4 +1,5 @@
-// Member list of the event with the login status of every row.
+// Member list of the event with the login status and invitation status of every row (the invitation
+// state comes with the member query, no query per row).
 // Decision (login status): included. Measured on the local database with 200 members: the whole list route
 // takes about 5 to 10 ms, of which the status is one extra query for the open codes (`getLoginStatuses`,
 // about 2 ms) plus in-memory limiter lookups. The per-person service (`getLoginStatus`) costs four queries
@@ -19,5 +20,6 @@ export default defineManagerHandler(async (ctx) => {
     isOwner: m.isOwner,
     assignmentCount: m.assignmentCount,
     loginStatus: statuses.get(m.address),
+    invitationStatus: m.invitationState ?? 'none',
   }))
 })

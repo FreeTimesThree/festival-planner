@@ -1,4 +1,4 @@
-import type { MemberAddResultDto, MemberDto, MemberRoleChangeDto } from './api-types'
+import type { MemberAddResultDto, MemberDto, MemberInvitationDto, MemberRoleChangeDto } from './api-types'
 import type { MemberRole } from '#shared/domain'
 
 /**
@@ -17,6 +17,9 @@ export function useMemberApi() {
     setRole: (eventId: string, personId: string, role: MemberRole) =>
       api.patch<MemberRoleChangeDto>(memberPath(eventId, personId), { role }),
     remove: (eventId: string, personId: string) => api.remove(memberPath(eventId, personId)),
+    /** Sends the invitation again (ongoing events only); resolves with the new status (`queued`). */
+    resendInvitation: (eventId: string, personId: string) =>
+      api.post<MemberInvitationDto>(`${memberPath(eventId, personId)}/invitation`),
     /** Releases a locked login of the member (204, no body). */
     releaseLogin: (eventId: string, personId: string) => api.post<unknown>(`${memberPath(eventId, personId)}/login-release`),
   }

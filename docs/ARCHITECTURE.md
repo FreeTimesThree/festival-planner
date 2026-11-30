@@ -42,7 +42,7 @@ Routes are thin; business logic lives in services; the path prefix decides who m
   - `owner/events/[eventId]/status`: `POST` (`concept` to `ongoing` and back).
   - `manager/events/[eventId]/stations`: `GET`, `POST`; `stations/[stationId]`: `PATCH`, `DELETE`.
   - `manager/events/[eventId]/shifts`: `GET`, `POST`; `shifts/[shiftId]`: `PATCH`, `DELETE`.
-  - `manager/events/[eventId]/members`: `GET` (rows with sign-up count and login status), `POST` (`{ addresses, role }`, per-address result `added`, `promoted` or `already_member`); `members/[personId]`: `PATCH` (role), `DELETE` (helper only; deletes the member's sign-ups and logs them); `members/[personId]/login-status`: `GET`; `.../login-release`: `POST`.
+  - `manager/events/[eventId]/members`: `GET` (rows with sign-up count, login status and invitation status `none|queued|sent|failed`), `POST` (`{ addresses, role }`, per-address result `added`, `promoted` or `already_member`); `members/[personId]`: `PATCH` (role), `DELETE` (helper only; deletes the member's sign-ups and logs them); `members/[personId]/login-status`: `GET`; `.../login-release`: `POST`; `.../invitation`: `POST` (sends the invitation again, only in `ongoing` events, at most once a minute per person; 409 `invitation_not_allowed`, 429 with `Retry-After`).
 - **Lock from shift start** applies only to the helper path; `manager/` can always change things. The server checks the shift start time, not the UI.
 
 ![Layer model of the application](./images/architecture_layers.svg)

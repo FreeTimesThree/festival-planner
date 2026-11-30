@@ -40,7 +40,7 @@ export interface AddMembersEntry {
   result: AddMemberResult
 }
 
-/** The members of the event with their sign-up count (two queries, independent of the member count). */
+/** The members of the event with their sign-up count and invitation state (two queries, independent of the member count). */
 export async function listMembers(deps: Deps, eventId: string): Promise<Member[]> {
   const [rows, counts] = await Promise.all([
     selectMembers(deps.db, eventId),

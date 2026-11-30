@@ -283,6 +283,7 @@ describe('listMembers', () => {
       isManager: false,
       isOwner: false,
       assignmentCount: 2,
+      invitationState: null,
     })
     expect(list.find(m => m.personId === manager.id)).toMatchObject({ isManager: true, isOwner: false, assignmentCount: 1, name: null })
     expect(list.find(m => m.personId === owner)).toMatchObject({ isManager: true, isOwner: true, assignmentCount: 0 })

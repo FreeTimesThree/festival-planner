@@ -5,6 +5,8 @@ import {
   EventNotFoundError,
   EventStartInPastError,
   InvalidAddressError,
+  InvitationNotAllowedError,
+  InvitationRateLimitedError,
   MemberIsManagerError,
   MemberNotFoundError,
   OwnerProtectedError,
@@ -60,6 +62,18 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   }
   if (err instanceof OwnerProtectedError || err instanceof MemberIsManagerError) {
     return { status: 409, headers: {}, body: { code: err.code } }
+  }
+  if (err instanceof InvitationNotAllowedError) {
+    return { status: 409, headers: {}, body: { code: err.code } }
+  }
+  // Own limit of the resend (per person), unrelated to the login limits: the exact wait is no secret here.
+  if (err instanceof InvitationRateLimitedError) {
+    const seconds = Math.max(1, Math.ceil((err.retryAt.getTime() - Date.now()) / 1000))
+    return {
+      status: 429,
+      headers: { 'Retry-After': String(seconds) },
+      body: { code: 'too_many_requests', retryAt: err.retryAt.toISOString() },
+    }
   }
   if (err instanceof TooManyMembersError) {
     return { status: 400, headers: {}, body: { code: err.code, count: err.count, max: err.max } }

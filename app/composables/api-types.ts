@@ -40,6 +40,9 @@ export interface StationDto {
 /** Login status of a member as the manager sees it (mirrors `LOGIN_STATUS` of the identity module). */
 export type MemberLoginStatus = 'ok' | 'code_locked' | 'rate_limited' | 'mail_capped'
 
+/** `none`: no invitation (concept event, owner, or added before invitations existed). */
+export type MemberInvitationStatus = 'none' | 'queued' | 'sent' | 'failed'
+
 /** One row of `GET /api/manager/events/:eventId/members`. */
 export interface MemberDto {
   personId: string
@@ -49,6 +52,12 @@ export interface MemberDto {
   isOwner: boolean
   assignmentCount: number
   loginStatus: MemberLoginStatus
+  invitationStatus: MemberInvitationStatus
+}
+
+/** Response of `POST .../members/:personId/invitation`. */
+export interface MemberInvitationDto {
+  invitationStatus: MemberInvitationStatus
 }
 
 /** Response of `POST .../members`. */
