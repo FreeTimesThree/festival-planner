@@ -7,7 +7,7 @@ import { LOCALE } from '#shared/domain/locale'
 import { objectValues } from '#shared/types'
 import {
   MAIL_PRIORITY, MAIL_STATUS, MAIL_TEMPLATE_KIND, MailConfigError, TemplateError,
-  buildLoginCodeMail, createMailer, parseMailConfig, readMailConfig, renderTemplate, resolveTemplate,
+  buildInvitationMail, buildLoginCodeMail, createMailer, parseMailConfig, readMailConfig, renderTemplate, resolveTemplate,
 } from '#modules/messaging'
 import { DEFAULT_TEMPLATES } from '#modules/messaging/entities/templates'
 import { createFileMailer } from '#modules/messaging/outbound/file'
@@ -74,6 +74,30 @@ describe('resolveTemplate with unknown locales', () => {
     for (const locale of ['fr', 'toString', '__proto__', 'constructor', '']) {
       expect(resolveTemplate(MAIL_TEMPLATE_KIND.LOGIN_CODE, locale as 'de')).toBe(fallback)
     }
+  })
+})
+
+describe('buildInvitationMail', () => {
+  const base = { to: 'a+b@example.org', eventName: 'Bike Fest', startDate: '10.07.2026', endDate: '12.07.2026', role: 'helper' as const, baseUrl: 'https://app.example.org/' }
+  it.each([
+    [LOCALE.DE, 'Einladung: Bike Fest', 'Helfer:in', 'Code'],
+    [LOCALE.EN, 'Invitation: Bike Fest', 'helper', 'code'],
+  ])('%s renders every placeholder, link without code', (locale, subject, role, codeWord) => {
+    const m = buildInvitationMail({ ...base, locale })
+    expect(m.to).toBe(base.to)
+    expect(m.subject).toBe(subject)
+    for (const part of ['Bike Fest', '10.07.2026', '12.07.2026', role, 'https://app.example.org/login#address=a%2Bb%40example.org', 'iPhone', codeWord]) {
+      expect(m.text).toContain(part)
+    }
+    expect(m.text).not.toContain('code=')
+    expect(m.text).not.toContain('{{')
+    expect(m.text).not.toContain('//login')
+  })
+  it('uses the manager wording for managers', () => {
+    expect(buildInvitationMail({ ...base, role: 'manager', locale: LOCALE.EN }).text).toContain('as manager')
+  })
+  it('a template with a missing placeholder throws TemplateError', () => {
+    expect(() => renderTemplate(DEFAULT_TEMPLATES[MAIL_TEMPLATE_KIND.INVITATION][LOCALE.DE], { eventName: 'x' })).toThrow(TemplateError)
   })
 })
 

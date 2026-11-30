@@ -1,7 +1,7 @@
 // Public entry point of the messaging module: other modules import only from here.
 export {
   MAIL_PRIORITY, MAIL_STATUS, MAIL_SENDER, MAIL_FAILURE_REASON, MAIL_TEMPLATE_KIND, TemplateError, MailConfigError,
-  renderTemplate, resolveTemplate, buildLoginCodeMail,
+  renderTemplate, resolveTemplate, buildLoginCodeMail, buildInvitationMail,
 } from './entities'
 export type {
   MailPriority, MailStatus, MailMessage, MailResult, Mailer, MailSendOptions, MailSender, MailFailureReason, MailBudget, MailTemplate, MailTemplateKind,

@@ -4,6 +4,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { assignment, membership, person } from '../../../server/database/schema'
 import { createTestDb } from '../../helpers/db'
+import { eventDeps } from '../../helpers/event-deps'
 import { createEvent, createMember, createShift, createStation } from '../../helpers/factories'
 import { MEMBER_ROLE } from '#shared/domain'
 import { NotMemberError, signUp } from '#modules/assignments'
@@ -19,7 +20,7 @@ beforeAll(async () => {
 })
 afterAll(() => db.$client.end())
 
-const deps = () => ({ db })
+const deps = () => eventDeps(db)
 const clock = () => new Date('2026-07-01T08:00:00Z')
 
 const membershipOf = (eventId: string, personId: string) =>

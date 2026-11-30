@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { and, eq, inArray } from 'drizzle-orm'
 import { assignment, assignmentLog, membership, person } from '../../../server/database/schema'
 import { createTestDb } from '../../helpers/db'
+import { eventDeps } from '../../helpers/event-deps'
 import { createAssignment, createEvent, createMember, createMembership, createShift, createStation } from '../../helpers/factories'
 import { ASSIGNMENT_ACTION, EVENT_STATUS, MAX_MEMBERS_PER_REQUEST, MEMBER_ROLE } from '#shared/domain'
 import { signUp } from '#modules/assignments'
@@ -26,7 +27,7 @@ beforeAll(() => {
 })
 afterAll(() => db.$client.end())
 
-const deps = () => ({ db })
+const deps = () => eventDeps(db)
 const utc = (hhmm: string) => new Date(`2026-07-10T${hhmm}:00Z`)
 
 /** Unique addresses for one test: `tag-1@...`, `tag-2@...` */

@@ -9,8 +9,11 @@ import { parseOrThrow } from '#shared/errors'
 import { eventInputSchema, eventStatusInputSchema } from '#shared/schemas'
 import { assertEventWritable, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError, isStartInPast, loadEventForUpdate } from './event'
 import type { Event } from './event'
+import { queueInvitations } from './service/invitations'
+import type { InvitationDeps } from './service/invitations'
 
 interface Deps { db: Database }
+
 type DateInput = Date | string
 
 export type EventForMember = Event & { isManager: boolean, isOwner: boolean }
@@ -83,9 +86,12 @@ export async function updateEvent(
   })
 }
 
-/** `concept` to `ongoing` any time; back to `concept` only while the event has no assignments. Archiving is separate. */
+/**
+ * `concept` to `ongoing` any time; back to `concept` only while the event has no assignments. Archiving is separate.
+ * Opening queues the invitations of all members who have none yet (the owner never gets one), in the same transaction.
+ */
 export async function setEventStatus(
-  deps: Deps,
+  deps: InvitationDeps,
   input: { eventId: string, status: string },
 ): Promise<Event> {
   const status: EventStatus = parseOrThrow(eventStatusInputSchema, input.status)
@@ -103,6 +109,7 @@ export async function setEventStatus(
       }
     }
     const [row] = await tx.update(event).set({ status }).where(eq(event.id, current.id)).returning()
+    await queueInvitations(tx, deps, row!)
     return row!
   })
 }

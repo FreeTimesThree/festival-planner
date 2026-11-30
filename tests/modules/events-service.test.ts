@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { event, membership, ownerAllowlist, station } from '../../server/database/schema'
 import { createTestDb } from '../helpers/db'
+import { eventDeps } from '../helpers/event-deps'
 import {
   createAssignment,
   createEvent as insertEvent,
@@ -32,7 +33,7 @@ beforeAll(() => {
 })
 afterAll(() => db.$client.end())
 
-const deps = () => ({ db })
+const deps = () => eventDeps(db)
 
 const START = '2026-07-09T22:00:00Z'
 const END = '2026-07-13T22:00:00Z'

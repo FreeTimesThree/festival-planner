@@ -2,24 +2,25 @@
 // Every write locks the event row first (as the other event writes), so member changes of one event run one
 // after the other; then `assertEventWritable` (archived events refuse). Callers (routes) check that the actor
 // is a manager of the event; errors carry no address or name.
-import type { Database } from '../../../database'
 import { countAssignmentsByPerson, removeAllForPerson } from '#modules/assignments'
+import type { Database } from '../../../database'
 import { ensurePeople } from '#modules/identity'
 import type { AddMemberResult, MemberRole } from '#shared/domain'
 import { ADD_MEMBER_RESULT } from '#shared/domain'
 import { assertEventWritable, loadEventForUpdate } from '../event'
+import { queueInvitations } from './invitations'
+import type { InvitationDeps } from './invitations'
+import { requireMember } from './require-member'
 import {
   applyAdd,
   applyRoleChange,
   assertRemovable,
-  MemberNotFoundError,
   normalizeAddressList,
   type MemberFlags,
 } from '../entities/members'
 import {
   deleteMembership,
   insertMemberships,
-  selectMember,
   selectMemberFlags,
   selectMembers,
   updateManagerFlag,
@@ -27,8 +28,6 @@ import {
 } from '../outbound/members'
 
 interface Deps { db: Database }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface Member extends MemberRow {
   /** Number of sign-ups of the member in this event. */
@@ -54,15 +53,17 @@ export async function listMembers(deps: Deps, eventId: string): Promise<Member[]
  * Adds the addresses with the given role, in one transaction. The raw entries are normalised and
  * de-duplicated; one invalid entry (`InvalidAddressError`) or more than `MAX_MEMBERS_PER_REQUEST` distinct
  * addresses (`TooManyMembersError`) refuse the whole call before anything is written. Missing person rows are
- * created. Never creates assignments. Returns one entry per distinct address, in input order.
+ * created. Never creates assignments. In an `ongoing` event every newly added non-owner without an invitation
+ * gets one queued in the same transaction (see `queueInvitations`); promotions and known people queue nothing. Returns one entry per distinct address, in input order.
  */
 export async function addMembers(
-  deps: Deps,
+  deps: InvitationDeps,
   input: { eventId: string, addresses: readonly string[], role: MemberRole },
 ): Promise<AddMembersEntry[]> {
   const addresses = normalizeAddressList(input.addresses)
   return deps.db.transaction(async (tx) => {
-    assertEventWritable(await loadEventForUpdate(tx, input.eventId))
+    const event = await loadEventForUpdate(tx, input.eventId)
+    assertEventWritable(event)
     if (addresses.length === 0) {
       return []
     }
@@ -93,6 +94,7 @@ export async function addMembers(
     }
     await insertMemberships(tx, input.eventId, inserts)
     await updateManagerFlag(tx, input.eventId, promotions, true)
+    await queueInvitations(tx, deps, event, inserts.map(i => i.personId))
     return entries
   })
 }
@@ -127,16 +129,4 @@ export async function removeMember(
     await deleteMembership(tx, input.eventId, input.personId)
     return { removedAssignments }
   })
-}
-
-/** Unknown, malformed or foreign person id: the same `MemberNotFoundError`. */
-async function requireMember(tx: Parameters<typeof selectMember>[0], eventId: string, personId: string): Promise<MemberFlags> {
-  if (!UUID.test(personId)) {
-    throw new MemberNotFoundError()
-  }
-  const current = await selectMember(tx, eventId, personId)
-  if (!current) {
-    throw new MemberNotFoundError()
-  }
-  return current
 }
