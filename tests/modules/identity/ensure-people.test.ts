@@ -9,6 +9,7 @@ import { MAIL_STATUS } from '#modules/messaging'
 import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
 import { createRecordingSignals } from '../../helpers/signals'
+import { noLoginMailCap } from '../../helpers/login-mails'
 
 const db = createTestDb(6)
 afterAll(() => db.$client.end())
@@ -72,6 +73,7 @@ describe('ensurePeople', () => {
       clock: () => new Date('2026-06-01T12:00:00Z'),
       mailer: { send: async () => ({ status: MAIL_STATUS.SENT }) },
       limiter: createRateLimiter(() => new Date('2026-06-01T12:00:00Z')),
+      loginMails: noLoginMailCap,
       signals: createRecordingSignals(),
       secret: 'test-secret',
       limits: { ...IDENTITY_LIMITS },

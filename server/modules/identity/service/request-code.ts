@@ -1,7 +1,7 @@
 import { DEFAULT_LOCALE, isLocale, type Locale } from '#shared/domain/locale'
 import { normalizeAddress } from '#shared/schemas/address'
 import { ValidationError } from '#shared/errors'
-import { buildLoginCodeMail, MAIL_PRIORITY, MAIL_STATUS, type MailMessage } from '#modules/messaging'
+import { buildLoginCodeMail, MAIL_PRIORITY, MAIL_SENDER, MAIL_STATUS, type MailMessage } from '#modules/messaging'
 import { HOUR_MS } from '../config'
 import { ABUSE_SIGNAL, codeFromBytes, formatCode, hashCode, ipLimiterKey, TooManyRequestsError } from '../entities'
 import { findKnownAddress, hasOpenCodeCreatedSince, insertLoginCode, invalidateOpenCodes, lockAddress } from '../outbound'
@@ -39,13 +39,22 @@ function enforceLimits(deps: IdentityDeps, address: string, source: string | nul
 const pendingMail = new Set<Promise<void>>()
 
 /**
+ * Global hourly cap over all addresses: mails logged in the last hour (all processes) plus those
+ * scheduled in this process and not yet settled, which the log may not show yet.
+ */
+async function globalCapReached(deps: IdentityDeps, now: Date): Promise<boolean> {
+  const logged = await deps.loginMails.countSince(new Date(now.getTime() - HOUR_MS))
+  return logged + pendingMail.size >= deps.loginMails.perHour
+}
+
+/**
  * Sends the mail without making the caller wait for SMTP. The promise never rejects: errors are
  * logged with a fixed text (neither address nor message, both could contain the address).
  */
 function scheduleMail(deps: IdentityDeps, mail: MailMessage, source: string | null): void {
   const task: Promise<void> = (async () => {
     try {
-      const result = await deps.mailer.send(mail, { priority: MAIL_PRIORITY.IMMEDIATE })
+      const result = await deps.mailer.send(mail, { priority: MAIL_PRIORITY.IMMEDIATE, sender: MAIL_SENDER.CODES })
       if (result.status === MAIL_STATUS.FAILED) {
         deps.signals.record(ABUSE_SIGNAL.REQUEST_ERROR, source)
         console.warn('login code mail failed')
@@ -95,6 +104,11 @@ async function issueCode(deps: IdentityDeps, address: string, requestLocale: unk
     // The clock is read after the lock wait so "fresh" and the expiry refer to the real creation time.
     const now = deps.clock()
     if (await hasOpenCodeCreatedSince(tx, address, now, new Date(now.getTime() - deps.limits.freshCodeWindowMs))) {
+      return null
+    }
+    // Before the per-address check so a refused request does not burn the address budget. A manager release does not reset it.
+    if (await globalCapReached(deps, now)) {
+      capReached = true
       return null
     }
     const cap = deps.limiter.check(`mail:${address}`, { max: deps.limits.mailsPerAddressPerHour, windowMs: HOUR_MS })

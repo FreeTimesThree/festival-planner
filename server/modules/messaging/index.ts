@@ -10,7 +10,7 @@ export { loadMailConfig, parseMailConfig, readMailConfig } from './service/confi
 export type { MailConfig } from './service/config'
 export { createMailer } from './service/create-mailer'
 export {
-  createMailRouter, createMailRouterFromConfig, createProviderMailer, purgeMailSend, MAIL_SEND_RETENTION_MS,
+  createMailRouter, createMailRouterFromConfig, createProviderMailer, purgeMailSend, countLoginMailsSince, MAIL_SEND_RETENTION_MS,
 } from './service/router'
 export type { MailRouter, MailRouterDeps, RouterProvider } from './service/router'
 export { MAIL_OUTBOX_KIND, senderForKind, nextStepAfterFailure } from './entities'

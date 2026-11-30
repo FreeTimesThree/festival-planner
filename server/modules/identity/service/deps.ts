@@ -11,6 +11,8 @@ export interface IdentityDeps {
   clock: () => Date
   mailer: Mailer
   limiter: RateLimiter
+  /** Global cap of login-code mails per hour over all addresses; `countSince` counts those already attempted (all processes). */
+  loginMails: { perHour: number, countSince: (since: Date) => Promise<number> }
   /** Aggregated in-memory abuse counters (fixed warning lines, no identifiers). */
   signals: AbuseSignals
   /** HMAC secret for code hashes. Session tokens are plain SHA-256 (they carry 256 bits of randomness). */

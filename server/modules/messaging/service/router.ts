@@ -8,7 +8,7 @@ import {
 import { createConsoleMailer } from '../outbound/console'
 import { createFileMailer } from '../outbound/file'
 import {
-  attemptAtOffset, countAttemptsSince, deleteAttemptsBefore, insertAttempt, lockProvider, setAttemptOutcome,
+  attemptAtOffset, countAttemptsByPriority, countAttemptsSince, deleteAttemptsBefore, insertAttempt, lockProvider, setAttemptOutcome,
 } from '../outbound/mail-send'
 import { createSmtpMailer, type SmtpTransport } from '../outbound/smtp'
 import { PURGE_CHUNK_SIZE, deleteInChunks } from './purge'
@@ -188,4 +188,12 @@ export function createMailRouterFromConfig(
 export async function purgeMailSend(db: DbOrTx, now: Date, chunkSize = PURGE_CHUNK_SIZE): Promise<number> {
   const before = new Date(now.getTime() - MAIL_SEND_RETENTION_MS)
   return deleteInChunks(limit => deleteAttemptsBefore(db, before, limit), chunkSize)
+}
+
+/**
+ * Login-code mails (priority `immediate`) attempted after `since`, over all providers and processes.
+ * Identity uses it for the global hourly cap; it reads the budget log, so no table access leaks out.
+ */
+export function countLoginMailsSince(db: Database, since: Date): Promise<number> {
+  return countAttemptsByPriority(db, MAIL_PRIORITY.IMMEDIATE, since)
 }

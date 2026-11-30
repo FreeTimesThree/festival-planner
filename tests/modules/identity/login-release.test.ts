@@ -12,6 +12,7 @@ import { createRateLimiter } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
 import { createEvent, createMember, createPerson } from '../../helpers/factories'
 import { createRecordingSignals } from '../../helpers/signals'
+import { noLoginMailCap } from '../../helpers/login-mails'
 
 const db = createTestDb()
 afterAll(() => db.$client.end())
@@ -34,6 +35,7 @@ function setup(limits: Partial<IdentityDeps['limits']> = {}) {
     clock: () => now,
     mailer,
     limiter: createRateLimiter(() => now),
+    loginMails: noLoginMailCap,
     signals,
     secret: 'test-secret',
     limits: { ...IDENTITY_LIMITS, ...limits },

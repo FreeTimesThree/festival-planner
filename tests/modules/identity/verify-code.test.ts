@@ -9,6 +9,7 @@ import { createRateLimiter, hashCode, hashToken, normalizeCode } from '#modules/
 import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
 import { createRecordingSignals } from '../../helpers/signals'
+import { noLoginMailCap } from '../../helpers/login-mails'
 
 const db = createTestDb()
 afterAll(() => db.$client.end())
@@ -35,6 +36,7 @@ function setup(over: Partial<IdentityDeps> = {}) {
     clock: () => now,
     mailer,
     limiter: createRateLimiter(() => now),
+    loginMails: noLoginMailCap,
     signals: createRecordingSignals(),
     secret: SECRET,
     limits: { ...IDENTITY_LIMITS },

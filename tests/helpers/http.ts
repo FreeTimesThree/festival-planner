@@ -8,6 +8,7 @@ import { session } from '../../server/database/schema'
 import sessionMiddleware from '../../server/middleware/session'
 import { setAppRuntimeForTests, type AppRuntime } from '../../server/utils/app-deps'
 import { createRecordingSignals } from './signals'
+import { noLoginMailCap } from './login-mails'
 
 export interface TestClock { now: Date }
 
@@ -56,6 +57,7 @@ export async function createHttpHarness(options: HarnessOptions) {
     clock: () => clock.now,
     mailer,
     limiter: createRateLimiter(() => clock.now),
+    loginMails: noLoginMailCap,
     signals: createRecordingSignals(),
     secret: 'test-secret-test-secret-test-secret-0',
     limits: { ...IDENTITY_LIMITS, ...options.limits },

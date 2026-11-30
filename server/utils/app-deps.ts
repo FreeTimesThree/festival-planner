@@ -3,7 +3,7 @@ import {
   ABUSE_THRESHOLDS, createAbuseSignals, createRateLimiter, formatSignalsSummary, IDENTITY_LIMITS, purgeExpired, realSleep,
   type AbuseSignals, type IdentityDeps,
 } from '#modules/identity'
-import { createMailer } from '#modules/messaging'
+import { countLoginMailsSince, createMailRouterFromConfig } from '#modules/messaging'
 import type pg from 'pg'
 import { createDb } from '../database'
 import { createPool } from '../database/client'
@@ -82,10 +82,12 @@ export function startPoolStats(
 export function buildAppRuntime(env: Record<string, string | undefined>, pool: pg.Pool = createPool(env)): AppRuntime {
   const config = readAuthConfig(env)
   const clock = () => new Date()
+  const db = createDb(pool)
   const deps: IdentityDeps = {
-    db: createDb(pool),
+    db,
     clock,
-    mailer: createMailer(config.mail),
+    mailer: createMailRouterFromConfig(config.mail, db, { clock }),
+    loginMails: { perHour: config.mail.loginCodesPerHour, countSince: since => countLoginMailsSince(db, since) },
     limiter: createRateLimiter(clock),
     signals: createAbuseSignals({ now: clock, log: line => console.warn(line), thresholds: ABUSE_THRESHOLDS }),
     secret: config.secret,

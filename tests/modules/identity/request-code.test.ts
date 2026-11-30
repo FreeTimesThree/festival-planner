@@ -4,13 +4,14 @@ import { eq } from 'drizzle-orm'
 import { loginCode, ownerAllowlist, person, platformAdmin } from '../../../server/database/schema'
 import { ValidationError } from '#shared/errors'
 import { LOCALE } from '#shared/domain/locale'
-import { MAIL_PRIORITY, MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
+import { MAIL_PRIORITY, MAIL_SENDER, MAIL_STATUS, type MailMessage, type Mailer } from '#modules/messaging'
 import { ABUSE_SIGNAL, requestCode, settlePendingMail, TooManyRequestsError, verifyCode, VERIFY_FAILURE, type IdentityDeps } from '#modules/identity'
 import { IDENTITY_LIMITS } from '#modules/identity/config'
 import { createRateLimiter, hashCode, ipLimiterKey, normalizeCode } from '#modules/identity/entities'
 import { createTestDb } from '../../helpers/db'
 import { createPerson } from '../../helpers/factories'
 import { createRecordingSignals } from '../../helpers/signals'
+import { noLoginMailCap } from '../../helpers/login-mails'
 
 const db = createTestDb()
 afterAll(() => db.$client.end())
@@ -19,14 +20,15 @@ afterEach(() => vi.restoreAllMocks())
 const SECRET = 'test-secret'
 const T0 = new Date('2026-06-01T12:00:00Z')
 const MIN = 60_000
+const HOUR = 60 * MIN
 const addr = () => `${randomUUID()}@example.test`
 
 function setup(over: Partial<IdentityDeps> = {}, status: 'sent' | 'failed' = 'sent') {
   let now = T0
-  const sent: { message: MailMessage, priority: string }[] = []
+  const sent: { message: MailMessage, priority: string, sender?: string, at: Date }[] = []
   const mailer: Mailer = {
-    async send(message, { priority }) {
-      sent.push({ message, priority })
+    async send(message, { priority, sender }) {
+      sent.push({ message, priority, sender, at: now })
       return { status: status === 'sent' ? MAIL_STATUS.SENT : MAIL_STATUS.FAILED, reason: 'smtp down' }
     },
   }
@@ -36,6 +38,7 @@ function setup(over: Partial<IdentityDeps> = {}, status: 'sent' | 'failed' = 'se
     clock: () => now,
     mailer,
     limiter: createRateLimiter(() => now),
+    loginMails: noLoginMailCap,
     signals: createRecordingSignals(),
     secret: SECRET,
     limits: { ...IDENTITY_LIMITS },
@@ -676,5 +679,91 @@ describe('requestCode: abuse signals', () => {
     expect(await requestCode(setup({ signals, mailer }).deps, { ip: '203.0.113.7', address })).toEqual({ accepted: true })
     await settlePendingMail()
     expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.REQUEST_ERROR, source: '203.0.113.7' }])
+  })
+})
+
+describe('requestCode: global login mail cap', () => {
+  /** A fake of the router log: counts the mails the fake mailer has taken after `since`. */
+  function capped(perHour: number) {
+    const ctx = setup()
+    ctx.deps.loginMails = {
+      perHour,
+      countSince: async since => ctx.sent.filter(s => s.at > since && s.priority === MAIL_PRIORITY.IMMEDIATE).length,
+    }
+    return ctx
+  }
+  const mailsFor = (sent: { message: MailMessage }[], address: string) => sent.filter(s => s.message.to === address)
+
+  it('sends login codes as immediate mails from the codes sender', async () => {
+    const address = addr()
+    await createPerson(db, { email: address })
+    const { deps, sent } = capped(10)
+    await requestCode(deps, { ip: null, address })
+    await settlePendingMail()
+    expect(sent.map(s => [s.priority, s.sender])).toEqual([[MAIL_PRIORITY.IMMEDIATE, MAIL_SENDER.CODES]])
+  })
+
+  it('gives the neutral answer and no mail at the cap, and frees up after the hour', async () => {
+    const [a, b, c] = [addr(), addr(), addr()]
+    for (const address of [a, b, c]) {
+      await createPerson(db, { email: address })
+    }
+    const { deps, sent, advance } = capped(2)
+    for (const address of [a, b]) {
+      await requestCode(deps, { ip: null, address })
+      await settlePendingMail()
+    }
+    expect(sent).toHaveLength(2)
+    expect(await requestCode(deps, { ip: null, address: c })).toEqual({ accepted: true })
+    await settlePendingMail()
+    expect(sent).toHaveLength(2)
+    expect(await rows(c)).toHaveLength(0)
+    expect((deps.signals as ReturnType<typeof createRecordingSignals>).signals()).toContain(ABUSE_SIGNAL.MAIL_CAP_REACHED)
+    advance(HOUR + MIN)
+    await requestCode(deps, { ip: null, address: c })
+    await settlePendingMail()
+    expect(mailsFor(sent, c)).toHaveLength(1)
+  })
+
+  it('bombing three addresses cannot exceed the cap and a fourth address still gets a code under it', async () => {
+    const bombed = [addr(), addr(), addr()]
+    const fourth = addr()
+    for (const address of [...bombed, fourth]) {
+      await createPerson(db, { email: address })
+    }
+    // Each address may take 3 mails per hour: 9 mails at most from the bombed ones, cap 10.
+    const { deps, sent, advance } = capped(10)
+    for (let round = 0; round < 5; round++) {
+      for (const address of bombed) {
+        await requestCode(deps, { ip: null, address })
+        await settlePendingMail()
+      }
+      advance(3 * MIN)
+    }
+    expect(sent).toHaveLength(9)
+    // 9 of 10 used: the fourth address still gets its code, then the cap holds for everybody else.
+    await requestCode(deps, { ip: null, address: fourth })
+    await settlePendingMail()
+    expect(mailsFor(sent, fourth)).toHaveLength(1)
+    expect(sent).toHaveLength(10)
+    await requestCode(deps, { ip: null, address: addr() })
+    advance(HOUR)
+  })
+
+  it('never takes more than the cap when bombing exceeds it', async () => {
+    const bombed = [addr(), addr(), addr()]
+    for (const address of bombed) {
+      await createPerson(db, { email: address })
+    }
+    const { deps, sent } = capped(5)
+    for (let round = 0; round < 3; round++) {
+      for (const address of bombed) {
+        await requestCode(deps, { ip: null, address })
+        await settlePendingMail()
+        deps.limiter.resetPrefix('pause:')
+      }
+      deps.limiter.resetPrefix('pause:')
+    }
+    expect(sent.length).toBeLessThanOrEqual(5)
   })
 })

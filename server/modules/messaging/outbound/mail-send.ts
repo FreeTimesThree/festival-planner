@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../../database'
 import { mailSend } from '../../../database/schema'
 import type { MailSendOutcome } from '#shared/domain/mail-send-outcome'
@@ -54,4 +54,11 @@ export async function deleteAttemptsBefore(db: DbOrTx, before: Date, limit: numb
   const old = db.select({ id: mailSend.id }).from(mailSend).where(lt(mailSend.attemptedAt, before)).limit(limit)
   const result = await db.delete(mailSend).where(inArray(mailSend.id, old))
   return result.rowCount ?? 0
+}
+
+/** Attempts of one priority over all providers after `since` (`attempted_at > since`). */
+export async function countAttemptsByPriority(db: DbOrTx, priority: MailPriority, since: Date): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(mailSend)
+    .where(and(eq(mailSend.priority, priority), gt(mailSend.attemptedAt, since)))
+  return Number(row?.n ?? 0)
 }
