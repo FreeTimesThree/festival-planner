@@ -9,7 +9,11 @@ const body = z
 
 export default defineSessionHandler({ body }, async (ctx) => {
   const personId = ctx.auth.person.id
-  if (ctx.body.name !== undefined) await setName(ctx.deps, { personId, name: ctx.body.name })
-  if (ctx.body.locale !== undefined) await setLocale(ctx.deps, { personId, locale: ctx.body.locale })
+  if (ctx.body.name !== undefined) {
+    await setName(ctx.deps, { personId, name: ctx.body.name })
+  }
+  if (ctx.body.locale !== undefined) {
+    await setLocale(ctx.deps, { personId, locale: ctx.body.locale })
+  }
   return getProfile(ctx.deps, personId)
 })

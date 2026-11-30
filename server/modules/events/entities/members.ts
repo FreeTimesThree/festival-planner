@@ -65,11 +65,19 @@ export function normalizeAddressList(raw: readonly string[]): string[] {
   const seen = new Set<string>()
   raw.forEach((entry, index) => {
     const address = normalizeAddress(entry)
-    if (address === null) invalid.push(index)
-    else seen.add(address)
+    if (address === null) {
+      invalid.push(index)
+    }
+    else {
+      seen.add(address)
+    }
   })
-  if (invalid.length > 0) throw new InvalidAddressError(invalid)
-  if (seen.size > MAX_MEMBERS_PER_REQUEST) throw new TooManyMembersError(seen.size)
+  if (invalid.length > 0) {
+    throw new InvalidAddressError(invalid)
+  }
+  if (seen.size > MAX_MEMBERS_PER_REQUEST) {
+    throw new TooManyMembersError(seen.size)
+  }
   return [...seen]
 }
 
@@ -89,12 +97,18 @@ export function applyAdd(current: MemberFlags | null, role: MemberRole): { resul
 
 /** Helper to manager or back; the owner cannot be changed. */
 export function applyRoleChange(current: MemberFlags, role: MemberRole): MemberFlags {
-  if (current.isOwner) throw new OwnerProtectedError()
+  if (current.isOwner) {
+    throw new OwnerProtectedError()
+  }
   return { isManager: role === MEMBER_ROLE.MANAGER, isOwner: false }
 }
 
 /** Only a helper's membership can end: the owner never, a manager only after the role was withdrawn. */
 export function assertRemovable(current: MemberFlags): void {
-  if (current.isOwner) throw new OwnerProtectedError()
-  if (current.isManager) throw new MemberIsManagerError()
+  if (current.isOwner) {
+    throw new OwnerProtectedError()
+  }
+  if (current.isManager) {
+    throw new MemberIsManagerError()
+  }
 }

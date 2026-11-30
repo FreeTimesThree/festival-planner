@@ -15,9 +15,13 @@ export function sessionState(
   now: Date,
   limits: { sessionTtlMs: number, sessionMaxAgeMs: number, sessionTouchIntervalMs: number },
 ): SessionState {
-  if (now.getTime() - session.createdAt.getTime() >= limits.sessionMaxAgeMs) return 'expired'
+  if (now.getTime() - session.createdAt.getTime() >= limits.sessionMaxAgeMs) {
+    return 'expired'
+  }
   const idle = now.getTime() - session.lastActiveAt.getTime()
-  if (idle >= limits.sessionTtlMs) return 'expired'
+  if (idle >= limits.sessionTtlMs) {
+    return 'expired'
+  }
   return { touch: idle >= limits.sessionTouchIntervalMs }
 }
 

@@ -7,7 +7,11 @@ export const MANAGER_HOME = '/manager'
  * Signed in: the login page and the start page lead to the manager area.
  */
 export function guardRoute(route: { path: string, isPublic: boolean }, signedIn: boolean): string | null {
-  if (!signedIn) return route.isPublic ? null : LOGIN_PATH
-  if (route.path === LOGIN_PATH || route.path === '/') return MANAGER_HOME
+  if (!signedIn) {
+    return route.isPublic ? null : LOGIN_PATH
+  }
+  if (route.path === LOGIN_PATH || route.path === '/') {
+    return MANAGER_HOME
+  }
   return null
 }

@@ -19,7 +19,9 @@ export function findHtmlUrls(html) {
   let i = 0
   while (i < length) {
     const lt = html.indexOf('<', i)
-    if (lt === -1) break
+    if (lt === -1) {
+      break
+    }
     if (html.startsWith('<!--', lt)) {
       const end = html.indexOf('-->', lt + 4)
       i = end === -1 ? length : end + 3
@@ -34,17 +36,27 @@ export function findHtmlUrls(html) {
     let p = lt + nameMatch[0].length
     // attributes
     while (p < length) {
-      while (p < length && /[\s/]/.test(html[p])) p++
-      if (p >= length || html[p] === '>') break
+      while (p < length && /[\s/]/.test(html[p])) {
+        p++
+      }
+      if (p >= length || html[p] === '>') {
+        break
+      }
       let nameEnd = p
-      while (nameEnd < length && !/[\s=/>]/.test(html[nameEnd])) nameEnd++
+      while (nameEnd < length && !/[\s=/>]/.test(html[nameEnd])) {
+        nameEnd++
+      }
       const attr = html.slice(p, nameEnd).toLowerCase()
       p = nameEnd
-      while (p < length && /\s/.test(html[p])) p++
+      while (p < length && /\s/.test(html[p])) {
+        p++
+      }
       let value = ''
       if (html[p] === '=') {
         p++
-        while (p < length && /\s/.test(html[p])) p++
+        while (p < length && /\s/.test(html[p])) {
+          p++
+        }
         const quote = html[p]
         if (quote === '"' || quote === '\'') {
           const end = html.indexOf(quote, p + 1)
@@ -54,12 +66,16 @@ export function findHtmlUrls(html) {
         }
         else {
           let end = p
-          while (end < length && !/[\s>]/.test(html[end])) end++
+          while (end < length && !/[\s>]/.test(html[end])) {
+            end++
+          }
           value = html.slice(p, end)
           p = end
         }
       }
-      if (!(tag === 'a' && attr === 'href')) urls.push(...findUrls(value))
+      if (!(tag === 'a' && attr === 'href')) {
+        urls.push(...findUrls(value))
+      }
     }
     i = p + 1
     if (tag === 'style' || tag === 'script') {
@@ -76,8 +92,12 @@ function walk(dir) {
   const files = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
-    if (entry.isDirectory()) files.push(...walk(full))
-    else if (entry.isFile()) files.push(full)
+    if (entry.isDirectory()) {
+      files.push(...walk(full))
+    }
+    else if (entry.isFile()) {
+      files.push(full)
+    }
   }
   return files
 }
@@ -97,12 +117,16 @@ export function checkExternalUrls(dir, allowlist) {
   const findings = []
   for (const file of walk(dir)) {
     const ext = extname(file).toLowerCase()
-    if (!TEXT_EXTENSIONS.has(ext)) continue
+    if (!TEXT_EXTENSIONS.has(ext)) {
+      continue
+    }
     const text = readFileSync(file, 'utf8')
     const urls = ext === '.html' ? findHtmlUrls(text) : findUrls(text)
     for (const url of urls) {
       const host = hostOf(url)
-      if (host !== null && allowed.has(host)) continue
+      if (host !== null && allowed.has(host)) {
+        continue
+      }
       findings.push({ file: relative(dir, file), url, host })
     }
   }

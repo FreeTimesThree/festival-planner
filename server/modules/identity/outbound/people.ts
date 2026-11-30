@@ -73,9 +73,13 @@ export async function findMembership(
 export async function ensurePeople(tx: DbOrTx, addresses: readonly string[]): Promise<Map<string, string>> {
   const unique = [...new Set(addresses)].sort()
   const ids = new Map<string, string>()
-  if (unique.length === 0) return ids
+  if (unique.length === 0) {
+    return ids
+  }
   await tx.insert(person).values(unique.map(email => ({ email }))).onConflictDoNothing({ target: person.email })
   const rows = await tx.select({ id: person.id, email: person.email }).from(person).where(inArray(person.email, unique))
-  for (const row of rows) ids.set(row.email, row.id)
+  for (const row of rows) {
+    ids.set(row.email, row.id)
+  }
   return ids
 }

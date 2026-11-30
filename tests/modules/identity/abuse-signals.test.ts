@@ -152,6 +152,8 @@ describe('createAbuseSignals: source distribution', () => {
     now += 1
     const text = lines.join('\n')
     expect(lines.length).toBeGreaterThan(SIGNALS.length)
-    for (const needle of ['203', '113', '2001', 'db8', '::', '.7']) expect(text).not.toContain(needle)
+    for (const needle of ['203', '113', '2001', 'db8', '::', '.7']) {
+      expect(text).not.toContain(needle)
+    }
   })
 })

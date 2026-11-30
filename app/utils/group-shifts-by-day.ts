@@ -23,12 +23,18 @@ export function groupShiftsByDay<T extends TimeRange>(shifts: readonly T[], even
   for (const shift of shifts) {
     const date = instantToLocal(shift.startsAt, zone).date
     const list = byDay.get(date)
-    if (list) list.push(shift)
-    else byDay.set(date, [shift])
+    if (list) {
+      list.push(shift)
+    }
+    else {
+      byDay.set(date, [shift])
+    }
   }
 
   const dates = new Set(byDay.keys())
-  for (let d = firstDay; d <= lastDay; d = dayAfter(d)) dates.add(d)
+  for (let d = firstDay; d <= lastDay; d = dayAfter(d)) {
+    dates.add(d)
+  }
 
   return [...dates].sort().map((date) => {
     const phase = date < firstDay ? PHASE.SETUP : date > lastDay ? PHASE.TEARDOWN : PHASE.EVENT

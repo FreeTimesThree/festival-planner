@@ -18,11 +18,15 @@ const pad = (n: number) => String(n).padStart(2, '0')
 export function localToInstant(date: string, time: string, zone: string): Date {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
   const t = /^(\d{2}):(\d{2})$/.exec(time)
-  if (!d || !t) throw new RangeError(`Invalid local date/time: ${date} ${time}`)
+  if (!d || !t) {
+    throw new RangeError(`Invalid local date/time: ${date} ${time}`)
+  }
   const [year, month, day] = [Number(d[1]), Number(d[2]), Number(d[3])]
   let hour = Number(t[1])
   const minute = Number(t[2])
-  if (minute > 59 || hour > 24 || (hour === 24 && minute !== 0)) throw new RangeError(`Invalid time: ${time}`)
+  if (minute > 59 || hour > 24 || (hour === 24 && minute !== 0)) {
+    throw new RangeError(`Invalid time: ${time}`)
+  }
   let dayOffset = 0
   if (hour === 24) {
     hour = 0

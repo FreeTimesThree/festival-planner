@@ -66,8 +66,12 @@ export async function settlePendingMail(): Promise<void> {
 
 /** Known person locale if valid, else the request locale if valid, else the default. */
 function mailLocale(stored: unknown, requested: unknown): Locale {
-  if (isLocale(stored)) return stored
-  if (isLocale(requested)) return requested
+  if (isLocale(stored)) {
+    return stored
+  }
+  if (isLocale(requested)) {
+    return requested
+  }
   return DEFAULT_LOCALE
 }
 
@@ -90,7 +94,9 @@ async function issueCode(deps: IdentityDeps, address: string, requestLocale: unk
     await lockAddress(tx, address)
     // The clock is read after the lock wait so "fresh" and the expiry refer to the real creation time.
     const now = deps.clock()
-    if (await hasOpenCodeCreatedSince(tx, address, now, new Date(now.getTime() - deps.limits.freshCodeWindowMs))) return null
+    if (await hasOpenCodeCreatedSince(tx, address, now, new Date(now.getTime() - deps.limits.freshCodeWindowMs))) {
+      return null
+    }
     const cap = deps.limiter.check(`mail:${address}`, { max: deps.limits.mailsPerAddressPerHour, windowMs: HOUR_MS })
     if (!cap.allowed) {
       capReached = true
@@ -106,12 +112,18 @@ async function issueCode(deps: IdentityDeps, address: string, requestLocale: unk
         expiresAt: new Date(now.getTime() + deps.limits.codeTtlMs),
         createdAt: now,
       })
-      if (stored) return candidate
+      if (stored) {
+        return candidate
+      }
     }
     throw new Error('login code: no free code after 5 draws')
   })
-  if (capReached) deps.signals.record(ABUSE_SIGNAL.MAIL_CAP_REACHED, source)
-  if (code === null) return
+  if (capReached) {
+    deps.signals.record(ABUSE_SIGNAL.MAIL_CAP_REACHED, source)
+  }
+  if (code === null) {
+    return
+  }
 
   scheduleMail(deps, buildLoginCodeMail({
     to: address,
@@ -143,6 +155,8 @@ export async function requestCode(deps: IdentityDeps, input: RequestCodeInput): 
     console.warn(`login code request failed: ${error instanceof Error ? error.constructor.name : 'unknown error'}`)
   }
   const remaining = deps.limits.minResponseMs - (deps.clock().getTime() - startedAt.getTime())
-  if (remaining > 0) await deps.sleep(remaining)
+  if (remaining > 0) {
+    await deps.sleep(remaining)
+  }
   return { accepted: true }
 }

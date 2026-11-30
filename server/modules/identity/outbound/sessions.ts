@@ -11,13 +11,17 @@ export interface SessionPerson { id: string, email: string, name: string | null 
  */
 export async function findOrCreateEligiblePerson(tx: DbOrTx, address: string): Promise<string | null> {
   const existing = await tx.select({ id: person.id }).from(person).where(eq(person.email, address))
-  if (existing[0]) return existing[0].id
+  if (existing[0]) {
+    return existing[0].id
+  }
 
   const result = await tx.execute<{ eligible: boolean }>(sql`select (
       exists (select 1 from ${ownerAllowlist} where ${ownerAllowlist.email} = ${address})
       or exists (select 1 from ${platformAdmin} where ${platformAdmin.email} = ${address})
     ) as eligible`)
-  if (!result.rows[0]?.eligible) return null
+  if (!result.rows[0]?.eligible) {
+    return null
+  }
 
   await tx.insert(person).values({ email: address }).onConflictDoNothing({ target: person.email })
   const [row] = await tx.select({ id: person.id }).from(person).where(eq(person.email, address))

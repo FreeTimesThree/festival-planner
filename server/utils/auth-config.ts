@@ -79,7 +79,9 @@ const OVERRIDE_MAX = 5000
 
 function readLimit<K extends string>(env: Record<string, string | undefined>, name: string, key: K): Partial<Record<K, number>> {
   const raw = env[name]
-  if (raw === undefined) return {}
+  if (raw === undefined) {
+    return {}
+  }
   const value = /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : Number.NaN
   if (!Number.isInteger(value) || value < OVERRIDE_MIN || value > OVERRIDE_MAX) {
     throw new ConfigError(`${name} must be a whole number between ${OVERRIDE_MIN} and ${OVERRIDE_MAX}`)

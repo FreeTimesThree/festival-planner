@@ -52,7 +52,9 @@ export function startSignalsSummary(
 ): NodeJS.Timeout {
   return setInterval(() => {
     const summary = signals.summary()
-    if (Object.values(summary.counts).some(count => count > 0)) log(formatSignalsSummary(summary))
+    if (Object.values(summary.counts).some(count => count > 0)) {
+      log(formatSignalsSummary(summary))
+    }
   }, intervalMs).unref()
 }
 
@@ -70,7 +72,9 @@ export function startPoolStats(
   let samples = 0
   return setInterval(() => {
     stats.sample()
-    if (++samples % POOL_SAMPLES_PER_REPORT === 0) stats.report()
+    if (++samples % POOL_SAMPLES_PER_REPORT === 0) {
+      stats.report()
+    }
   }, intervalMs).unref()
 }
 

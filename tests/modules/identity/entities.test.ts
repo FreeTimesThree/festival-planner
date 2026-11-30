@@ -14,7 +14,9 @@ describe('codes', () => {
   it('alphabet has 32 unique symbols without I L O U', () => {
     expect(CROCKFORD_ALPHABET).toHaveLength(32)
     expect(new Set(CROCKFORD_ALPHABET).size).toBe(32)
-    for (const c of 'ILOU') expect(CROCKFORD_ALPHABET).not.toContain(c)
+    for (const c of 'ILOU') {
+      expect(CROCKFORD_ALPHABET).not.toContain(c)
+    }
   })
 
   it('codeFromBytes is unbiased over all byte values and has length 8', () => {
@@ -22,10 +24,14 @@ describe('codes', () => {
     for (let b = 0; b < 256; b++) {
       const code = codeFromBytes(new Uint8Array(8).fill(b))
       expect(code).toHaveLength(8)
-      for (const c of code) counts.set(c, (counts.get(c) ?? 0) + 1)
+      for (const c of code) {
+        counts.set(c, (counts.get(c) ?? 0) + 1)
+      }
       counts.set('first:' + code[0], (counts.get('first:' + code[0]) ?? 0) + 1)
     }
-    for (const symbol of CROCKFORD_ALPHABET) expect(counts.get('first:' + symbol)).toBe(8)
+    for (const symbol of CROCKFORD_ALPHABET) {
+      expect(counts.get('first:' + symbol)).toBe(8)
+    }
   })
 
   it('codeFromBytes uses only the first 8 bytes', () => {
@@ -216,11 +222,15 @@ describe('rate limiter', () => {
   it('sweeps expired keys and keeps the live ones', () => {
     let now = T0
     const rl = createRateLimiter(() => now, { sweepEvery: 10 })
-    for (let i = 0; i < 100; i++) rl.check(`old${i}`, rule)
+    for (let i = 0; i < 100; i++) {
+      rl.check(`old${i}`, rule)
+    }
     expect(rl.size()).toBe(100)
     now = at(5000)
     rl.check('live', rule)
-    for (let i = 0; i < 10; i++) rl.peek('live', rule)
+    for (let i = 0; i < 10; i++) {
+      rl.peek('live', rule)
+    }
     expect(rl.size()).toBe(1)
     expect(rl.check('live', rule).allowed).toBe(true)
     expect(rl.check('live', rule).allowed).toBe(false)
@@ -242,13 +252,17 @@ describe('rate limiter', () => {
 
   it('honours a custom cap', () => {
     const rl = createRateLimiter(() => T0, { maxKeys: 3 })
-    for (let i = 0; i < 10; i++) rl.hit(`k${i}`, 1000)
+    for (let i = 0; i < 10; i++) {
+      rl.hit(`k${i}`, 1000)
+    }
     expect(rl.size()).toBe(3)
   })
 
   it('peek records nothing, hit records', () => {
     const rl = createRateLimiter(() => T0)
-    for (let i = 0; i < 5; i++) expect(rl.peek('k', rule).allowed).toBe(true)
+    for (let i = 0; i < 5; i++) {
+      expect(rl.peek('k', rule).allowed).toBe(true)
+    }
     expect(rl.size()).toBe(0)
     rl.hit('k', 1000)
     expect(rl.peek('k', rule).allowed).toBe(true)

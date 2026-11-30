@@ -35,7 +35,9 @@ export interface EventFormResult {
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 function toInstant(date: string, time: string): string | null {
-  if (!DATE.test(date)) return null
+  if (!DATE.test(date)) {
+    return null
+  }
   try {
     const instant = localToInstant(date, time, EVENT_ZONE)
     return isInstantInRange(instant) ? instant.toISOString() : null
@@ -80,19 +82,39 @@ export function validateEventForm(values: EventFormValues): EventFormResult {
   const { startsAt, endsAt } = instantsOf(values)
   const errors: EventFormResult['errors'] = {}
   const name = values.name.trim()
-  if (name === '') errors.name = 'nameRequired'
-  else if (name.length > 100) errors.name = 'nameTooLong'
-  if (!startsAt) errors.startDate = 'dateTimeInvalid'
-  if (!endsAt) errors.endDate = 'dateTimeInvalid'
-  if (values.locales.length === 0) errors.locales = 'localesRequired'
-  else if (!values.locales.every(isLocale)) errors.locales = 'localeUnsupported'
-  if (!isLocale(values.defaultLocale)) errors.defaultLocale = 'defaultLocaleInvalid'
+  if (name === '') {
+    errors.name = 'nameRequired'
+  }
+  else if (name.length > 100) {
+    errors.name = 'nameTooLong'
+  }
+  if (!startsAt) {
+    errors.startDate = 'dateTimeInvalid'
+  }
+  if (!endsAt) {
+    errors.endDate = 'dateTimeInvalid'
+  }
+  if (values.locales.length === 0) {
+    errors.locales = 'localesRequired'
+  }
+  else if (!values.locales.every(isLocale)) {
+    errors.locales = 'localeUnsupported'
+  }
+  if (!isLocale(values.defaultLocale)) {
+    errors.defaultLocale = 'defaultLocaleInvalid'
+  }
 
   if (Object.keys(errors).length === 0 && startsAt && endsAt) {
-    if (new Date(endsAt).getTime() <= new Date(startsAt).getTime()) errors.endDate = 'endBeforeStart'
-    else if (!values.locales.includes(values.defaultLocale)) errors.defaultLocale = 'defaultLocaleNotInLocales'
+    if (new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
+      errors.endDate = 'endBeforeStart'
+    }
+    else if (!values.locales.includes(values.defaultLocale)) {
+      errors.defaultLocale = 'defaultLocaleNotInLocales'
+    }
   }
-  if (Object.keys(errors).length > 0 || !startsAt || !endsAt) return { input: null, errors }
+  if (Object.keys(errors).length > 0 || !startsAt || !endsAt) {
+    return { input: null, errors }
+  }
   return {
     input: { name: values.name, startsAt, endsAt, locales: [...new Set(values.locales)], defaultLocale: values.defaultLocale },
     errors,
@@ -102,9 +124,15 @@ export function validateEventForm(values: EventFormValues): EventFormResult {
 /** Errors worth showing while typing: "required" style errors of untouched, empty fields stay silent (the button stays disabled). */
 export function visibleErrors(values: EventFormValues, errors: EventFormResult['errors']): EventFormResult['errors'] {
   const shown = { ...errors }
-  if (values.name.trim() === '') delete shown.name
-  if (!values.startDate) delete shown.startDate
-  if (!values.endDate) delete shown.endDate
+  if (values.name.trim() === '') {
+    delete shown.name
+  }
+  if (!values.startDate) {
+    delete shown.startDate
+  }
+  if (!values.endDate) {
+    delete shown.endDate
+  }
   return shown
 }
 
@@ -141,13 +169,17 @@ export function createEventForm(api: EventFormApi, initial: EventFormValues = EM
   function toggleLocale(locale: Locale, on: boolean) {
     const rest = values.locales.filter(l => l !== locale)
     values.locales = on ? [...rest, locale].sort() : rest
-    if (!values.locales.includes(values.defaultLocale) && values.locales.length > 0) values.defaultLocale = values.locales[0]!
+    if (!values.locales.includes(values.defaultLocale) && values.locales.length > 0) {
+      values.defaultLocale = values.locales[0]!
+    }
   }
 
   /** Resolves to the saved event's id, or null when the save was refused or failed (`errorKey` says why). */
   async function save(): Promise<string | null> {
     const input = result.value.input
-    if (!input || busy.value) return null
+    if (!input || busy.value) {
+      return null
+    }
     busy.value = true
     errorKey.value = null
     try {

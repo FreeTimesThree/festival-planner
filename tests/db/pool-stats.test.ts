@@ -27,7 +27,9 @@ describe('createPoolStats', () => {
   it('logs nothing for an hour without use', () => {
     const { pool, log, stats } = setup()
     Object.assign(pool, { totalCount: 3, idleCount: 3 })
-    for (let i = 0; i < 3600; i++) stats.sample()
+    for (let i = 0; i < 3600; i++) {
+      stats.sample()
+    }
     stats.report()
     expect(log.info).not.toHaveBeenCalled()
     expect(log.warn).not.toHaveBeenCalled()

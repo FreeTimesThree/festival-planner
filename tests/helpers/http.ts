@@ -71,7 +71,9 @@ export async function createHttpHarness(options: HarnessOptions) {
   setAppRuntimeForTests(runtime)
 
   const app = createApp()
-  if (options.middleware !== false) app.use(sessionMiddleware)
+  if (options.middleware !== false) {
+    app.use(sessionMiddleware)
+  }
   const router = createRouter()
   options.routes(router)
   app.use(router)
@@ -83,7 +85,9 @@ export async function createHttpHarness(options: HarnessOptions) {
   // node:http instead of fetch: fetch normalises the path (`..`, `//`) before sending, and the middleware tests need it raw.
   function request(method: string, path: string, opts: RequestOptions = {}): Promise<TestResponse> {
     const headers: Record<string, string> = { ...opts.headers }
-    if (opts.cookie) headers.cookie = `${secure ? '__Host-session' : 'session'}=${opts.cookie}`
+    if (opts.cookie) {
+      headers.cookie = `${secure ? '__Host-session' : 'session'}=${opts.cookie}`
+    }
     const payload = opts.body === undefined ? undefined : JSON.stringify(opts.body)
     if (payload !== undefined) {
       headers['content-type'] = 'application/json'
@@ -103,7 +107,11 @@ export async function createHttpHarness(options: HarnessOptions) {
             // keep the raw text
           }
           const responseHeaders = new Headers()
-          for (const [k, v] of Object.entries(res.headers)) if (typeof v === 'string') responseHeaders.set(k, v)
+          for (const [k, v] of Object.entries(res.headers)) {
+            if (typeof v === 'string') {
+              responseHeaders.set(k, v)
+            }
+          }
           resolve({ status: res.statusCode ?? 0, headers: responseHeaders, body: parsed, setCookie: res.headers['set-cookie'] ?? [] })
         })
       })

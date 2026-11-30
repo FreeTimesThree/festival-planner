@@ -184,7 +184,9 @@ describe('client validation against the shared schema', () => {
   /** The body the form would send; for unparseable parts a placeholder that fails the schema too. */
   function bodyFor(values: ShiftFormValues): Record<string, unknown> {
     const mine = validateShiftForm(values, ZONE)
-    if (mine.input) return mine.input
+    if (mine.input) {
+      return mine.input
+    }
     const endDate = values.endDate === '' ? values.date : values.endDate
     const usable = mine.errors.endTime === 'endBeforeStart'
     // The dates alone (capacity and station made valid): their instants are sent when only other fields are wrong.
@@ -219,15 +221,23 @@ describe('client validation against the shared schema', () => {
       return
     }
     const messages = parsed.error.issues.map(i => i.message.replace(/^shift\./, ''))
-    if (mine.errors.stationId) expect(messages).toContain('stationIdInvalid')
-    if (mine.errors.capacity) expect(messages.some(m => m.startsWith('capacity'))).toBe(true)
-    if (mine.errors.endTime === 'endBeforeStart') expect(messages).toContain('endBeforeStart')
+    if (mine.errors.stationId) {
+      expect(messages).toContain('stationIdInvalid')
+    }
+    if (mine.errors.capacity) {
+      expect(messages.some(m => m.startsWith('capacity'))).toBe(true)
+    }
+    if (mine.errors.endTime === 'endBeforeStart') {
+      expect(messages).toContain('endBeforeStart')
+    }
     if (mine.errors.date || mine.errors.startTime || mine.errors.endDate || (mine.errors.endTime && mine.errors.endTime !== 'endBeforeStart')) {
       expect(messages).toContain('dateTimeInvalid')
     }
     // Every message of the schema has a counterpart in the form.
     const fieldErrors = Object.values(mine.errors)
     const covers = (m: string) => fieldErrors.includes(m) || (m.startsWith('capacity') && fieldErrors.includes('capacityInvalid')) || (m === 'stationIdInvalid' && fieldErrors.includes('stationRequired'))
-    for (const m of messages) expect(covers(m), m).toBe(true)
+    for (const m of messages) {
+      expect(covers(m), m).toBe(true)
+    }
   })
 })

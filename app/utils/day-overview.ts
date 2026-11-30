@@ -24,8 +24,12 @@ export function defaultDayIndex(days: readonly { date: string }[], now: Date, zo
 
 /** Label of a shift (its own phase) or of a whole day (its phase): only setup and teardown have one. */
 export function phaseLabelKey(phase: Phase | undefined): 'setup' | 'teardown' | null {
-  if (phase === PHASE.SETUP) return 'setup'
-  if (phase === PHASE.TEARDOWN) return 'teardown'
+  if (phase === PHASE.SETUP) {
+    return 'setup'
+  }
+  if (phase === PHASE.TEARDOWN) {
+    return 'teardown'
+  }
   return null
 }
 
@@ -49,13 +53,17 @@ export function shiftsOfDay<T extends { startsAt: Date | string }>(shifts: reado
 /** `13.07.` of the end day for a shift that ends on another day than it starts, else null (date hint on the card). */
 export function shiftEndDateHint(shift: Pick<ShiftDto, 'startsAt' | 'endsAt'>, zone: string): string | null {
   const { date, endDate } = shiftLocalTimes(shift, zone)
-  if (endDate === date) return null
+  if (endDate === date) {
+    return null
+  }
   return `${endDate.slice(8, 10)}.${endDate.slice(5, 7)}.`
 }
 
 /** Width of the fill bar in percent, capped at 100. */
 export function fillPercent(count: number, capacity: number): number {
-  if (capacity <= 0) return 100
+  if (capacity <= 0) {
+    return 100
+  }
   return Math.min(100, Math.max(0, Math.round(count / capacity * 100)))
 }
 
@@ -64,7 +72,9 @@ export type FillLevel = 'free' | 'almost' | 'full'
 /** `2/3` plus a level: free below 75 %, almost from 75 % to below 100 %, full from 100 % (more than the capacity too). The label is the information, colour only extra. */
 export function fillStatus(count: number, capacity: number): { label: string, level: FillLevel } {
   const label = `${count}/${capacity}`
-  if (capacity <= 0 || count >= capacity) return { label, level: 'full' }
+  if (capacity <= 0 || count >= capacity) {
+    return { label, level: 'full' }
+  }
   return { label, level: count * 4 >= capacity * 3 ? 'almost' : 'free' }
 }
 
@@ -77,7 +87,9 @@ export function dayHeading(date: string, zone: string, locale: Locale): string {
 
 /** Index of the column (day or station) that fills the track at this scroll position (one per track width). */
 export function indexFromScroll(scrollLeft: number, trackWidth: number, count: number): number {
-  if (trackWidth <= 0 || count <= 0) return 0
+  if (trackWidth <= 0 || count <= 0) {
+    return 0
+  }
   return Math.min(count - 1, Math.max(0, Math.round(scrollLeft / trackWidth)))
 }
 
@@ -91,7 +103,9 @@ export function stationNav(scrollLeft: number, clientWidth: number, scrollWidth:
 
 /** Scroll position of the neighbouring station column (one column = scrollWidth / count), clamped to the scrollable range. */
 export function stationScrollTarget(direction: -1 | 1, scrollLeft: number, clientWidth: number, scrollWidth: number, count: number): number {
-  if (count <= 0) return 0
+  if (count <= 0) {
+    return 0
+  }
   const column = scrollWidth / count
   const current = indexFromScroll(scrollLeft, column, count)
   return Math.min(Math.max(0, scrollWidth - clientWidth), Math.max(0, (current + direction) * column))
@@ -138,7 +152,9 @@ export function layoutDay<T extends { startsAt: Date, endsAt: Date }>(shifts: re
   const laneEnds: number[] = []
   for (const item of [...items].sort((a, b) => a.rowStart - b.rowStart || a.rowEnd - b.rowEnd)) {
     let lane = laneEnds.findIndex(end => end <= item.rowStart)
-    if (lane === -1) lane = laneEnds.length
+    if (lane === -1) {
+      lane = laneEnds.length
+    }
     laneEnds[lane] = item.rowEnd
     item.lane = lane
   }
@@ -146,7 +162,9 @@ export function layoutDay<T extends { startsAt: Date, endsAt: Date }>(shifts: re
   for (const item of items) {
     let next = item.lane + 1
     const blocked = (lane: number) => items.some(o => o.lane === lane && o.rowStart < item.rowEnd && item.rowStart < o.rowEnd)
-    while (next < lanes && !blocked(next)) next++
+    while (next < lanes && !blocked(next)) {
+      next++
+    }
     item.laneSpan = next - item.lane
   }
   return { lanes, items }
@@ -179,7 +197,9 @@ export function layoutStationColumns<T extends { stationId: string, startsAt: Da
   const columns: StationColumn<T>[] = []
   for (const station of sorted) {
     const own = shifts.filter(s => s.stationId === station.id)
-    if (own.length === 0) continue
+    if (own.length === 0) {
+      continue
+    }
     columns.push({ station, ...layoutDay(own, zone) })
   }
   const afterMidnightUsed = columns.some(c => c.items.some(i => i.rowEnd === GRID_ROWS))
@@ -192,7 +212,9 @@ export function layoutStationColumns<T extends { stationId: string, startsAt: Da
  */
 export function proposedStartTime(shifts: readonly { stationId: string, startsAt: Date | string, endsAt: Date | string }[], stationId: string, day: string, zone: string): string | null {
   const own = shiftsOfDay(shifts.filter(s => s.stationId === stationId), day, zone)
-  if (own.length === 0) return null
+  if (own.length === 0) {
+    return null
+  }
   const latest = own.reduce((a, b) => (new Date(b.endsAt).getTime() > new Date(a.endsAt).getTime() ? b : a))
   const { date, endDate, endTime } = shiftLocalTimes({ startsAt: new Date(latest.startsAt).toISOString(), endsAt: new Date(latest.endsAt).toISOString() }, zone)
   return endDate === date && endTime !== '24:00' ? endTime : null

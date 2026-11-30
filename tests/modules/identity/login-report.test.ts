@@ -79,7 +79,9 @@ describe('loginAbuseReport', () => {
       const bigger = addr()
       await seed(small, [{}, {}, {}, {}], tx)
       await seed(bigger, Array.from({ length: 7 }, () => ({})), tx)
-      for (const a of Array.from({ length: 60 }, addr)) await seed(a, [{ attempts: 5 }], tx)
+      for (const a of Array.from({ length: 60 }, addr)) {
+        await seed(a, [{ attempts: 5 }], tx)
+      }
       const report = await loginAbuseReport({ ...deps, db: tx as unknown as typeof db })
       expect(report.lockedAddresses.length).toBe(50)
       const counts = report.busyAddresses.map(r => r.codesRequested)
@@ -88,7 +90,9 @@ describe('loginAbuseReport', () => {
       expect(lockedCounts).toEqual([...lockedCounts].sort((a, b) => b - a))
       const order = report.busyAddresses.map(r => r.address)
       expect(order.indexOf(bigger)).toBeGreaterThanOrEqual(0)
-      if (order.includes(small)) expect(order.indexOf(bigger)).toBeLessThan(order.indexOf(small))
+      if (order.includes(small)) {
+        expect(order.indexOf(bigger)).toBeLessThan(order.indexOf(small))
+      }
     })
   })
 

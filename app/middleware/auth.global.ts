@@ -4,5 +4,7 @@ import { guardRoute } from '~/utils/auth-guard'
 export default defineNuxtRouteMiddleware((to) => {
   const { person } = useSession()
   const target = guardRoute({ path: to.path, isPublic: to.meta.public === true }, person.value !== null)
-  if (target && target !== to.path) return navigateTo(target)
+  if (target && target !== to.path) {
+    return navigateTo(target)
+  }
 })

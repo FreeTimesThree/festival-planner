@@ -31,7 +31,9 @@ describe('shiftInputSchema', () => {
   ])('end %s start fails with path endsAt', (_label, startsAt, endsAt) => {
     const result = shiftInputSchema.safeParse({ ...valid, startsAt, endsAt })
     expect(result.success).toBe(false)
-    if (result.success) return
+    if (result.success) {
+      return
+    }
     expect(issuesOf(result)).toEqual([{ path: 'endsAt', message: 'shift.endBeforeStart' }])
   })
 

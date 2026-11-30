@@ -16,7 +16,9 @@ export function useSession() {
       person.value = await api.get<ProfileDto>('/api/me')
     }
     catch (err) {
-      if (!isApiError(err) || err.code !== 'unauthenticated') throw err
+      if (!isApiError(err) || err.code !== 'unauthenticated') {
+        throw err
+      }
       person.value = null
     }
     return person.value

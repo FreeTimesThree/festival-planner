@@ -50,10 +50,16 @@ export async function updateStation(
     await assertWritableEvent(tx, input.eventId)
     const current = await loadStation(tx, input.eventId, input.stationId, true)
     const set: Partial<typeof station.$inferInsert> = {}
-    if (hasName) set.name = data.name!
+    if (hasName) {
+      set.name = data.name!
+    }
     // an empty location or description clears it
-    if (hasLocation) set.location = data.location ?? null
-    if (hasDescription) set.description = data.description ?? null
+    if (hasLocation) {
+      set.location = data.location ?? null
+    }
+    if (hasDescription) {
+      set.description = data.description ?? null
+    }
     if (Object.keys(set).length === 0) {
       return current
     }

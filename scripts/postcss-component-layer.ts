@@ -17,13 +17,19 @@ export default function componentLayer() {
   return {
     postcssPlugin: 'postcss-component-layer',
     Once(root: Root, { AtRule }: PluginApi) {
-      if (!isVueStyleBlock(root.source?.input.file ?? root.source?.input.from)) return
+      if (!isVueStyleBlock(root.source?.input.file ?? root.source?.input.from)) {
+        return
+      }
       // A second run finds only @layer blocks (kept as they are) and wraps nothing
       const wrap = root.nodes.filter(n => n.type !== 'comment' && !(n.type === 'atrule' && STAYS_OUTSIDE.has(n.name!.toLowerCase())))
-      if (!wrap.length) return
+      if (!wrap.length) {
+        return
+      }
       const layer = new AtRule({ name: 'layer', params: 'components' })
       wrap[0]!.before(layer)
-      for (const n of wrap) layer.append(n)
+      for (const n of wrap) {
+        layer.append(n)
+      }
       // After @charset/@import (they must stay first), in front of the wrapped block
       layer.before(new AtRule({ name: 'layer', params: ORDER_PARAMS }))
     },

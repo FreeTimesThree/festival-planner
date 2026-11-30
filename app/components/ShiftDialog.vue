@@ -36,7 +36,9 @@ const initialDate = values.date
 // returns the start day to its initial value and the end day follows it again.
 function onAdjustDays(on: boolean) {
   endsOtherDay.value = on
-  if (!on) values.date = initialDate
+  if (!on) {
+    values.date = initialDate
+  }
 }
 
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -46,24 +48,36 @@ let finished = false
 onMounted(() => openDialog(dialog.value))
 
 function finish(event: 'saved' | 'cancelled', shift: ShiftDto | null = null) {
-  if (finished) return
+  if (finished) {
+    return
+  }
   finished = true
-  if (event === 'saved') emit('saved', shift)
-  else emit('cancelled')
+  if (event === 'saved') {
+    emit('saved', shift)
+  }
+  else {
+    emit('cancelled')
+  }
   closeDialog(dialog.value)
 }
 
 async function submit() {
   const saved = await flow.save()
-  if (saved) finish('saved', saved)
+  if (saved) {
+    finish('saved', saved)
+  }
 }
 
 async function remove() {
-  if (await flow.remove()) finish('saved', null)
+  if (await flow.remove()) {
+    finish('saved', null)
+  }
 }
 
 function onBackdrop(e: MouseEvent) {
-  if (isBackdropClick(e)) finish('cancelled')
+  if (isBackdropClick(e)) {
+    finish('cancelled')
+  }
 }
 </script>
 

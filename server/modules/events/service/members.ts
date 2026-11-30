@@ -63,12 +63,16 @@ export async function addMembers(
   const addresses = normalizeAddressList(input.addresses)
   return deps.db.transaction(async (tx) => {
     assertEventWritable(await loadEventForUpdate(tx, input.eventId))
-    if (addresses.length === 0) return []
+    if (addresses.length === 0) {
+      return []
+    }
 
     const ids = await ensurePeople(tx, addresses)
     const personIdOf = (address: string) => {
       const id = ids.get(address)
-      if (!id) throw new Error('addMembers: person row missing after ensurePeople')
+      if (!id) {
+        throw new Error('addMembers: person row missing after ensurePeople')
+      }
       return id
     }
     const current = await selectMemberFlags(tx, input.eventId, [...ids.values()])
@@ -79,8 +83,12 @@ export async function addMembers(
     for (const address of addresses) {
       const personId = personIdOf(address)
       const { result, flags } = applyAdd(current.get(personId) ?? null, input.role)
-      if (result === ADD_MEMBER_RESULT.ADDED) inserts.push({ personId, isManager: flags.isManager })
-      if (result === ADD_MEMBER_RESULT.PROMOTED) promotions.push(personId)
+      if (result === ADD_MEMBER_RESULT.ADDED) {
+        inserts.push({ personId, isManager: flags.isManager })
+      }
+      if (result === ADD_MEMBER_RESULT.PROMOTED) {
+        promotions.push(personId)
+      }
       entries.push({ address, personId, result })
     }
     await insertMemberships(tx, input.eventId, inserts)
@@ -123,8 +131,12 @@ export async function removeMember(
 
 /** Unknown, malformed or foreign person id: the same `MemberNotFoundError`. */
 async function requireMember(tx: Parameters<typeof selectMember>[0], eventId: string, personId: string): Promise<MemberFlags> {
-  if (!UUID.test(personId)) throw new MemberNotFoundError()
+  if (!UUID.test(personId)) {
+    throw new MemberNotFoundError()
+  }
   const current = await selectMember(tx, eventId, personId)
-  if (!current) throw new MemberNotFoundError()
+  if (!current) {
+    throw new MemberNotFoundError()
+  }
   return current
 }

@@ -34,14 +34,18 @@ export function createRateLimiter(now: () => Date, options: RateLimiterOptions =
   function sweep(t: number): void {
     for (const [key, entry] of entries) {
       const last = entry.hits.at(-1)
-      if (last === undefined || t - last >= entry.windowMs) entries.delete(key)
+      if (last === undefined || t - last >= entry.windowMs) {
+        entries.delete(key)
+      }
     }
   }
 
   // Map order is the order of the last recorded hit (a hit re-inserts its key), so the first key is the oldest.
   function evictOldest(): void {
     const oldest = entries.keys().next()
-    if (!oldest.done) entries.delete(oldest.value)
+    if (!oldest.done) {
+      entries.delete(oldest.value)
+    }
   }
 
   function recent(key: string, windowMs: number, t: number): number[] {
@@ -49,18 +53,26 @@ export function createRateLimiter(now: () => Date, options: RateLimiterOptions =
   }
 
   function record(key: string, hits: number[], windowMs: number, newHit: boolean): void {
-    if (newHit) entries.delete(key)
-    if (!entries.has(key) && entries.size >= maxKeys) evictOldest()
+    if (newHit) {
+      entries.delete(key)
+    }
+    if (!entries.has(key) && entries.size >= maxKeys) {
+      evictOldest()
+    }
     entries.set(key, { hits, windowMs })
   }
 
   function tick(t: number): void {
-    if (++calls % sweepEvery === 0) sweep(t)
+    if (++calls % sweepEvery === 0) {
+      sweep(t)
+    }
   }
 
   function evaluate(key: string, { max, windowMs }: RateLimit, t: number) {
     const hits = recent(key, windowMs, t)
-    if (hits.length >= max) return { hits, result: { allowed: false, retryAfterMs: hits[0]! + windowMs - t } }
+    if (hits.length >= max) {
+      return { hits, result: { allowed: false, retryAfterMs: hits[0]! + windowMs - t } }
+    }
     return { hits, result: { allowed: true, retryAfterMs: 0 } }
   }
 
@@ -97,7 +109,11 @@ export function createRateLimiter(now: () => Date, options: RateLimiterOptions =
     },
     /** Forgets every key that starts with the prefix (for example `ip:`). */
     resetPrefix(prefix: string): void {
-      for (const key of [...entries.keys()]) if (key.startsWith(prefix)) entries.delete(key)
+      for (const key of [...entries.keys()]) {
+        if (key.startsWith(prefix)) {
+          entries.delete(key)
+        }
+      }
     },
     /** Number of tracked keys (for tests and metrics). */
     size(): number {

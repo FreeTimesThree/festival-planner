@@ -16,7 +16,9 @@ const ALL_WRAPPERS = Object.values(WRAPPER_BY_FOLDER)
 function listTsFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) return listTsFiles(path)
+    if (entry.isDirectory()) {
+      return listTsFiles(path)
+    }
     return entry.name.endsWith('.ts') ? [path] : []
   })
 }
@@ -41,7 +43,9 @@ export function checkApiWrappers(apiDir: string): string[] {
     if (called !== WRAPPER_BY_FOLDER[folder]) {
       problems.push(`${name}: uses ${called}, folder ${folder}/ requires ${WRAPPER_BY_FOLDER[folder]}`)
     }
-    if (called === 'definePublicHandler' && folder !== 'auth') problems.push(`${name}: definePublicHandler outside auth/`)
+    if (called === 'definePublicHandler' && folder !== 'auth') {
+      problems.push(`${name}: definePublicHandler outside auth/`)
+    }
   }
   return problems
 }

@@ -29,30 +29,60 @@ export interface HttpErrorResponse {
 
 /** Single mapping from thrown errors to HTTP. Unknown errors give a bare 500 and only their class/code is logged. */
 export function toHttpError(err: unknown): HttpErrorResponse {
-  if (err instanceof ValidationError) return { status: 400, headers: {}, body: { code: 'validation_error', issues: err.issues } }
-  if (err instanceof UnauthenticatedError) return { status: 401, headers: {}, body: { code: 'unauthenticated' } }
-  if (err instanceof InvalidCodeError) return { status: 401, headers: {}, body: { code: 'invalid_code' } }
-  if (err instanceof ForbiddenError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  if (err instanceof ValidationError) {
+    return { status: 400, headers: {}, body: { code: 'validation_error', issues: err.issues } }
+  }
+  if (err instanceof UnauthenticatedError) {
+    return { status: 401, headers: {}, body: { code: 'unauthenticated' } }
+  }
+  if (err instanceof InvalidCodeError) {
+    return { status: 401, headers: {}, body: { code: 'invalid_code' } }
+  }
+  if (err instanceof ForbiddenError) {
+    return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  }
   // An unknown event looks like "not a member": no hint whether it exists.
-  if (err instanceof EventNotFoundError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
-  if (err instanceof EventStartInPastError) return { status: 400, headers: {}, body: { code: 'event_start_in_past' } }
-  if (err instanceof EventArchivedError) return { status: 409, headers: {}, body: { code: 'event_archived' } }
-  if (err instanceof EventHasAssignmentsError) return { status: 409, headers: {}, body: { code: 'event_has_assignments' } }
+  if (err instanceof EventNotFoundError) {
+    return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  }
+  if (err instanceof EventStartInPastError) {
+    return { status: 400, headers: {}, body: { code: 'event_start_in_past' } }
+  }
+  if (err instanceof EventArchivedError) {
+    return { status: 409, headers: {}, body: { code: 'event_archived' } }
+  }
+  if (err instanceof EventHasAssignmentsError) {
+    return { status: 409, headers: {}, body: { code: 'event_has_assignments' } }
+  }
   // Unknown, malformed or foreign person id: the same denial as an unknown event (and as the login routes).
-  if (err instanceof MemberNotFoundError) return { status: 403, headers: {}, body: { code: 'forbidden' } }
-  if (err instanceof OwnerProtectedError || err instanceof MemberIsManagerError) return { status: 409, headers: {}, body: { code: err.code } }
-  if (err instanceof TooManyMembersError) return { status: 400, headers: {}, body: { code: err.code, count: err.count, max: err.max } }
+  if (err instanceof MemberNotFoundError) {
+    return { status: 403, headers: {}, body: { code: 'forbidden' } }
+  }
+  if (err instanceof OwnerProtectedError || err instanceof MemberIsManagerError) {
+    return { status: 409, headers: {}, body: { code: err.code } }
+  }
+  if (err instanceof TooManyMembersError) {
+    return { status: 400, headers: {}, body: { code: err.code, count: err.count, max: err.max } }
+  }
   // Positions in the request only, never the entries themselves.
-  if (err instanceof InvalidAddressError) return { status: 400, headers: {}, body: { code: err.code, positions: err.positions } }
+  if (err instanceof InvalidAddressError) {
+    return { status: 400, headers: {}, body: { code: err.code, positions: err.positions } }
+  }
   // Unknown id and an id of another event look the same: no leak across events.
   if (
     err instanceof ShiftNotFoundError
     || err instanceof AssignmentShiftNotFoundError
     || err instanceof ShiftStationNotFoundError
     || err instanceof StationNotFoundError
-  ) return { status: 404, headers: {}, body: { code: 'not_found' } }
-  if (err instanceof ShiftChangeConflictError) return { status: 409, headers: {}, body: { code: err.code, conflictCount: err.conflicts.length } }
-  if (err instanceof ShiftCapacityBelowAssignmentsError) return { status: 409, headers: {}, body: { code: err.code, count: err.count } }
+  ) {
+    return { status: 404, headers: {}, body: { code: 'not_found' } }
+  }
+  if (err instanceof ShiftChangeConflictError) {
+    return { status: 409, headers: {}, body: { code: err.code, conflictCount: err.conflicts.length } }
+  }
+  if (err instanceof ShiftCapacityBelowAssignmentsError) {
+    return { status: 409, headers: {}, body: { code: err.code, count: err.count } }
+  }
   if (err instanceof ShiftHasAssignmentsError || err instanceof StationHasAssignmentsError) {
     return { status: 409, headers: {}, body: { code: err.code, count: err.count } }
   }

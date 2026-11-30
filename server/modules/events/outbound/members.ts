@@ -34,7 +34,9 @@ export async function selectMember(tx: DbOrTx, eventId: string, personId: string
 
 /** The memberships of the given people in the event (people without one are missing). */
 export async function selectMemberFlags(tx: DbOrTx, eventId: string, personIds: readonly string[]): Promise<Map<string, MemberFlags>> {
-  if (personIds.length === 0) return new Map()
+  if (personIds.length === 0) {
+    return new Map()
+  }
   const rows = await tx.select({ personId: membership.personId, isManager: membership.isManager, isOwner: membership.isOwner })
     .from(membership)
     .where(and(eq(membership.eventId, eventId), inArray(membership.personId, [...personIds])))
@@ -47,7 +49,9 @@ export async function insertMemberships(
   eventId: string,
   rows: readonly { personId: string, isManager: boolean }[],
 ): Promise<void> {
-  if (rows.length === 0) return
+  if (rows.length === 0) {
+    return
+  }
   await tx.insert(membership)
     .values(rows.map(r => ({ eventId, personId: r.personId, isManager: r.isManager, isOwner: false })))
     .onConflictDoNothing()
@@ -55,7 +59,9 @@ export async function insertMemberships(
 
 /** Sets the manager flag of non-owner memberships. */
 export async function updateManagerFlag(tx: DbOrTx, eventId: string, personIds: readonly string[], isManager: boolean): Promise<void> {
-  if (personIds.length === 0) return
+  if (personIds.length === 0) {
+    return
+  }
   await tx.update(membership)
     .set({ isManager })
     .where(and(eq(membership.eventId, eventId), inArray(membership.personId, [...personIds]), eq(membership.isOwner, false)))

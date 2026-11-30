@@ -14,7 +14,9 @@ export function useOpenEvent() {
   const { data: event } = useAsyncData(
     'open-event',
     async () => {
-      if (!eventId.value) return null
+      if (!eventId.value) {
+        return null
+      }
       try {
         return await eventApi.get(eventId.value)
       }

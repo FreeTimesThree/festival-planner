@@ -13,7 +13,9 @@ describe('locale files', () => {
   })
   it('has no empty values', () => {
     for (const messages of [de, en]) {
-      for (const [key, value] of flattenLocale(messages)) expect(value.trim(), key).not.toBe('')
+      for (const [key, value] of flattenLocale(messages)) {
+        expect(value.trim(), key).not.toBe('')
+      }
     }
   })
 })

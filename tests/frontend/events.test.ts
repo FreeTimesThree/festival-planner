@@ -203,12 +203,20 @@ describe('client validation against the shared schema', () => {
     const theirs: Record<string, string> = {}
     for (const issue of parsed.error.issues) {
       const field = FIELD[String(issue.path[0]) as keyof typeof FIELD]
-      if (!theirs[field]) theirs[field] = issue.message.replace(/^event\./, '')
+      if (!theirs[field]) {
+        theirs[field] = issue.message.replace(/^event\./, '')
+      }
     }
     // Date fields: the schema sees the placeholder instants above, so only compare the other fields' messages and the date ones when empty.
-    for (const field of ['name', 'locales', 'defaultLocale'] as const) expect(mine.errors[field]).toBe(theirs[field])
-    if (!values.startDate) expect(mine.errors.startDate).toBe(theirs.startDate)
-    if (!values.endDate || mine.errors.endDate === 'endBeforeStart') expect(mine.errors.endDate).toBe(theirs.endDate)
+    for (const field of ['name', 'locales', 'defaultLocale'] as const) {
+      expect(mine.errors[field]).toBe(theirs[field])
+    }
+    if (!values.startDate) {
+      expect(mine.errors.startDate).toBe(theirs.startDate)
+    }
+    if (!values.endDate || mine.errors.endDate === 'endBeforeStart') {
+      expect(mine.errors.endDate).toBe(theirs.endDate)
+    }
   })
 })
 

@@ -119,7 +119,9 @@ describe('DayOverview', () => {
   })
   it('shows "+ Abbau" at the last day (the teardown day after the event) and adds the day after it', async () => {
     const w = render()
-    for (let i = 0; i < 4; i++) await w.get('[data-test="next"]').trigger('click')
+    for (let i = 0; i < 4; i++) {
+      await w.get('[data-test="next"]').trigger('click')
+    }
     expect(w.find('[data-test="next"]').exists()).toBe(false)
     expect(w.get('[data-test="day-label"]').text()).toBe('days.phase.teardown')
     await w.get('[data-test="add-teardown"]').trigger('click')

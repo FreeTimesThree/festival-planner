@@ -10,8 +10,14 @@ function flatten(messages: Messages, prefix = ''): Map<string, string> {
   const out = new Map<string, string>()
   for (const [k, v] of Object.entries(messages)) {
     const key = prefix ? `${prefix}.${k}` : k
-    if (typeof v === 'string') out.set(key, v)
-    else for (const [fk, fv] of flatten(v, key)) out.set(fk, fv)
+    if (typeof v === 'string') {
+      out.set(key, v)
+    }
+    else {
+      for (const [fk, fv] of flatten(v, key)) {
+        out.set(fk, fv)
+      }
+    }
   }
   return out
 }
@@ -27,10 +33,14 @@ export function diffLocaleKeys(a: Messages, b: Messages): LocaleDiff {
   const placeholderMismatch: LocaleDiff['placeholderMismatch'] = []
   for (const [key, va] of fa) {
     const vb = fb.get(key)
-    if (vb === undefined) continue
+    if (vb === undefined) {
+      continue
+    }
     const pa = placeholders(va)
     const pb = placeholders(vb)
-    if (pa.join() !== pb.join()) placeholderMismatch.push({ key, a: pa, b: pb })
+    if (pa.join() !== pb.join()) {
+      placeholderMismatch.push({ key, a: pa, b: pb })
+    }
   }
   return {
     missingInB: [...fa.keys()].filter(k => !fb.has(k)),

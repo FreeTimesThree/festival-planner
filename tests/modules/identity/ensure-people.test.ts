@@ -29,7 +29,9 @@ describe('ensurePeople', () => {
     const rows = await personRows([existing, ...fresh])
     expect(rows).toHaveLength(3)
     expect(rows.find(r => r.email === existing)!.name).toBe('Erika')
-    for (const a of fresh) expect(rows.find(r => r.email === a)!.name).toBeNull()
+    for (const a of fresh) {
+      expect(rows.find(r => r.email === a)!.name).toBeNull()
+    }
 
     const second = await db.transaction(tx => ensurePeople(tx, [existing, ...fresh]))
     expect(second).toEqual(first)
@@ -48,7 +50,9 @@ describe('ensurePeople', () => {
     const results = await Promise.all(Array.from({ length: 4 }, (_, i) =>
       db.transaction(tx => ensurePeople(tx, i % 2 ? [...list].reverse() : list))))
     expect(await personRows(list)).toHaveLength(3)
-    for (const r of results) expect(r).toEqual(results[0])
+    for (const r of results) {
+      expect(r).toEqual(results[0])
+    }
   })
 
   it('stores 1000 addresses completely', async () => {

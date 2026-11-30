@@ -19,10 +19,18 @@ export type StationDetailsErrors = Partial<Record<StationDetailsField, string>>
 export function validateStationDetails(details: StationDetails): { values: StationDetails, errors: StationDetailsErrors } {
   const values = { name: details.name.trim(), location: details.location.trim(), description: details.description.trim() }
   const errors: StationDetailsErrors = {}
-  if (values.name === '') errors.name = 'nameRequired'
-  else if (values.name.length > 100) errors.name = 'nameTooLong'
-  if (values.location.length > 200) errors.location = 'locationTooLong'
-  if (values.description.length > 2000) errors.description = 'descriptionTooLong'
+  if (values.name === '') {
+    errors.name = 'nameRequired'
+  }
+  else if (values.name.length > 100) {
+    errors.name = 'nameTooLong'
+  }
+  if (values.location.length > 200) {
+    errors.location = 'locationTooLong'
+  }
+  if (values.description.length > 2000) {
+    errors.description = 'descriptionTooLong'
+  }
   return { values, errors }
 }
 
@@ -63,13 +71,17 @@ export function createStationDetailsForm(options: StationDetailsOptions) {
   /** An empty name of a new station stays silent until the user types (the save button is disabled meanwhile). */
   const shownErrors = computed(() => {
     const shown = { ...result.value.errors }
-    if (!values.name && shown.name === 'nameRequired') delete shown.name
+    if (!values.name && shown.name === 'nameRequired') {
+      delete shown.name
+    }
     return shown
   })
 
   /** The saved station, or null when invalid or refused (`errorKey` says why). An empty place or description clears it. */
   async function save(): Promise<StationDto | null> {
-    if (!canSave.value) return null
+    if (!canSave.value) {
+      return null
+    }
     const checked = result.value.values
     busy.value = true
     errorKey.value = null
@@ -109,7 +121,9 @@ export function createStationRemoval(options: { eventId: string, api: StationRem
 
   /** True when removed; the question is closed either way, `errorKey` says why it failed. */
   async function remove(stationId: string): Promise<boolean> {
-    if (busy.value) return false
+    if (busy.value) {
+      return false
+    }
     busy.value = true
     errorKey.value = null
     try {

@@ -130,7 +130,9 @@ describe('owner allowlist', () => {
     const { deps } = setup()
     const tag = randomUUID()
     const emails = [`b-${tag}@example.test`, `a-${tag}@example.test`, `c-${tag}@example.test`]
-    for (const email of emails) await addOwnerAllowlist(deps, { email })
+    for (const email of emails) {
+      await addOwnerAllowlist(deps, { email })
+    }
     const mine = (await listOwnerAllowlist(deps)).filter(e => e.includes(tag))
     expect(mine).toEqual([...emails].sort())
     const all = await listOwnerAllowlist(deps)

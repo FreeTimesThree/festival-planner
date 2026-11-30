@@ -16,9 +16,13 @@ export default defineEventHandler(async (event) => {
     // Sliding cookie: renewed only on the hourly touch, so most requests write no cookie.
     const maxAge = event.context.sessionCookieMaxAge
     const token = auth && maxAge !== undefined ? readSessionToken(event, { secure: runtime.config.secureCookies }) : undefined
-    if (token && maxAge !== undefined) setSessionCookie(event, token, { secure: runtime.config.secureCookies }, maxAge)
+    if (token && maxAge !== undefined) {
+      setSessionCookie(event, token, { secure: runtime.config.secureCookies }, maxAge)
+    }
     const { api, publicApi } = classifyPath(event.path)
-    if (api && !publicApi && !auth) throw new UnauthenticatedError()
+    if (api && !publicApi && !auth) {
+      throw new UnauthenticatedError()
+    }
   }
   catch (err) {
     return respondError(event, err)

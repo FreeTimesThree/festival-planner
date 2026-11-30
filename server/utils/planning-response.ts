@@ -19,7 +19,9 @@ export function shiftResponse(row: ShiftWithPhase) {
 /** Reads one shift back with count and phase (after create or update), so every route answers the same DTO. */
 export async function loadShiftResponse(db: Database, eventId: string, shiftId: string) {
   const row = (await listShifts(db, eventId)).find(s => s.id === shiftId)
-  if (!row) throw new ShiftNotFoundError(shiftId)
+  if (!row) {
+    throw new ShiftNotFoundError(shiftId)
+  }
   return shiftResponse(row)
 }
 

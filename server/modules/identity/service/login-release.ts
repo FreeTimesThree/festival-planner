@@ -26,7 +26,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** The reset of the per-address counters. Runs after the commit of the log row. */
 function resetAddressCounters(deps: Pick<IdentityDeps, 'limiter'>, address: string): void {
-  for (const prefix of ['pause', 'hour', 'mail']) deps.limiter.reset(`${prefix}:${address}`)
+  for (const prefix of ['pause', 'hour', 'mail']) {
+    deps.limiter.reset(`${prefix}:${address}`)
+  }
 }
 
 /**
@@ -38,13 +40,17 @@ async function authorizeMemberAccess(
   input: { actorId: string, eventId: string, personId: string },
 ): Promise<{ id: string, email: string }> {
   const denied = new ForbiddenError()
-  if (!UUID.test(input.actorId) || !UUID.test(input.eventId) || !UUID.test(input.personId)) throw denied
+  if (!UUID.test(input.actorId) || !UUID.test(input.eventId) || !UUID.test(input.personId)) {
+    throw denied
+  }
   const [actor, target, row] = await Promise.all([
     findMembership(db, input.eventId, input.actorId),
     findMembership(db, input.eventId, input.personId),
     findPersonById(db, input.personId),
   ])
-  if (!actor || !hasRole(actor, ROLE.MANAGER) || !target || !row) throw denied
+  if (!actor || !hasRole(actor, ROLE.MANAGER) || !target || !row) {
+    throw denied
+  }
   return row
 }
 
@@ -69,7 +75,9 @@ export async function releaseMemberLogin(
 
 async function requirePlatformAdmin(tx: DbOrTx, actorId: string): Promise<void> {
   const actor = UUID.test(actorId) ? await findPersonById(tx, actorId) : null
-  if (!actor || !(await platformAdminExists(tx, actor.email))) throw new ForbiddenError()
+  if (!actor || !(await platformAdminExists(tx, actor.email))) {
+    throw new ForbiddenError()
+  }
 }
 
 /** Platform admin only. Any valid address, also one without a person row (for example an allowlisted one). */
@@ -98,9 +106,15 @@ export async function releaseNetworks(deps: ReleaseDeps, input: { actorId: strin
 
 function statusOf(deps: StatusDeps, address: string, attempts: number | null | undefined): LoginStatus {
   const { limiter, limits } = deps
-  if (attempts != null && attempts >= limits.maxAttempts) return LOGIN_STATUS.CODE_LOCKED
-  if (!limiter.peek(`hour:${address}`, { max: limits.requestsPerAddressPerHour, windowMs: HOUR_MS }).allowed) return LOGIN_STATUS.RATE_LIMITED
-  if (!limiter.peek(`mail:${address}`, { max: limits.mailsPerAddressPerHour, windowMs: HOUR_MS }).allowed) return LOGIN_STATUS.MAIL_CAPPED
+  if (attempts != null && attempts >= limits.maxAttempts) {
+    return LOGIN_STATUS.CODE_LOCKED
+  }
+  if (!limiter.peek(`hour:${address}`, { max: limits.requestsPerAddressPerHour, windowMs: HOUR_MS }).allowed) {
+    return LOGIN_STATUS.RATE_LIMITED
+  }
+  if (!limiter.peek(`mail:${address}`, { max: limits.mailsPerAddressPerHour, windowMs: HOUR_MS }).allowed) {
+    return LOGIN_STATUS.MAIL_CAPPED
+  }
   return LOGIN_STATUS.OK
 }
 

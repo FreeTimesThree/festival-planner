@@ -139,7 +139,9 @@ describe('member routes: add', () => {
     expect((res.body as { code: string }).code).toBe(code)
     expect(await rows(w.ev.id)).toHaveLength(4)
     expect(await db.select().from(person).where(eq(person.email, probe))).toHaveLength(0)
-    if (code === 'invalid_address') expect(res.body).toEqual({ code, positions: [1] })
+    if (code === 'invalid_address') {
+      expect(res.body).toEqual({ code, positions: [1] })
+    }
   })
 
   it('accepts 1000 distinct addresses and refuses 1001 with too_many_members, nothing written', async () => {

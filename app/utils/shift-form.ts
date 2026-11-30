@@ -32,7 +32,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const CAPACITY_MAX = 1000
 
 function toInstant(date: string, time: string, zone: string): Date | null {
-  if (!DATE.test(date)) return null
+  if (!DATE.test(date)) {
+    return null
+  }
   try {
     const instant = localToInstant(date, time, zone)
     return isInstantInRange(instant) ? instant : null
@@ -45,7 +47,9 @@ function toInstant(date: string, time: string, zone: string): Date | null {
 /** Capacity from the text of the number field: a whole number from 1 to 1000, else null. */
 export function parseCapacity(text: string | number): number | null {
   const raw = String(text).trim()
-  if (!/^-?\d+$/.test(raw)) return null
+  if (!/^-?\d+$/.test(raw)) {
+    return null
+  }
   const value = Number(raw)
   return value >= 1 && value <= CAPACITY_MAX ? value : null
 }
@@ -57,18 +61,34 @@ export function parseCapacity(text: string | number): number | null {
  */
 export function validateShiftForm(values: ShiftFormValues, zone: string): ShiftFormResult {
   const errors: ShiftFormResult['errors'] = {}
-  if (values.stationId === '') errors.stationId = 'stationRequired'
+  if (values.stationId === '') {
+    errors.stationId = 'stationRequired'
+  }
   const endDate = values.endDate === '' ? values.date : values.endDate
   const startsAt = toInstant(values.date, values.startTime || '00:00', zone)
   const endsAt = toInstant(endDate, values.endTime || '24:00', zone)
-  if (!DATE.test(values.date)) errors.date = 'dateTimeInvalid'
-  else if (!startsAt) errors.startTime = 'dateTimeInvalid'
-  if (!DATE.test(endDate)) errors.endDate = 'dateTimeInvalid'
-  else if (!endsAt) errors.endTime = 'dateTimeInvalid'
-  if (startsAt && endsAt && endsAt.getTime() <= startsAt.getTime()) errors.endTime = 'endBeforeStart'
+  if (!DATE.test(values.date)) {
+    errors.date = 'dateTimeInvalid'
+  }
+  else if (!startsAt) {
+    errors.startTime = 'dateTimeInvalid'
+  }
+  if (!DATE.test(endDate)) {
+    errors.endDate = 'dateTimeInvalid'
+  }
+  else if (!endsAt) {
+    errors.endTime = 'dateTimeInvalid'
+  }
+  if (startsAt && endsAt && endsAt.getTime() <= startsAt.getTime()) {
+    errors.endTime = 'endBeforeStart'
+  }
   const capacity = parseCapacity(values.capacity)
-  if (capacity === null) errors.capacity = 'capacityInvalid'
-  if (Object.keys(errors).length > 0 || !startsAt || !endsAt || capacity === null) return { input: null, errors }
+  if (capacity === null) {
+    errors.capacity = 'capacityInvalid'
+  }
+  if (Object.keys(errors).length > 0 || !startsAt || !endsAt || capacity === null) {
+    return { input: null, errors }
+  }
   return { input: { stationId: values.stationId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), capacity }, errors }
 }
 
@@ -145,7 +165,9 @@ export function createShiftForm(options: ShiftFormOptions) {
   const shownErrors = computed(() => {
     const shown = { ...result.value.errors }
     delete shown.stationId
-    if (!values.date) delete shown.date
+    if (!values.date) {
+      delete shown.date
+    }
     return shown
   })
 
@@ -154,21 +176,29 @@ export function createShiftForm(options: ShiftFormOptions) {
 
   // The end date follows the start date while the checkbox is off; with it on, an end date equal to the start follows too.
   watch(() => values.date, (date, previous) => {
-    if (!endsOtherDay.value || values.endDate === '' || values.endDate === previous) values.endDate = date
+    if (!endsOtherDay.value || values.endDate === '' || values.endDate === previous) {
+      values.endDate = date
+    }
   }, { flush: 'sync' })
   watch(endsOtherDay, (on) => {
-    if (!on) values.endDate = values.date
+    if (!on) {
+      values.endDate = values.date
+    }
   }, { flush: 'sync' })
 
   /** Resolves to the saved shift, or null when the save was refused or failed (`errorKey` says why). */
   async function save(): Promise<ShiftDto | null> {
     const input = result.value.input
-    if (!input || busy.value) return null
+    if (!input || busy.value) {
+      return null
+    }
     busy.value = true
     errorKey.value = null
     errorCount.value = null
     try {
-      if (shift) return await api.update(eventId, shift.id, { startsAt: input.startsAt, endsAt: input.endsAt, capacity: input.capacity })
+      if (shift) {
+        return await api.update(eventId, shift.id, { startsAt: input.startsAt, endsAt: input.endsAt, capacity: input.capacity })
+      }
       return await api.create(eventId, input)
     }
     catch (err) {
@@ -183,7 +213,9 @@ export function createShiftForm(options: ShiftFormOptions) {
 
   /** Deletes the shift in edit mode; false when refused (`errorKey` says why). */
   async function remove(): Promise<boolean> {
-    if (!shift || busy.value) return false
+    if (!shift || busy.value) {
+      return false
+    }
     busy.value = true
     errorKey.value = null
     errorCount.value = null

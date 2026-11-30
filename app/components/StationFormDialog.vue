@@ -19,20 +19,30 @@ let finished = false
 onMounted(() => openDialog(dialog.value))
 
 function finish(event: 'saved' | 'cancelled', station: StationDto | null = null) {
-  if (finished) return
+  if (finished) {
+    return
+  }
   finished = true
-  if (event === 'saved' && station) emit('saved', station)
-  else emit('cancelled')
+  if (event === 'saved' && station) {
+    emit('saved', station)
+  }
+  else {
+    emit('cancelled')
+  }
   closeDialog(dialog.value)
 }
 
 async function submit() {
   const saved = await flow.save()
-  if (saved) finish('saved', saved)
+  if (saved) {
+    finish('saved', saved)
+  }
 }
 
 function onBackdrop(e: MouseEvent) {
-  if (isBackdropClick(e)) finish('cancelled')
+  if (isBackdropClick(e)) {
+    finish('cancelled')
+  }
 }
 </script>
 

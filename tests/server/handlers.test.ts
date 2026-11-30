@@ -62,7 +62,9 @@ beforeAll(async () => {
     admin: await createPerson(db),
   }
   await db.insert(platformAdmin).values({ email: people.admin.email })
-  for (const [name, p] of Object.entries(people)) tokens[name] = await h.createSessionFor(p.id)
+  for (const [name, p] of Object.entries(people)) {
+    tokens[name] = await h.createSessionFor(p.id)
+  }
 })
 
 afterAll(async () => {
@@ -82,7 +84,9 @@ describe('default deny and role checks', () => {
       `/api/helper/events/${'0'.repeat(8)}-0000-0000-0000-${'0'.repeat(12)}/ping`,
       `/api/manager/events/x/ping`, `/api/owner/events/x/ping`, '/api/platform/ping', '/api/me/ping',
     ]
-    for (const p of paths) expect((await get(p)).status, p).toBe(401)
+    for (const p of paths) {
+      expect((await get(p)).status, p).toBe(401)
+    }
     expect((await get('/api/auth/ping')).status).toBe(200)
     expect((await get('/api/auth/ping')).body).toEqual({ ok: true })
   })
@@ -125,7 +129,9 @@ describe('default deny and role checks', () => {
   })
 
   it('me route: any session 200', async () => {
-    for (const who of Object.keys(tokens)) expect((await get('/api/me/ping', who)).status, who).toBe(200)
+    for (const who of Object.keys(tokens)) {
+      expect((await get('/api/me/ping', who)).status, who).toBe(200)
+    }
   })
 
   it('an empty handler result answers without a body', async () => {
@@ -278,7 +284,9 @@ describe('public context', () => {
 describe('proxy warning through the middleware', () => {
   it('logs one fixed warning once for 50 requests from a loopback socket (TRUST_PROXY=false)', async () => {
     h.runtime.proxyWatch = createProxyWarningDetector({ trustProxy: false, log: m => console.warn(m) })
-    for (let i = 0; i < 60; i++) await get('/api/auth/ping')
+    for (let i = 0; i < 60; i++) {
+      await get('/api/auth/ping')
+    }
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith(WARNING_BEHIND_PROXY)
     expect(String(warn.mock.calls[0]![0])).not.toMatch(/\d+\.\d+\.\d+\.\d+/)
@@ -288,10 +296,14 @@ describe('proxy warning through the middleware', () => {
   it('with TRUST_PROXY=true warns for missing headers, not for valid ones', async () => {
     h.runtime.config.trustProxy = true
     h.runtime.proxyWatch = createProxyWarningDetector({ trustProxy: true, log: m => console.warn(m) })
-    for (let i = 0; i < 50; i++) await get('/api/auth/ping', undefined, { 'x-forwarded-for': '203.0.113.7' })
+    for (let i = 0; i < 50; i++) {
+      await get('/api/auth/ping', undefined, { 'x-forwarded-for': '203.0.113.7' })
+    }
     expect(warn).not.toHaveBeenCalled()
     h.runtime.proxyWatch = createProxyWarningDetector({ trustProxy: true, log: m => console.warn(m) })
-    for (let i = 0; i < 50; i++) await get('/api/auth/ping')
+    for (let i = 0; i < 50; i++) {
+      await get('/api/auth/ping')
+    }
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith(WARNING_NO_FORWARDED)
     h.runtime.config.trustProxy = false
@@ -303,7 +315,9 @@ describe('proxy warning detector', () => {
   const feed = (trustProxy: boolean, n: number, sample: (i: number) => { socketAddress?: string, forwardedFor?: string }) => {
     const log = vi.fn()
     const d = createProxyWarningDetector({ trustProxy, log })
-    for (let i = 0; i < n; i++) d.observe(sample(i))
+    for (let i = 0; i < n; i++) {
+      d.observe(sample(i))
+    }
     return log
   }
 

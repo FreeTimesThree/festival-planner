@@ -17,7 +17,9 @@ export function eventDateRange(event: Pick<EventDto, 'startsAt' | 'endsAt' | 'ti
   const last = formatDate(endTimed ? end : new Date(end.getTime() - 1), zone, locale)
   const t1 = startTimed ? formatTime(start, zone, locale) : ''
   const t2 = endTimed ? formatTime(end, zone, locale) : ''
-  if (first === last && startTimed && endTimed) return `${first} ${t1} – ${t2}`
+  if (first === last && startTimed && endTimed) {
+    return `${first} ${t1} – ${t2}`
+  }
   const left = startTimed ? `${first} ${t1}` : first
   const right = endTimed ? `${last} ${t2}` : last
   return left === right ? left : `${left} – ${right}`

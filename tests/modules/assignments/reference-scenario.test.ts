@@ -66,8 +66,12 @@ describe('reference festival scenario', () => {
         return { shiftId: pick(stationShifts).id }
       })
       // some attempts in any shift, also setup/teardown ones (and repeats -> AlreadySignedUp or Overlap)
-      if (rand() < 0.5) attempts.push({ shiftId: pick(eventShifts).id })
-      if (rand() < 0.2) attempts.push({ shiftId: pick(shifts).id })
+      if (rand() < 0.5) {
+        attempts.push({ shiftId: pick(eventShifts).id })
+      }
+      if (rand() < 0.2) {
+        attempts.push({ shiftId: pick(shifts).id })
+      }
       return { personId: p.id, attempts }
     })
 
@@ -86,7 +90,9 @@ describe('reference festival scenario', () => {
         catch (error) {
           const name = error instanceof Error ? error.constructor.name : String(error)
           counts.set(name, (counts.get(name) ?? 0) + 1)
-          if (!acceptable.some(cls => error instanceof cls)) unexpected.push(error)
+          if (!acceptable.some(cls => error instanceof cls)) {
+            unexpected.push(error)
+          }
         }
       }
     }))
@@ -135,7 +141,9 @@ describe('reference festival scenario', () => {
     expect(rows).toHaveLength(seeded.assignments)
     const capacity = new Map(seeded.shifts.map(s => [s.id, s.capacity]))
     const perShift = new Map<string, number>()
-    for (const r of rows) perShift.set(r.shiftId, (perShift.get(r.shiftId) ?? 0) + 1)
+    for (const r of rows) {
+      perShift.set(r.shiftId, (perShift.get(r.shiftId) ?? 0) + 1)
+    }
     expect([...perShift].every(([id, n]) => n <= capacity.get(id)!)).toBe(true)
     expect([...perShift].some(([id, n]) => n === capacity.get(id))).toBe(true) // full shifts
     expect(perShift.size).toBeLessThan(seeded.shifts.length) // and empty ones

@@ -19,7 +19,9 @@ function onSaved() {
 }
 
 async function onRemove(stationId: string) {
-  if (await removal.remove(stationId)) emit('refresh')
+  if (await removal.remove(stationId)) {
+    emit('refresh')
+  }
 }
 </script>
 

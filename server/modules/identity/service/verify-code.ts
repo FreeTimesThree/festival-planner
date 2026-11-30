@@ -47,26 +47,40 @@ export async function verifyCode(deps: VerifyCodeDeps, input: VerifyCodeInput): 
     return fail(VERIFY_FAILURE.RATE_LIMITED)
   }
   const { result, justLocked } = await attempt(deps, input)
-  if (!result.ok && failKey && COUNTED_FAILURES.has(result.reason)) deps.limiter.hit(failKey, HOUR_MS)
+  if (!result.ok && failKey && COUNTED_FAILURES.has(result.reason)) {
+    deps.limiter.hit(failKey, HOUR_MS)
+  }
   // After the commit; once per code: only the guess that brought `attempts` up to the maximum.
-  if (justLocked) deps.signals.record(ABUSE_SIGNAL.CODE_LOCKED, source)
-  if (!result.ok && result.reason === VERIFY_FAILURE.EXPIRED) deps.signals.record(ABUSE_SIGNAL.CODE_EXPIRED, source)
+  if (justLocked) {
+    deps.signals.record(ABUSE_SIGNAL.CODE_LOCKED, source)
+  }
+  if (!result.ok && result.reason === VERIFY_FAILURE.EXPIRED) {
+    deps.signals.record(ABUSE_SIGNAL.CODE_EXPIRED, source)
+  }
   return result
 }
 
 async function attempt(deps: VerifyCodeDeps, input: VerifyCodeInput): Promise<{ result: VerifyCodeResult, justLocked: boolean }> {
   const address = normalizeAddress(input.address)
   const code = normalizeCode(input.code)
-  if (!address || !code) return { result: fail(VERIFY_FAILURE.MALFORMED), justLocked: false }
+  if (!address || !code) {
+    return { result: fail(VERIFY_FAILURE.MALFORMED), justLocked: false }
+  }
 
   return deps.db.transaction(async (tx): Promise<{ result: VerifyCodeResult, justLocked: boolean }> => {
     const done = (result: VerifyCodeResult, justLocked = false) => ({ result, justLocked })
     const row = await lockNewestOpenCode(tx, address)
     // After the lock wait: a request that waited on the row lock must be judged at the real time.
     const now = deps.clock()
-    if (!row) return done(fail(VERIFY_FAILURE.NO_OPEN_CODE))
-    if (codeIsExpired(row, now)) return done(fail(VERIFY_FAILURE.EXPIRED))
-    if (codeIsLocked(row, deps.limits)) return done(fail(VERIFY_FAILURE.LOCKED))
+    if (!row) {
+      return done(fail(VERIFY_FAILURE.NO_OPEN_CODE))
+    }
+    if (codeIsExpired(row, now)) {
+      return done(fail(VERIFY_FAILURE.EXPIRED))
+    }
+    if (codeIsLocked(row, deps.limits)) {
+      return done(fail(VERIFY_FAILURE.LOCKED))
+    }
 
     if (!codesEqual(hashCode(deps.secret, address, code), row.codeHash)) {
       const attempts = await incrementAttempts(tx, row.id)
@@ -76,7 +90,9 @@ async function attempt(deps: VerifyCodeDeps, input: VerifyCodeInput): Promise<{ 
     await consumeCode(tx, row.id, now)
     const personId = await findOrCreateEligiblePerson(tx, address)
     // The code stays consumed: eligibility was lost after the request (for example allowlist removal).
-    if (!personId) return done(fail(VERIFY_FAILURE.NOT_ELIGIBLE))
+    if (!personId) {
+      return done(fail(VERIFY_FAILURE.NOT_ELIGIBLE))
+    }
 
     const token = newToken(deps.random(TOKEN_BYTES))
     const sessionId = await insertSession(tx, { personId, tokenHash: hashToken(token), now })

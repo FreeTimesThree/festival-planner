@@ -24,9 +24,13 @@ export function createMailbox(dir: string) {
 
   async function load(): Promise<void> {
     const names = (await readdir(dir)).filter(n => n.endsWith('.json') && !seen.has(n)).sort()
-    for (const n of names) seen.add(n)
+    for (const n of names) {
+      seen.add(n)
+    }
     const mails = await Promise.all(names.map(async n => JSON.parse(await readFile(join(dir, n), 'utf8')) as StoredMail))
-    for (const m of mails) byAddress.set(m.to, [...(byAddress.get(m.to) ?? []), m])
+    for (const m of mails) {
+      byAddress.set(m.to, [...(byAddress.get(m.to) ?? []), m])
+    }
   }
   const refresh = () => (chain = chain.then(load))
 

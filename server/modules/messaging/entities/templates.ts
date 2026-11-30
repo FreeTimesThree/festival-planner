@@ -16,7 +16,9 @@ const MARKER = /\{\{\s*(\w+)\s*\}\}/g
 function fill(source: string, vars: Record<string, string>): string {
   return source.replace(MARKER, (_m, name: string) => {
     const value = vars[name]
-    if (value === undefined) throw new TemplateError(name)
+    if (value === undefined) {
+      throw new TemplateError(name)
+    }
     return value
   })
 }
@@ -66,7 +68,9 @@ export function resolveTemplate(
   override?: MailTemplate,
   editable: readonly MailTemplateKind[] = EDITABLE_KINDS,
 ): MailTemplate {
-  if (override && editable.includes(kind)) return override
+  if (override && editable.includes(kind)) {
+    return override
+  }
   const byLocale = DEFAULT_TEMPLATES[kind]
   // `hasOwn`: a value like 'toString' must not reach the prototype; unknown locales get the default.
   return Object.hasOwn(byLocale, locale) ? byLocale[locale] : byLocale[DEFAULT_LOCALE]

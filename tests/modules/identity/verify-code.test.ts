@@ -91,14 +91,20 @@ const wrong = (code: string) => (code[0] === 'Z' ? 'Y' : 'Z') + code.slice(1)
 describe('verifyCode: success', () => {
   it.each(['allowlist', 'admin'])('%s without person: creates the person and a session', async (kind) => {
     const address = addr()
-    if (kind === 'allowlist') await db.insert(ownerAllowlist).values({ email: address })
-    else await db.insert(platformAdmin).values({ email: address })
+    if (kind === 'allowlist') {
+      await db.insert(ownerAllowlist).values({ email: address })
+    }
+    else {
+      await db.insert(platformAdmin).values({ email: address })
+    }
     const { deps, request } = setup()
     const code = await request(address)
 
     const result = await verifyCode(deps, { ip: null, address, code })
     expect(result.ok).toBe(true)
-    if (!result.ok) return
+    if (!result.ok) {
+      return
+    }
     const people = await peopleWith(address)
     expect(people).toHaveLength(1)
     expect(people[0]).toMatchObject({ id: result.personId, name: null })
@@ -117,7 +123,9 @@ describe('verifyCode: success', () => {
     advance(2 * MIN)
     const second = await verifyCode(deps, { ip: null, address: p.email, code: await request(p.email) })
     expect(first.ok && second.ok).toBe(true)
-    if (!first.ok || !second.ok) return
+    if (!first.ok || !second.ok) {
+      return
+    }
     expect(first.personId).toBe(p.id)
     expect(second.personId).toBe(p.id)
     expect(first.token).not.toBe(second.token)
@@ -129,7 +137,9 @@ describe('verifyCode: success', () => {
     const p = await createPerson(db)
     const { deps, request } = setup()
     const result = await verifyCode(deps, { ip: null, address: p.email, code: await request(p.email) })
-    if (!result.ok) throw new Error('expected success')
+    if (!result.ok) {
+      throw new Error('expected success')
+    }
     const [row] = await sessionsOf(p.id)
     expect(row!.tokenHash).toMatch(/^[0-9a-f]{64}$/)
     expect(row!.tokenHash).toBe(hashToken(result.token))
@@ -328,7 +338,9 @@ describe('verifyCode: failures per IP', () => {
 
   it('NO_OPEN_CODE counts against the IP budget', async () => {
     const { deps } = setup({ limits: { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 2 } })
-    for (let i = 0; i < 2; i++) await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '3.3.3.1' })
+    for (let i = 0; i < 2; i++) {
+      await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '3.3.3.1' })
+    }
     expect(await verifyCode(deps, { address: addr(), code: 'ABCD1234', ip: '3.3.3.1' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
   })
 
@@ -339,7 +351,9 @@ describe('verifyCode: failures per IP', () => {
     const row = await seedCode(locked.email, 'ABCD1234')
     await db.update(loginCode).set({ attempts: IDENTITY_LIMITS.maxAttempts }).where(eq(loginCode.id, row.id))
     const unknown = [addr(), addr(), addr()]
-    for (const a of unknown) await seedCode(a, 'ABCD1234')
+    for (const a of unknown) {
+      await seedCode(a, 'ABCD1234')
+    }
     for (let i = 0; i < 3; i++) {
       expect(await verifyCode(deps, { address: locked.email, code: 'ABCD1234', ip })).toEqual({ ok: false, reason: VERIFY_FAILURE.LOCKED })
       expect(await verifyCode(deps, { address: 'nope', code: 'x', ip })).toEqual({ ok: false, reason: VERIFY_FAILURE.MALFORMED })
@@ -376,7 +390,9 @@ describe('getSession and signOut', () => {
     const p = await createPerson(db, { name: 'Anna' })
     const ctx = setup()
     const result = await verifyCode(ctx.deps, { ip: null, address: p.email, code: await ctx.request(p.email) })
-    if (!result.ok) throw new Error('login failed')
+    if (!result.ok) {
+      throw new Error('login failed')
+    }
     const lastActive = async () => (await sessionsOf(p.id))[0]?.lastActiveAt.getTime()
     return { ...ctx, p, token: result.token, sessionId: result.sessionId, lastActive }
   }
@@ -476,7 +492,9 @@ describe('no leaks', () => {
     const code = await request(p.email)
     await verifyCode(deps, { ip: null, address: p.email, code: wrong(code) })
     const result = await verifyCode(deps, { ip: null, address: p.email, code })
-    if (!result.ok) throw new Error('login failed')
+    if (!result.ok) {
+      throw new Error('login failed')
+    }
     await getSession(deps, result.token)
     await signOut(deps, result.token)
     vi.restoreAllMocks()
@@ -502,7 +520,9 @@ describe('verifyCode: abuse signals', () => {
     const signals = createRecordingSignals()
     const { deps, request } = setup({ signals })
     const code = await request(p.email)
-    for (let i = 0; i < 4; i++) await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code: wrong(code) })
+    for (let i = 0; i < 4; i++) {
+      await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code: wrong(code) })
+    }
     expect(signals.calls).toEqual([])
     await verifyCode(deps, { ip: '203.0.113.7', address: p.email, code: wrong(code) })
     expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.CODE_LOCKED, source: '203.0.113.7' }])
@@ -515,14 +535,18 @@ describe('verifyCode: abuse signals', () => {
     const signals = createRecordingSignals()
     const { deps, request } = setup({ signals })
     const code = await request(p.email)
-    for (let i = 0; i < 5; i++) await verifyCode(deps, { ip: null, address: p.email, code: wrong(code) })
+    for (let i = 0; i < 5; i++) {
+      await verifyCode(deps, { ip: null, address: p.email, code: wrong(code) })
+    }
     expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.CODE_LOCKED, source: null }])
   })
 
   it('records VERIFY_IP_LIMITED for the attempt after the failure budget is used up', async () => {
     const signals = createRecordingSignals()
     const { deps } = setup({ signals, limits: { ...IDENTITY_LIMITS, verifyFailuresPerIpPerHour: 5 } })
-    for (let i = 0; i < 5; i++) await verifyCode(deps, { ip: '2001:db8:1:2:aaaa::1', address: addr(), code: 'ABCD2345' })
+    for (let i = 0; i < 5; i++) {
+      await verifyCode(deps, { ip: '2001:db8:1:2:aaaa::1', address: addr(), code: 'ABCD2345' })
+    }
     expect(signals.calls).toEqual([])
     expect(await verifyCode(deps, { ip: '2001:db8:1:2:bbbb::2', address: addr(), code: 'ABCD2345' })).toEqual({ ok: false, reason: VERIFY_FAILURE.RATE_LIMITED })
     expect(signals.calls).toEqual([{ signal: ABUSE_SIGNAL.VERIFY_IP_LIMITED, source: '2001:db8:1:2::/64' }])

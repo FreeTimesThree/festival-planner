@@ -273,7 +273,9 @@ describe('parseMailConfig', () => {
       { providers: [] },
       'text',
     ]
-    for (const j of bad) expect(() => parseMailConfig(j, prodEnv)).toThrow(MailConfigError)
+    for (const j of bad) {
+      expect(() => parseMailConfig(j, prodEnv)).toThrow(MailConfigError)
+    }
   })
   it('rejects non-positive budgets', () => {
     for (const v of [0, -1, 'abc', 1.5]) {

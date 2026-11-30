@@ -49,8 +49,12 @@ export function formatCodeInput(raw: string): string {
 function errorFor(err: unknown): LoginError {
   // `ApiError` from the api client, read by its `code` (importing it would pull Nuxt auto-imports into the tests' typecheck).
   const code = (err as { code?: unknown } | null)?.code
-  if (code === 'too_many_requests') return LOGIN_ERROR.TOO_MANY
-  if (code === 'invalid_code') return LOGIN_ERROR.INVALID_CODE
+  if (code === 'too_many_requests') {
+    return LOGIN_ERROR.TOO_MANY
+  }
+  if (code === 'invalid_code') {
+    return LOGIN_ERROR.INVALID_CODE
+  }
   return LOGIN_ERROR.GENERIC
 }
 
@@ -70,22 +74,30 @@ export function createLoginFlow(deps: LoginDeps) {
 
   const codeDisplay = computed({
     get: () => codeInput.value,
-    set: (value: string) => { codeInput.value = formatCodeInput(value) },
+    set: (value: string) => {
+      codeInput.value = formatCodeInput(value)
+    },
   })
 
   function init() {
     const hash = deps.readHash()
-    if (!hash) return
+    if (!hash) {
+      return
+    }
     deps.clearHash() // at once, also when the values are malformed
     const parsed = parseLoginFragment(hash)
-    if (!parsed) return
+    if (!parsed) {
+      return
+    }
     address.value = parsed.address
     linkCode = parsed.code
     step.value = LOGIN_STEP.LINK
   }
 
   async function guarded(action: () => Promise<void>) {
-    if (busy.value) return
+    if (busy.value) {
+      return
+    }
     busy.value = true
     error.value = null
     try {

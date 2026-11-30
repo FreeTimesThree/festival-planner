@@ -48,7 +48,9 @@ export function createTeamActions(options: { eventId: string, api: TeamApi }) {
   }
 
   async function run(action: () => Promise<void>): Promise<boolean> {
-    if (busy.value) return false
+    if (busy.value) {
+      return false
+    }
     busy.value = true
     reset()
     try {
@@ -91,7 +93,9 @@ export function createTeamActions(options: { eventId: string, api: TeamApi }) {
   /** Adds the removed address again as helper; only offered when no sign-ups were deleted. */
   async function undo(): Promise<boolean> {
     const status = removal.value
-    if (!status || status.deleted > 0) return false
+    if (!status || status.deleted > 0) {
+      return false
+    }
     return run(async () => {
       await api.add(eventId, [status.address], MEMBER_ROLE.HELPER)
     })
@@ -136,14 +140,20 @@ export function createMemberAddForm(options: { eventId: string, api: Pick<TeamAp
 
   /** Why saving is not possible, as a key below `members.add.`; null when it is possible or the field is untouched. */
   const hintKey = computed(() => {
-    if (parsed.value.overLimit) return 'overLimit'
-    if (parsed.value.invalidAddresses.length > 0) return 'invalidEntries'
+    if (parsed.value.overLimit) {
+      return 'overLimit'
+    }
+    if (parsed.value.invalidAddresses.length > 0) {
+      return 'invalidEntries'
+    }
     return null
   })
 
   /** True when saved (the field is emptied); `errorKey` says why not. */
   async function save(): Promise<boolean> {
-    if (!canSave.value) return false
+    if (!canSave.value) {
+      return false
+    }
     busy.value = true
     errorKey.value = null
     result.value = null

@@ -23,7 +23,9 @@ function onAdd(day: string, stationId?: string, startTime?: string) {
 
 function onEdit(shiftId: string) {
   const shift = shifts.value?.find(s => s.id === shiftId)
-  if (shift && event.value) dialog.value = { day: shift.startsAt.slice(0, 10), shift }
+  if (shift && event.value) {
+    dialog.value = { day: shift.startsAt.slice(0, 10), shift }
+  }
 }
 
 async function onSaved() {

@@ -10,10 +10,14 @@ export default definePublicHandler({ body }, async (ctx) => {
   const { config } = getAppRuntime()
   const result = await verifyCode(ctx.deps, { address: ctx.body.address, code: ctx.body.code, ip: ctx.ip })
   // All failure reasons look the same to the caller.
-  if (!result.ok) throw new InvalidCodeError()
+  if (!result.ok) {
+    throw new InvalidCodeError()
+  }
   // Session renewal: a session that came with the request ends here.
   const old = readSessionToken(ctx.event, { secure: config.secureCookies })
-  if (old) await signOut(ctx.deps, old)
+  if (old) {
+    await signOut(ctx.deps, old)
+  }
   setSessionCookie(ctx.event, result.token, { secure: config.secureCookies })
   return { ok: true }
 })

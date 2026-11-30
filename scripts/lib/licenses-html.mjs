@@ -7,7 +7,9 @@ const SPDX_ID = /^[A-Za-z0-9.+-]+$/
 
 /** Reads the license text files of a package folder; empty string when there are none. */
 export function readLicenseText(dir) {
-  if (!existsSync(dir)) return ''
+  if (!existsSync(dir)) {
+    return ''
+  }
   const texts = readdirSync(dir)
     .filter(file => TEXT_FILE.test(file) && statSync(join(dir, file)).isFile())
     .sort()
@@ -24,15 +26,21 @@ export function splitLicenseText(text) {
   const copyrights = []
   const body = []
   for (const line of text.split(/\r?\n/)) {
-    if (COPYRIGHT_LINE.test(line)) copyrights.push(line.trim())
-    else body.push(line.trimEnd())
+    if (COPYRIGHT_LINE.test(line)) {
+      copyrights.push(line.trim())
+    }
+    else {
+      body.push(line.trimEnd())
+    }
   }
   return { copyrights, body: body.join('\n').replace(/\n{3,}/g, '\n\n').trim() }
 }
 
 function packageUrl(name, homepage, versions) {
   const npm = `https://www.npmjs.com/package/${name}`
-  if (!homepage || versions.some(v => homepage.includes(v))) return npm
+  if (!homepage || versions.some(v => homepage.includes(v))) {
+    return npm
+  }
   return homepage
 }
 
@@ -55,9 +63,13 @@ export function generateLicensesHtml({ prod, repositoryUrl, resetCss, templates,
   const byLicense = new Map() // licenseId -> Map(name -> { url, anchor })
   const sections = new Map() // `${licenseId}\0${normalised body}` -> { id, licenseId, body, copyrights: Map(line -> Set(names)), names }
   for (const [licenseId, entries] of Object.entries(prod)) {
-    if (!byLicense.has(licenseId)) byLicense.set(licenseId, new Map())
+    if (!byLicense.has(licenseId)) {
+      byLicense.set(licenseId, new Map())
+    }
     for (const entry of entries) {
-      if (byLicense.get(licenseId).has(entry.name)) continue
+      if (byLicense.get(licenseId).has(entry.name)) {
+        continue
+      }
       const text = (entry.paths ?? []).map(readText).find(Boolean)?.trim() ?? ''
       const url = packageUrl(entry.name, entry.homepage, entry.versions ?? [])
       let anchor = null
@@ -70,7 +82,9 @@ export function generateLicensesHtml({ prod, repositoryUrl, resetCss, templates,
         const section = sections.get(key)
         section.names.add(entry.name)
         for (const line of copyrights) {
-          if (!section.copyrights.has(line)) section.copyrights.set(line, new Set())
+          if (!section.copyrights.has(line)) {
+            section.copyrights.set(line, new Set())
+          }
           section.copyrights.get(line).add(entry.name)
         }
         anchor = section.id

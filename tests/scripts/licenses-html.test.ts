@@ -53,7 +53,9 @@ describe('licenses-html', () => {
   const html = generate()
 
   it('lists every package name with its license', () => {
-    for (const name of ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']) expect(html).toContain(`>${name}</a>`)
+    for (const name of ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']) {
+      expect(html).toContain(`>${name}</a>`)
+    }
     expect(html).toContain('>MIT</a>')
     expect(html).toContain('>ISC</a>')
   })
@@ -92,7 +94,9 @@ describe('licenses-html', () => {
     expect(html).toContain('href="https://spdx.org/licenses/ISC.html"')
   })
   it('leaks no versions, authors, descriptions or paths', () => {
-    for (const secret of ['9.8.7', 'Secret Author', 'Secret description', '/p/alpha']) expect(html).not.toContain(secret)
+    for (const secret of ['9.8.7', 'Secret Author', 'Secret description', '/p/alpha']) {
+      expect(html).not.toContain(secret)
+    }
   })
   it('lists a package installed in several versions once', () => {
     const multi = { MIT: [entry('alpha', 'MIT', { versions: ['1.0.0', '2.0.0'], paths: ['/p/alpha', '/p/alpha2'] })] }

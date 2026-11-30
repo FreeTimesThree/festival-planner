@@ -18,8 +18,9 @@ describe('page default-deny', () => {
   })
 
   it('sends every non-public path without a session to /login', () => {
-    for (const path of ['/', '/manager', '/manager/events/e1/stations', '/helper', '/owner', '/anything'])
+    for (const path of ['/', '/manager', '/manager/events/e1/stations', '/helper', '/owner', '/anything']) {
       expect(guardRoute({ path, isPublic: false }, false)).toBe('/login')
+    }
     expect(guardRoute({ path: '/login', isPublic: true }, false)).toBeNull()
   })
 

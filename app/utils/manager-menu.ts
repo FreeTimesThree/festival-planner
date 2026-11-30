@@ -11,7 +11,9 @@ export interface MenuEntry {
  * for the event itself carries the event's name (fallback: the translated "Overview").
  */
 export function managerMenu(eventId: string | null, eventName: string | null = null): MenuEntry[] {
-  if (!eventId) return []
+  if (!eventId) {
+    return []
+  }
   const base = `/manager/events/${encodeURIComponent(eventId)}`
   return [
     { labelKey: 'nav.home', to: '/manager' },

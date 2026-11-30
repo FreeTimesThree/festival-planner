@@ -10,7 +10,9 @@ const allowlist = JSON.parse(readFileSync(join(here, 'external-hosts.allowlist.j
 const { ok, findings } = checkExternalUrls(dir, allowlist)
 if (!ok) {
   console.error('External URLs found (not on scripts/external-hosts.allowlist.json):')
-  for (const f of findings) console.error(`  ${f.file}: ${f.url}`)
+  for (const f of findings) {
+    console.error(`  ${f.file}: ${f.url}`)
+  }
   process.exit(1)
 }
 console.log(`No external URLs in ${dir}.`)

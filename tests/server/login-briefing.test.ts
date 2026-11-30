@@ -102,12 +102,18 @@ const advance = (ms: number) => {
 }
 
 function track(...values: string[]) {
-  for (const v of values) secrets.add(v.toLowerCase())
+  for (const v of values) {
+    secrets.add(v.toLowerCase())
+  }
 }
 
 function note(res: { status: number, headers: Headers }) {
-  if (res.status === 429) stats.status429++
-  if (res.headers.has('retry-after')) stats.retryAfter++
+  if (res.status === 429) {
+    stats.status429++
+  }
+  if (res.headers.has('retry-after')) {
+    stats.retryAfter++
+  }
 }
 
 async function requestCode(address: string, ip: string) {
@@ -278,7 +284,9 @@ describe('login simulation: shared network', () => {
 
     // Every answer is the plain 401, also after the budget (100 counted wrong guesses).
     expect(attackerAnswers).toHaveLength(150)
-    for (const a of attackerAnswers) expect(a).toEqual({ status: 401, body: { code: 'invalid_code' }, cookies: [] })
+    for (const a of attackerAnswers) {
+      expect(a).toEqual({ status: 401, body: { code: 'invalid_code' }, cookies: [] })
+    }
     expect(signals.summary().counts[ABUSE_SIGNAL.VERIFY_IP_LIMITED]).toBe(50)
 
     // Even a correct code is refused from the attacker IP once the budget is used up ...

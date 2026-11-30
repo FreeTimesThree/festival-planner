@@ -70,9 +70,15 @@ const codeOf = (m: MailMessage) => normalizeCode(/[0-9A-Z]{4}-[0-9A-Z]{4}/.exec(
 describe('requestCode: known addresses', () => {
   it.each(['person', 'allowlist', 'admin'])('sends one immediate mail for %s', async (kind) => {
     const address = addr()
-    if (kind === 'person') await createPerson(db, { email: address })
-    if (kind === 'allowlist') await db.insert(ownerAllowlist).values({ email: address })
-    if (kind === 'admin') await db.insert(platformAdmin).values({ email: address })
+    if (kind === 'person') {
+      await createPerson(db, { email: address })
+    }
+    if (kind === 'allowlist') {
+      await db.insert(ownerAllowlist).values({ email: address })
+    }
+    if (kind === 'admin') {
+      await db.insert(platformAdmin).values({ email: address })
+    }
     const { deps, sent } = setup()
     expect(await requestCode(deps, { ip: null, address })).toEqual({ accepted: true })
     await settlePendingMail()
@@ -166,7 +172,9 @@ describe('requestCode: limits', () => {
   it('hourly: the 13th request is refused, for known and unknown alike', async () => {
     for (const isKnown of [true, false]) {
       const address = addr()
-      if (isKnown) await createPerson(db, { email: address })
+      if (isKnown) {
+        await createPerson(db, { email: address })
+      }
       const { deps, advance } = setup()
       for (let i = 0; i < 12; i++) {
         await requestCode(deps, { ip: null, address })
@@ -183,7 +191,9 @@ describe('requestCode: limits', () => {
   it('IP: 600 requests for 600 different addresses pass, the 601st from one IP is refused', async () => {
     expect(IDENTITY_LIMITS.requestsPerIpPerHour).toBe(600)
     const { deps } = setup()
-    for (let i = 0; i < 600; i++) await requestCode(deps, { address: addr(), ip: '1.2.3.4' })
+    for (let i = 0; i < 600; i++) {
+      await requestCode(deps, { address: addr(), ip: '1.2.3.4' })
+    }
     await refusal(requestCode(deps, { address: addr(), ip: '1.2.3.4' }))
     await requestCode(deps, { address: addr(), ip: '1.2.3.5' })
     await requestCode(deps, { ip: null, address: addr() })
@@ -261,8 +271,12 @@ describe('requestCode: mail language', () => {
   }
   const mk = async (loc: 'de' | 'en' | null, kind: 'person' | 'allow' | 'none') => {
     const address = addr()
-    if (kind === 'person') await createPerson(db, { email: address, locale: loc })
-    else await db.insert(ownerAllowlist).values({ email: address })
+    if (kind === 'person') {
+      await createPerson(db, { email: address, locale: loc })
+    }
+    else {
+      await db.insert(ownerAllowlist).values({ email: address })
+    }
     return address
   }
 
@@ -389,7 +403,9 @@ describe('requestCode: fresh code and mail cap', () => {
 describe('requestCode: ip', () => {
   it('null skips the IP check', async () => {
     const { deps } = setup({ limits: { ...IDENTITY_LIMITS, requestsPerIpPerHour: 1 } })
-    for (let i = 0; i < 3; i++) await requestCode(deps, { ip: null, address: addr() })
+    for (let i = 0; i < 3; i++) {
+      await requestCode(deps, { ip: null, address: addr() })
+    }
   })
 
   it('addresses of one IPv6 /64 and the mapped form share the budget', async () => {

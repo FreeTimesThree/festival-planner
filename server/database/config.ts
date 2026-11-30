@@ -9,7 +9,9 @@ const DEFAULT_POOL_MAX = 10
 
 function readWholeNumber(env: Record<string, string | undefined>, name: string, lowest: number): number | undefined {
   const raw = env[name]?.trim()
-  if (!raw) return undefined
+  if (!raw) {
+    return undefined
+  }
   if (!/^\d+$/.test(raw) || Number(raw) < lowest) {
     throw new Error(`${name} must be ${lowest === 0 ? 'a non-negative' : 'a positive'} integer, got "${raw}"`)
   }

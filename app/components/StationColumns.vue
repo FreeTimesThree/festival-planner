@@ -27,11 +27,15 @@ const trackEl = ref<HTMLElement | null>(null)
 const nav = ref<StationNav>({ visible: false, canPrevious: false, canNext: false })
 const updateNav = () => {
   const el = trackEl.value
-  if (el) nav.value = stationNav(el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length)
+  if (el) {
+    nav.value = stationNav(el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length)
+  }
 }
 const go = (direction: -1 | 1) => {
   const el = trackEl.value
-  if (el) el.scrollTo?.({ left: stationScrollTarget(direction, el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length), behavior: 'smooth' })
+  if (el) {
+    el.scrollTo?.({ left: stationScrollTarget(direction, el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length), behavior: 'smooth' })
+  }
 }
 let observer: ResizeObserver | undefined
 onMounted(() => {

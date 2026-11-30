@@ -16,10 +16,14 @@ declare module 'h3' {
 
 /** Looks the session up once per request and caches the result on the event context. */
 export async function loadAuth(event: H3Event, runtime: AppRuntime): Promise<Auth | null> {
-  if (event.context.auth !== undefined) return event.context.auth
+  if (event.context.auth !== undefined) {
+    return event.context.auth
+  }
   const token = readSessionToken(event, { secure: runtime.config.secureCookies })
   const found = token ? await getSession(runtime.deps, token) : null
-  if (found?.cookieMaxAgeSeconds !== undefined) event.context.sessionCookieMaxAge = found.cookieMaxAgeSeconds
+  if (found?.cookieMaxAgeSeconds !== undefined) {
+    event.context.sessionCookieMaxAge = found.cookieMaxAgeSeconds
+  }
   event.context.auth = found ? { person: found.person, sessionId: found.sessionId } : null
   return event.context.auth
 }
@@ -27,6 +31,8 @@ export async function loadAuth(event: H3Event, runtime: AppRuntime): Promise<Aut
 /** Auth of the request or `UnauthenticatedError`. Wrappers call this themselves, not only the middleware. */
 export async function requireAuth(event: H3Event, runtime: AppRuntime): Promise<Auth> {
   const auth = await loadAuth(event, runtime)
-  if (!auth) throw new UnauthenticatedError()
+  if (!auth) {
+    throw new UnauthenticatedError()
+  }
   return auth
 }

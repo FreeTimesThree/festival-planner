@@ -25,7 +25,9 @@ async function countAppliedMigrations(pool) {
   const { rows: tables } = await pool.query(
     `SELECT 1 FROM information_schema.tables WHERE table_schema = 'drizzle' AND table_name = '__drizzle_migrations'`,
   )
-  if (tables.length === 0) return 0
+  if (tables.length === 0) {
+    return 0
+  }
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations')
   return rows[0].n
 }

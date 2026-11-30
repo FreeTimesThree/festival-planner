@@ -12,4 +12,6 @@ export default withNuxt(
   ...i18nLocalesConfig(),
   enumConfig(),
   ...sharedAliasConfig(),
+  // Always braces, also for one-line bodies.
+  { files: ['**/*.{ts,mts,js,mjs,vue}'], rules: { 'curly': ['error', 'all'], '@stylistic/brace-style': ['error', 'stroustrup', { allowSingleLine: false }] } },
 )

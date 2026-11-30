@@ -69,8 +69,12 @@ describe('readAuthConfig', () => {
     for (const url of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
       expect(http(url, 'production'), url).not.toThrow()
     }
-    for (const nodeEnv of ['development', 'test']) expect(http('http://example.org', nodeEnv)).not.toThrow()
-    for (const nodeEnv of ['production', undefined, 'development', 'test']) expect(http('https://example.org', nodeEnv)).not.toThrow()
+    for (const nodeEnv of ['development', 'test']) {
+      expect(http('http://example.org', nodeEnv)).not.toThrow()
+    }
+    for (const nodeEnv of ['production', undefined, 'development', 'test']) {
+      expect(http('https://example.org', nodeEnv)).not.toThrow()
+    }
   })
 
   it('reads the per-IP limit overrides; unset keeps the defaults', () => {
@@ -169,7 +173,9 @@ describe('session cookie', () => {
   it('secure: __Host- name with Secure, HttpOnly, SameSite=Lax, Path=/, Max-Age 30 days, no Domain', async () => {
     const { set, cleared } = await cookies('https://planner.example')
     expect(set).toMatch(/^__Host-session=tok;/)
-    for (const part of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/', `Max-Age=${IDENTITY_LIMITS.sessionTtlMs / 1000}`]) expect(set).toContain(part)
+    for (const part of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/', `Max-Age=${IDENTITY_LIMITS.sessionTtlMs / 1000}`]) {
+      expect(set).toContain(part)
+    }
     expect(set).toContain('Max-Age=2592000')
     expect(set).not.toMatch(/Domain/i)
     expect(cleared).toMatch(/^__Host-session=;/)
@@ -284,7 +290,9 @@ describe('signals wiring', () => {
     vi.spyOn(globalThis, 'setInterval')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { deps } = buildAppRuntime(env())
-    for (let i = 0; i < 3; i++) deps.signals.record('code_locked', '203.0.113.7')
+    for (let i = 0; i < 3; i++) {
+      deps.signals.record('code_locked', '203.0.113.7')
+    }
     expect(warn).toHaveBeenCalledWith('login abuse signal: code_locked=3 distinct_sources=1 top_source_failures=3 window=10min')
     expect(JSON.stringify(warn.mock.calls)).not.toContain('203.0.113.7')
   })

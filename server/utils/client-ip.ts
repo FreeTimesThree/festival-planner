@@ -6,7 +6,9 @@ export const UNKNOWN_IP = 'unknown'
 
 /** Last entry of `X-Forwarded-For` (what the single trusted proxy saw), trimmed; undefined when the header is missing. */
 export function lastForwardedEntry(header: string | undefined): string | undefined {
-  if (!header) return undefined
+  if (!header) {
+    return undefined
+  }
   return header.split(',').at(-1)?.trim()
 }
 
@@ -43,15 +45,21 @@ const MAPPED_V4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i
 
 /** Loopback, RFC 1918, `::1`, `fc00::/7` (IPv4-mapped IPv6 judged by its IPv4 part). */
 export function isLoopbackOrPrivate(ip: string | undefined): boolean {
-  if (!ip) return false
+  if (!ip) {
+    return false
+  }
   const kind = isIP(ip)
   if (kind === 6) {
     const mapped = MAPPED_V4.exec(ip)
-    if (mapped) return isLoopbackOrPrivate(mapped[1])
+    if (mapped) {
+      return isLoopbackOrPrivate(mapped[1])
+    }
     const lower = ip.toLowerCase()
     return /^(0{1,4}:){7}0{0,3}1$/.test(lower) || lower === '::1' || /^f[cd][0-9a-f]{2}:/.test(lower)
   }
-  if (kind !== 4) return false
+  if (kind !== 4) {
+    return false
+  }
   const [a = 0, b = 0] = ip.split('.').map(Number)
   return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
 }
@@ -73,12 +81,18 @@ export function createProxyWarningDetector(options: {
   let done = false
   return {
     observe({ socketAddress, forwardedFor }) {
-      if (done) return
+      if (done) {
+        return
+      }
       seen++
       const entry = lastForwardedEntry(forwardedFor)
       const bad = options.trustProxy ? !(entry && isIP(entry)) : isLoopbackOrPrivate(socketAddress)
-      if (bad) suspicious++
-      if (seen < windowSize) return
+      if (bad) {
+        suspicious++
+      }
+      if (seen < windowSize) {
+        return
+      }
       done = true
       if (suspicious / seen >= threshold) {
         options.log(options.trustProxy ? WARNING_NO_FORWARDED : WARNING_BEHIND_PROXY)

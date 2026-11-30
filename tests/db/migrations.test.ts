@@ -51,7 +51,9 @@ describe('shift migration', () => {
     }
     try {
       await client.query(`CREATE SCHEMA "${schema}"`)
-      for (const file of old) await run(file)
+      for (const file of old) {
+        await run(file)
+      }
 
       const one = async (sql: string, params: unknown[] = []) => (await client.query(sql, params)).rows[0].id as string
       const person = await one('INSERT INTO person (email) VALUES ($1) RETURNING id', [`${schema}@example.test`])

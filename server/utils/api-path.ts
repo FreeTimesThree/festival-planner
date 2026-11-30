@@ -13,7 +13,9 @@ export function classifyPath(rawUrl: string): { api: boolean, publicApi: boolean
   }
   const segments = pathname.split('/').slice(1)
   const api = segments[0] === 'api'
-  if (!api) return { api: false, publicApi: false }
+  if (!api) {
+    return { api: false, publicApi: false }
+  }
   let decoded: string[]
   try {
     decoded = segments.map(decodeURIComponent)

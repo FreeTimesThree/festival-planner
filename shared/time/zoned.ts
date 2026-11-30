@@ -33,7 +33,9 @@ function partsFormatter(zone: string): Intl.DateTimeFormat {
 export function instantToZoned(instant: Date, zone: string): ZonedParts {
   const out: Record<string, number> = {}
   for (const p of partsFormatter(zone).formatToParts(instant)) {
-    if (p.type !== 'literal') out[p.type] = Number(p.value)
+    if (p.type !== 'literal') {
+      out[p.type] = Number(p.value)
+    }
   }
   return {
     year: out.year!,

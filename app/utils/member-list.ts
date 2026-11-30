@@ -42,7 +42,9 @@ export function parseMemberList(text: string): ParsedMemberList {
   const entries: ParsedMemberList['entries'] = []
   for (const raw of stripNames(text).split(/[\s,;]+/)) {
     const address = raw.trim().toLowerCase()
-    if (address === '' || seen.has(address)) continue
+    if (address === '' || seen.has(address)) {
+      continue
+    }
     seen.add(address)
     entries.push({ address, valid: isValidAddress(address) })
   }
@@ -59,7 +61,9 @@ export function parseMemberList(text: string): ParsedMemberList {
 /** Rows whose address or name contains the trimmed query, case-insensitively; an empty query returns all rows. */
 export function filterMembers<T extends Pick<MemberDto, 'address' | 'name'>>(rows: T[], query: string): T[] {
   const needle = query.trim().toLowerCase()
-  if (needle === '') return rows
+  if (needle === '') {
+    return rows
+  }
   return rows.filter(r => r.address.toLowerCase().includes(needle) || (r.name ?? '').toLowerCase().includes(needle))
 }
 
@@ -71,7 +75,9 @@ export const MEMBER_ROLE_LABEL = {
 
 /** Locale key of the role label of a row (the owner shows as owner even though they also manage). */
 export function memberRoleLabelKey(row: Pick<MemberDto, 'isOwner' | 'isManager'>): string {
-  if (row.isOwner) return MEMBER_ROLE_LABEL.OWNER
+  if (row.isOwner) {
+    return MEMBER_ROLE_LABEL.OWNER
+  }
   return row.isManager ? MEMBER_ROLE_LABEL.MANAGER : MEMBER_ROLE_LABEL.HELPER
 }
 

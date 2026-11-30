@@ -6,7 +6,9 @@ import { toHttpError } from './http-errors'
 export function respondError(event: H3Event, err: unknown) {
   const { status, headers, body } = toHttpError(err)
   setResponseStatus(event, status)
-  for (const [name, value] of Object.entries(headers)) setResponseHeader(event, name, value)
+  for (const [name, value] of Object.entries(headers)) {
+    setResponseHeader(event, name, value)
+  }
   setResponseHeader(event, 'content-type', 'application/json')
   return send(event, JSON.stringify(body))
 }

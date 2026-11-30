@@ -25,7 +25,9 @@ export async function findOpenCodeAttempts(tx: DbOrTx, address: string, now: Dat
 
 /** `findOpenCodeAttempts` for many addresses in one query; addresses without an open code are missing from the map. */
 export async function findOpenCodeAttemptsFor(tx: DbOrTx, addresses: readonly string[], now: Date): Promise<Map<string, number>> {
-  if (addresses.length === 0) return new Map()
+  if (addresses.length === 0) {
+    return new Map()
+  }
   const rows = await tx.selectDistinctOn([loginCode.address], { address: loginCode.address, attempts: loginCode.attempts })
     .from(loginCode)
     .where(and(

@@ -81,7 +81,9 @@ export async function buildFestivalScenario(db: Db, options: FestivalScenarioOpt
   // Stations: 4 setup, 4 teardown, 30 event; capacity of their shifts = 2 + index % 3 (2, 3 or 4).
   const stationSpecs: Array<{ phase: Phase, name: string, capacity: number }> = []
   const addStations = (phase: Phase, count: number, label: string) => {
-    for (let i = 0; i < count; i++) stationSpecs.push({ phase, name: `${label} ${i + 1}`, capacity: 2 + (stationSpecs.length % 3) })
+    for (let i = 0; i < count; i++) {
+      stationSpecs.push({ phase, name: `${label} ${i + 1}`, capacity: 2 + (stationSpecs.length % 3) })
+    }
   }
   addStations('setup', FESTIVAL.setupStations, 'Setup station')
   addStations('teardown', FESTIVAL.teardownStations, 'Teardown station')
@@ -96,11 +98,15 @@ export async function buildFestivalScenario(db: Db, options: FestivalScenarioOpt
     const base = { stationId: st.id, phase: st.phase, capacity: st.capacity }
     if (st.phase === 'setup' || st.phase === 'teardown') {
       const dayOffset = st.phase === 'setup' ? -1 : FESTIVAL.eventDays
-      for (const [from, to] of SETUP_TEARDOWN_HOURS) shiftSpecs.push({ ...base, startsAt: at(dayOffset, from), endsAt: at(dayOffset, to) })
+      for (const [from, to] of SETUP_TEARDOWN_HOURS) {
+        shiftSpecs.push({ ...base, startsAt: at(dayOffset, from), endsAt: at(dayOffset, to) })
+      }
       continue
     }
     for (let d = 0; d < FESTIVAL.eventDays; d++) {
-      for (const [from, to] of EVENT_HOURS) shiftSpecs.push({ ...base, startsAt: at(d, from), endsAt: at(d, to) })
+      for (const [from, to] of EVENT_HOURS) {
+        shiftSpecs.push({ ...base, startsAt: at(d, from), endsAt: at(d, to) })
+      }
     }
     if (eventStationIndex % EXTRA_SHIFT_EVERY === 0) {
       shiftSpecs.push({ ...base, startsAt: at(0, 10), endsAt: at(0, 14), capacity: 1 + (eventStationIndex % 2) })
@@ -140,7 +146,9 @@ async function seedAssignments(db: Db, eventId: string, persons: Array<{ id: str
     let wanted = fillOf(sh.capacity, i)
     for (let tried = 0; tried < persons.length && wanted > 0; tried++) {
       const candidate = persons[(cursor + tried) % persons.length]!
-      if ((busyUntil.get(candidate.id) ?? 0) > sh.startsAt.getTime()) continue
+      if ((busyUntil.get(candidate.id) ?? 0) > sh.startsAt.getTime()) {
+        continue
+      }
       busyUntil.set(candidate.id, sh.endsAt.getTime())
       rows.push({ eventId, shiftId: sh.id, personId: candidate.id, stationId: sh.stationId })
       wanted--

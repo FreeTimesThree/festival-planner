@@ -17,7 +17,9 @@ export function createMailer(config: MailConfig, extras: { smtpTransport?: SmtpT
     case MAIL_TRANSPORT.CONSOLE:
       return createConsoleMailer()
     case MAIL_TRANSPORT.SMTP:
-      if (!config.smtpUrl || !config.from) throw new MailConfigError('SMTP_URL and MAIL_FROM are required for smtp')
+      if (!config.smtpUrl || !config.from) {
+        throw new MailConfigError('SMTP_URL and MAIL_FROM are required for smtp')
+      }
       return createSmtpMailer({ url: config.smtpUrl, from: config.from, transport: extras.smtpTransport })
     default:
       throw new MailConfigError('Unknown mail transport')

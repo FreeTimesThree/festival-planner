@@ -18,9 +18,13 @@ export type SessionDeps = Pick<IdentityDeps, 'db' | 'clock' | 'limits'>
  * reports `cookieMaxAgeSeconds`); a session idle past the TTL or older than the absolute cap is deleted. Concurrent touches are harmless, so nothing is locked.
  */
 export async function getSession(deps: SessionDeps, token: string): Promise<CurrentSession | null> {
-  if (!isWellFormedToken(token)) return null
+  if (!isWellFormedToken(token)) {
+    return null
+  }
   const found = await findSessionByTokenHash(deps.db, hashToken(token))
-  if (!found) return null
+  if (!found) {
+    return null
+  }
 
   const now = deps.clock()
   const state = sessionState(found, now, deps.limits)
@@ -28,7 +32,9 @@ export async function getSession(deps: SessionDeps, token: string): Promise<Curr
     await deleteSessionById(deps.db, found.sessionId)
     return null
   }
-  if (!state.touch) return { sessionId: found.sessionId, person: found.person }
+  if (!state.touch) {
+    return { sessionId: found.sessionId, person: found.person }
+  }
   await touchSession(deps.db, found.sessionId, now)
   return {
     sessionId: found.sessionId,
@@ -39,6 +45,8 @@ export async function getSession(deps: SessionDeps, token: string): Promise<Curr
 
 /** Deletes the session of the token; idempotent. */
 export async function signOut(deps: Pick<IdentityDeps, 'db'>, token: string): Promise<void> {
-  if (!isWellFormedToken(token)) return
+  if (!isWellFormedToken(token)) {
+    return
+  }
   await deleteSessionByTokenHash(deps.db, hashToken(token))
 }

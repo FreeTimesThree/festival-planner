@@ -7,7 +7,9 @@ const { values, busy, errorKey, canSave, shownErrors } = flow
 
 async function onSubmit() {
   const id = await flow.save()
-  if (id) await navigateTo(`/manager/events/${encodeURIComponent(id)}`)
+  if (id) {
+    await navigateTo(`/manager/events/${encodeURIComponent(id)}`)
+  }
 }
 </script>
 

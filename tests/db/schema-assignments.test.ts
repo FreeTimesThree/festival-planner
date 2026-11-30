@@ -106,7 +106,9 @@ describe('assignment_log', () => {
 
   it('accepts every action and rejects unknown ones', async () => {
     const { e, st, shift, p } = await setup()
-    for (const action of Object.values(ASSIGNMENT_ACTION)) await log(e, shift, p, st, null, action)
+    for (const action of Object.values(ASSIGNMENT_ACTION)) {
+      await log(e, shift, p, st, null, action)
+    }
     expect(await count('assignment_log', 'event_id', e)).toBe(Object.values(ASSIGNMENT_ACTION).length)
     await expect(log(e, shift, p, st, null, 'bogus')).rejects.toMatchObject({ code: '22P02' })
   })

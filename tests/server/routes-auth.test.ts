@@ -251,7 +251,9 @@ describe('sessions', () => {
     expect(touched.setCookie).toHaveLength(1)
     const line = touched.setCookie[0]!
     expect(line).toMatch(new RegExp(`^session=${token};`))
-    for (const part of ['Max-Age=2592000', 'HttpOnly', 'SameSite=Lax', 'Path=/']) expect(line).toContain(part)
+    for (const part of ['Max-Age=2592000', 'HttpOnly', 'SameSite=Lax', 'Path=/']) {
+      expect(line).toContain(part)
+    }
     expect(line).not.toContain('Secure')
     expect(touched.body).not.toHaveProperty('cookieMaxAgeSeconds')
     advance(MIN)
@@ -422,7 +424,9 @@ describe('platform owner allowlist', () => {
 describe('request limits', () => {
   it.each(['known', 'unknown'])('refuses the 13th request in an hour for a %s address', async (kind) => {
     const address = addr()
-    if (kind === 'known') await createPerson(db, { email: address })
+    if (kind === 'known') {
+      await createPerson(db, { email: address })
+    }
     for (let i = 0; i < IDENTITY_LIMITS.requestsPerAddressPerHour; i++) {
       expect((await requestCode(address)).status, `request ${i + 1}`).toBe(202)
       advance(61_000)
@@ -435,7 +439,9 @@ describe('request limits', () => {
 
   it.each(['known', 'unknown'])('refuses a second request within 60 seconds for a %s address', async (kind) => {
     const address = addr()
-    if (kind === 'known') await createPerson(db, { email: address })
+    if (kind === 'known') {
+      await createPerson(db, { email: address })
+    }
     expect((await requestCode(address)).status).toBe(202)
     advance(30_000)
     const res = await requestCode(address)
@@ -450,7 +456,9 @@ describe('request limits', () => {
       expect((await requestCode(addr())).status, `request ${i + 1}`).toBe(202)
     }
     const address = addr()
-    if (kind === 'known') await createPerson(db, { email: address })
+    if (kind === 'known') {
+      await createPerson(db, { email: address })
+    }
     const res = await requestCode(address)
     expect(res.status).toBe(429)
     expect(res.body).toEqual({ code: 'too_many_requests' })
@@ -530,7 +538,9 @@ describe('secure cookies (https base URL)', () => {
       hs.clock.now = new Date(hs.clock.now.getTime() + 2 * 60 * MIN)
       const renewed = await hs.request('GET', '/api/me', { cookie: token })
       expect(renewed.setCookie[0]).toMatch(/^__Host-session=/)
-      for (const part of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/', 'Max-Age=2592000']) expect(renewed.setCookie[0]).toContain(part)
+      for (const part of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/', 'Max-Age=2592000']) {
+        expect(renewed.setCookie[0]).toContain(part)
+      }
       const out = await hs.request('POST', '/api/auth/sign-out', { headers, cookie: token })
       expect(out.status).toBe(204)
       expect(out.setCookie[0]).toMatch(/^__Host-session=;/)

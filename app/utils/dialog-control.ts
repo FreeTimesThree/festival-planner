@@ -9,16 +9,28 @@ export interface DialogLike {
 
 /** Opens the dialog as a modal (non-modal `open` attribute as the fallback); does nothing when it is open already. */
 export function openDialog(dialog: DialogLike | null | undefined): void {
-  if (!dialog || dialog.open) return
-  if (typeof dialog.showModal === 'function') dialog.showModal()
-  else dialog.setAttribute?.('open', '')
+  if (!dialog || dialog.open) {
+    return
+  }
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal()
+  }
+  else {
+    dialog.setAttribute?.('open', '')
+  }
 }
 
 /** Closes the dialog; does nothing when it is closed already. */
 export function closeDialog(dialog: DialogLike | null | undefined): void {
-  if (!dialog || !dialog.open) return
-  if (typeof dialog.close === 'function') dialog.close()
-  else dialog.removeAttribute?.('open')
+  if (!dialog || !dialog.open) {
+    return
+  }
+  if (typeof dialog.close === 'function') {
+    dialog.close()
+  }
+  else {
+    dialog.removeAttribute?.('open')
+  }
 }
 
 /** A click on the `<dialog>` element itself (not on its content) hit the backdrop. */

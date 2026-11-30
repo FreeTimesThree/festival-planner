@@ -35,7 +35,9 @@ function isErrorBody(value: unknown): value is ApiErrorBody {
 /** ofetch errors carry the parsed body (`data`) and the HTTP status; anything else is a failed request. */
 function toApiError(err: unknown): ApiError {
   const { data, status } = (err ?? {}) as { data?: unknown, status?: unknown }
-  if (isErrorBody(data)) return new ApiError(typeof status === 'number' ? status : 0, data)
+  if (isErrorBody(data)) {
+    return new ApiError(typeof status === 'number' ? status : 0, data)
+  }
   return new ApiError(0, { code: 'request_failed' })
 }
 

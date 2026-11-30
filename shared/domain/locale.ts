@@ -14,7 +14,9 @@ export function isLocale(value: unknown): value is Locale {
  * sorted by q, then by order; primary subtag, case-insensitive; `*` and unsupported tags ignored.
  */
 export function bestLocale(acceptLanguage: string | undefined, supported: readonly Locale[] = objectValues(LOCALE)): Locale | null {
-  if (!acceptLanguage) return null
+  if (!acceptLanguage) {
+    return null
+  }
   const entries = acceptLanguage.split(',').map((part, order) => {
     const [tag = '', ...params] = part.trim().split(';').map(s => s.trim())
     const qParam = params.find(p => /^q=/i.test(p))

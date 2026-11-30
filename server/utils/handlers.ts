@@ -48,14 +48,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * `Sec-Fetch-Site` must be `same-origin` or `none`; with neither header the call is refused.
  */
 export function assertSameOrigin(event: H3Event, baseUrl: string): void {
-  if (!WRITING_METHODS.has(event.method)) return
+  if (!WRITING_METHODS.has(event.method)) {
+    return
+  }
   const origin = getHeader(event, 'origin')
   if (origin !== undefined) {
-    if (origin === new URL(baseUrl).origin) return
+    if (origin === new URL(baseUrl).origin) {
+      return
+    }
     throw new ForbiddenError()
   }
   const site = getHeader(event, 'sec-fetch-site')
-  if (site === 'same-origin' || site === 'none') return
+  if (site === 'same-origin' || site === 'none') {
+    return
+  }
   throw new ForbiddenError()
 }
 
@@ -96,9 +102,13 @@ async function eventContext(event: H3Event, runtime: AppRuntime, required: Role)
   const auth = await requireAuth(event, runtime)
   const eventId = getRouterParam(event, 'eventId')
   // A malformed id is answered like "not a member": no hint whether the event exists.
-  if (!eventId || !UUID.test(eventId)) throw new ForbiddenError()
+  if (!eventId || !UUID.test(eventId)) {
+    throw new ForbiddenError()
+  }
   const access = await resolveEventAccess(runtime.deps, { personId: auth.person.id, eventId })
-  if (!access || !hasRole(access, required)) throw new ForbiddenError()
+  if (!access || !hasRole(access, required)) {
+    throw new ForbiddenError()
+  }
   return { event, deps: runtime.deps, auth, eventId, access }
 }
 
@@ -165,7 +175,9 @@ export function definePlatformHandler(a: unknown, b?: unknown): EventHandler {
   const [options, handler] = split<HandlerOptions, (ctx: SessionContext<z.ZodType | undefined, z.ZodType | undefined>) => unknown>(a as never, b as never)
   return wrap(options, handler, async (event, runtime) => {
     const auth = await requireAuth(event, runtime)
-    if (!(await isPlatformAdmin(runtime.deps, auth.person.email))) throw new ForbiddenError()
+    if (!(await isPlatformAdmin(runtime.deps, auth.person.email))) {
+      throw new ForbiddenError()
+    }
     return { event, deps: runtime.deps, auth }
   })
 }

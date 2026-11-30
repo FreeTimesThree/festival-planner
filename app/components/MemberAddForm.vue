@@ -14,7 +14,9 @@ const open = ref(props.startOpen)
 const form = createMemberAddForm({ eventId: props.eventId, api: useMemberApi() })
 
 async function submit() {
-  if (await form.save()) emit('saved')
+  if (await form.save()) {
+    emit('saved')
+  }
 }
 </script>
 

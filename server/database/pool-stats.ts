@@ -37,9 +37,15 @@ export function createPoolStats(options: {
       inUseMax = 0
       waitingMax = 0
       totalMax = 0
-      if (!used) return
-      if (queued) log.warn(line)
-      else log.info(line)
+      if (!used) {
+        return
+      }
+      if (queued) {
+        log.warn(line)
+      }
+      else {
+        log.info(line)
+      }
     },
   }
 }

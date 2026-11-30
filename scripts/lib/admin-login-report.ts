@@ -24,10 +24,16 @@ const defaultDeps: LoginReportDeps = {
 
 /** Hours from the arguments: undefined when absent (default), null when invalid. */
 function parseHours(argv: readonly string[]): number | null | undefined {
-  if (argv.length === 0) return undefined
+  if (argv.length === 0) {
+    return undefined
+  }
   const [flag, value, ...rest] = argv
-  if (flag !== '--hours' || value === undefined || rest.length > 0) return null
-  if (!/^\d+$/.test(value)) return null
+  if (flag !== '--hours' || value === undefined || rest.length > 0) {
+    return null
+  }
+  if (!/^\d+$/.test(value)) {
+    return null
+  }
   const hours = Number(value)
   return Number.isSafeInteger(hours) && hours >= 1 ? hours : null
 }
@@ -67,12 +73,20 @@ export async function runLoginReport(
     io.out(`Codes created since ${report.since.toISOString()}`)
     io.out('')
     io.out(`Locked addresses (${report.lockedAddresses.length}):`)
-    for (const row of report.lockedAddresses) io.out(`  ${row.address}  locked codes: ${row.lockedCodes}  codes requested: ${row.codesRequested}`)
-    if (report.lockedAddresses.length === 0) io.out('  none')
+    for (const row of report.lockedAddresses) {
+      io.out(`  ${row.address}  locked codes: ${row.lockedCodes}  codes requested: ${row.codesRequested}`)
+    }
+    if (report.lockedAddresses.length === 0) {
+      io.out('  none')
+    }
     io.out('')
     io.out(`Busy addresses (${report.busyAddresses.length}):`)
-    for (const row of report.busyAddresses) io.out(`  ${row.address}  codes requested: ${row.codesRequested}`)
-    if (report.busyAddresses.length === 0) io.out('  none')
+    for (const row of report.busyAddresses) {
+      io.out(`  ${row.address}  codes requested: ${row.codesRequested}`)
+    }
+    if (report.busyAddresses.length === 0) {
+      io.out('  none')
+    }
     return 0
   }
   catch (error) {

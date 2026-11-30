@@ -15,20 +15,26 @@ async function toProfile(deps: ProfileDeps, row: PersonRow): Promise<Profile> {
 
 export async function getProfile(deps: ProfileDeps, personId: string): Promise<Profile> {
   const row = await findPersonById(deps.db, personId)
-  if (!row) throw new PersonNotFoundError()
+  if (!row) {
+    throw new PersonNotFoundError()
+  }
   return toProfile(deps, row)
 }
 
 export async function setName(deps: ProfileDeps, input: { personId: string, name: string }): Promise<Profile> {
   const name = parseOrThrow(personNameSchema, input.name)
   const row = await updatePerson(deps.db, input.personId, { name })
-  if (!row) throw new PersonNotFoundError()
+  if (!row) {
+    throw new PersonNotFoundError()
+  }
   return toProfile(deps, row)
 }
 
 export async function setLocale(deps: ProfileDeps, input: { personId: string, locale: string }): Promise<Profile> {
   const locale = parseOrThrow(localeSchema, input.locale)
   const row = await updatePerson(deps.db, input.personId, { locale })
-  if (!row) throw new PersonNotFoundError()
+  if (!row) {
+    throw new PersonNotFoundError()
+  }
   return toProfile(deps, row)
 }

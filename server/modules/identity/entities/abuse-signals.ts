@@ -49,8 +49,12 @@ function firstInWindow(times: readonly number[], t: number, windowMs: number): n
   let hi = times.length
   while (lo < hi) {
     const mid = (lo + hi) >> 1
-    if (t - times[mid]! < windowMs) hi = mid
-    else lo = mid + 1
+    if (t - times[mid]! < windowMs) {
+      hi = mid
+    }
+    else {
+      lo = mid + 1
+    }
   }
   return lo
 }
@@ -60,7 +64,9 @@ const countIn = (times: readonly number[], t: number, windowMs: number): number 
 /** Drops timestamps that left the window, in place. */
 function prune(times: number[], t: number, windowMs: number): number[] {
   const i = firstInWindow(times, t, windowMs)
-  if (i > 0) times.splice(0, i)
+  if (i > 0) {
+    times.splice(0, i)
+  }
   return times
 }
 
@@ -91,11 +97,15 @@ export function createAbuseSignals({ now, log, thresholds, windowMs: summaryWind
   function touchSource(key: string, t: number): void {
     const times = prune(sources.get(key) ?? [], t, keepMs)
     times.push(t)
-    if (times.length > MAX_EVENTS_PER_SOURCE) times.shift()
+    if (times.length > MAX_EVENTS_PER_SOURCE) {
+      times.shift()
+    }
     sources.delete(key)
     if (sources.size >= MAX_SOURCE_KEYS) {
       const oldest = sources.keys().next()
-      if (!oldest.done) sources.delete(oldest.value)
+      if (!oldest.done) {
+        sources.delete(oldest.value)
+      }
     }
     sources.set(key, times)
   }
@@ -105,7 +115,9 @@ export function createAbuseSignals({ now, log, thresholds, windowMs: summaryWind
     let top = 0
     for (const times of sources.values()) {
       const n = countIn(times, t, windowMs)
-      if (n === 0) continue
+      if (n === 0) {
+        continue
+      }
       distinct++
       top = Math.max(top, n)
     }
@@ -117,13 +129,19 @@ export function createAbuseSignals({ now, log, thresholds, windowMs: summaryWind
       const t = now().getTime()
       const times = prune(events.get(signal)!, t, keepMs)
       times.push(t)
-      if (times.length > MAX_EVENTS_PER_SIGNAL) times.shift()
-      if (source != null) touchSource(source, t)
+      if (times.length > MAX_EVENTS_PER_SIGNAL) {
+        times.shift()
+      }
+      if (source != null) {
+        touchSource(source, t)
+      }
 
       const { count, windowMs } = thresholds[signal]
       const inWindow = countIn(times, t, windowMs)
       const warned = lastWarned.get(signal)
-      if (inWindow < count || (warned !== undefined && t - warned < windowMs)) return
+      if (inWindow < count || (warned !== undefined && t - warned < windowMs)) {
+        return
+      }
       lastWarned.set(signal, t)
       const { distinct, top } = distribution(t, windowMs)
       log(formatSignalWarning(signal, inWindow, distinct, top, windowMs))
@@ -140,7 +158,9 @@ export function createAbuseSignals({ now, log, thresholds, windowMs: summaryWind
     /** Sizes for tests and metrics: stored timestamps and tracked source keys. */
     size(): { events: number, sources: number } {
       let total = 0
-      for (const times of events.values()) total += times.length
+      for (const times of events.values()) {
+        total += times.length
+      }
       return { events: total, sources: sources.size }
     },
   }

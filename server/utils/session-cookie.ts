@@ -22,8 +22,12 @@ export function setSessionCookie(
   const queued = event.node.res.getHeader('set-cookie')
   if (queued !== undefined) {
     const kept = [queued].flat().map(String).filter(line => !line.startsWith(`${name}=`))
-    if (kept.length) event.node.res.setHeader('set-cookie', kept)
-    else event.node.res.removeHeader('set-cookie')
+    if (kept.length) {
+      event.node.res.setHeader('set-cookie', kept)
+    }
+    else {
+      event.node.res.removeHeader('set-cookie')
+    }
   }
   setCookie(event, name, token, { ...flags(secure), maxAge: maxAgeSeconds })
 }

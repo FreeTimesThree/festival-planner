@@ -20,7 +20,9 @@ const groups = computed(() => [
 ].filter(g => g.rows.length > 0))
 
 async function done(changed: Promise<boolean>) {
-  if (await changed) emit('refresh')
+  if (await changed) {
+    emit('refresh')
+  }
 }
 
 function focusElement(vnode: { el: unknown }) {

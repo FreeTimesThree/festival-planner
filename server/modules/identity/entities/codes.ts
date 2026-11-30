@@ -6,9 +6,13 @@ export { CODE_LENGTH, CROCKFORD_ALPHABET, formatCode, normalizeCode } from '#sha
 
 /** First 8 bytes, each mapped with `byte & 31` (256 is a multiple of 32: no modulo bias). */
 export function codeFromBytes(bytes: Uint8Array): string {
-  if (bytes.length < CODE_LENGTH) throw new RangeError(`Need at least ${CODE_LENGTH} bytes`)
+  if (bytes.length < CODE_LENGTH) {
+    throw new RangeError(`Need at least ${CODE_LENGTH} bytes`)
+  }
   let code = ''
-  for (let i = 0; i < CODE_LENGTH; i++) code += CROCKFORD_ALPHABET[bytes[i]! & 31]
+  for (let i = 0; i < CODE_LENGTH; i++) {
+    code += CROCKFORD_ALPHABET[bytes[i]! & 31]
+  }
   return code
 }
 
@@ -17,7 +21,9 @@ export function hashCode(secret: string, address: string, code: string): string 
 }
 
 export function codesEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
+  if (a.length !== b.length) {
+    return false
+  }
   return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'))
 }
 
