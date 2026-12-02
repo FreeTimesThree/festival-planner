@@ -132,15 +132,36 @@ const heading = (date: string) => dayHeading(date, props.event.timezone, locale.
   width: fit-content;
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 0 var(--spacing-xs);
+  /* Side padding keeps the overlapping first and last pill from being clipped. */
+  padding: 0 var(--spacing-md) var(--spacing-xs);
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x proximity;
 }
 
 .strip li {
+  position: relative; /* makes z-index work */
   flex: none;
   scroll-snap-align: center;
+}
+
+/*
+ * Pills overlap. The current day lies on top, then its neighbours stepwise
+ * (two on each side); the rest keeps DOM order. Without the second step the
+ * later pill would cover the one to the right of a neighbour.
+ */
+.strip li:has(.current) + li + li,
+.strip li:has(+ li + li .current) {
+  z-index: 2;
+}
+
+.strip li:has(.current) + li,
+.strip li:has(+ li .current) {
+  z-index: 3;
+}
+
+.strip li:has(.current) {
+  z-index: 4;
 }
 
 .strip-day {
@@ -149,17 +170,25 @@ const heading = (date: string) => dayHeading(date, props.event.timezone, locale.
   align-items: center;
   gap: var(--spacing-xs);
   min-height: var(--tap-target);
-  min-width: 5rem;
-  padding: var(--spacing-xs) var(--spacing-md);
+  min-width: 4rem;
+  margin: 0 -1rem;
+  padding: var(--spacing-xs) var(--spacing-sm);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 2em;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .strip-day {
+    transition: margin 0.2s ease;
+  }
+}
+
 .strip-day.current {
+  margin: 0 1.25rem;
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-on-primary);
