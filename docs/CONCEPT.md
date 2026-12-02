@@ -131,7 +131,7 @@ Passwordless via email address, which is the identity.
 
 ## Mail
 
-Login codes go out at once; invitations (and later mail) go through a queue that a separate worker process works off. The structure (providers in priority order, budgets, sender addresses, code reserve, optional login-code cap) is in `config/mail.json` (development: `config/mail.dev.json`, selected by `MAIL_CONFIG`). Only secrets, the SMTP URLs, stay in `.env`, referenced there by variable name.
+Login codes go out at once; invitations (and later mail) go through a queue that a separate worker process works off. The structure (providers in priority order, budgets, sender addresses, code reserve, optional login-code cap) is in `config/mail.json` (development: `config/mail.dev.json`, selected by `MAIL_CONFIG`). Only secrets, the SMTP URLs, stay in `.env`, referenced there by variable name. A provider whose sender addresses are separate mailboxes (Uberspace) names a second login for invitations (`smtpUrlEnvInvitations`); each mail kind then logs in with the account of its own sender address.
 
 - **Router** (`messaging`): sends over the first provider with free budget and moves on when a send fails. Budgets per provider per second, hour and day. A share of each hourly budget (`codeReservePercent`, 20 %) is kept for login codes. Login codes never wait: with no budget left, the user gets "try again later". Queued mail waits for the next free slot.
 - **Login-code cap**: `loginCodesPerHour` limits login mails over all addresses per hour. It is optional; absent means no cap. Set it once Uberspace sends login codes.

@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOCALE } from '#shared/domain/locale'
 import { objectValues } from '#shared/types'
 import {
-  MAIL_PRIORITY, MAIL_STATUS, MAIL_TEMPLATE_KIND, MailConfigError, TemplateError,
-  buildInvitationMail, buildLoginCodeMail, createMailer, parseMailConfig, readMailConfig, renderTemplate, resolveTemplate,
+  MAIL_PRIORITY, MAIL_SENDER, MAIL_STATUS, MAIL_TEMPLATE_KIND, MailConfigError, TemplateError,
+  buildInvitationMail, buildLoginCodeMail, createMailer, createProviderMailer, parseMailConfig, readMailConfig, renderTemplate, resolveTemplate,
 } from '#modules/messaging'
 import { DEFAULT_TEMPLATES } from '#modules/messaging/entities/templates'
 import { createFileMailer } from '#modules/messaging/outbound/file'
@@ -201,6 +201,32 @@ describe('smtp transport options', () => {
   })
 })
 
+describe('provider with a separate invitation login', () => {
+  const provider = {
+    name: 'uberspace', type: 'smtp' as const, smtpUrl: 'smtp://codes', smtpUrlInvitations: 'smtp://invitations',
+    budget: {}, fromCodes: 'login@x.org', fromInvitations: 'einladung@x.org',
+  }
+  const transport = () => ({ sendMail: vi.fn().mockResolvedValue({}) })
+
+  it('sends each mail kind through its own login and sender address', async () => {
+    const codes = transport()
+    const invitations = transport()
+    const mailer = createProviderMailer(provider, 'production', { 'uberspace': codes, 'uberspace:invitations': invitations })
+    await mailer.send(msg, { priority: MAIL_PRIORITY.IMMEDIATE, sender: MAIL_SENDER.CODES, from: 'login@x.org' })
+    await mailer.send(msg, { priority: MAIL_PRIORITY.DEFERRABLE, sender: MAIL_SENDER.INVITATIONS, from: 'einladung@x.org' })
+    expect(codes.sendMail).toHaveBeenCalledOnce()
+    expect(codes.sendMail.mock.calls[0]![0]).toMatchObject({ from: 'login@x.org' })
+    expect(invitations.sendMail).toHaveBeenCalledOnce()
+    expect(invitations.sendMail.mock.calls[0]![0]).toMatchObject({ from: 'einladung@x.org' })
+  })
+  it('uses one login for both kinds when no second URL is configured', async () => {
+    const codes = transport()
+    const mailer = createProviderMailer({ ...provider, smtpUrlInvitations: undefined }, 'production', { uberspace: codes })
+    await mailer.send(msg, { priority: MAIL_PRIORITY.DEFERRABLE, sender: MAIL_SENDER.INVITATIONS, from: 'einladung@x.org' })
+    expect(codes.sendMail).toHaveBeenCalledOnce()
+  })
+})
+
 describe('createMailer', () => {
   it('sends with both priorities', async () => {
     const dir = await tmp()
@@ -278,6 +304,13 @@ describe('parseMailConfig', () => {
     const c = parseMailConfig(smtp, prodEnv)
     expect(c.providers[0]).toMatchObject({ smtpUrl: 'smtp://x', fromCodes: 'c@x.org', fromInvitations: 'c@x.org' })
     expect(c).toMatchObject({ transport: 'smtp', smtpUrl: 'smtp://x', from: 'c@x.org' })
+  })
+  it('reads an optional second login for invitations and rejects it when unset or for non-smtp providers', () => {
+    const two = { providers: [{ ...smtpProvider, smtpUrlEnvInvitations: 'MAIL_X_INV_URL' }] }
+    expect(parseMailConfig(two, { ...prodEnv, MAIL_X_INV_URL: 'smtp://inv' }).providers[0]).toMatchObject({ smtpUrl: 'smtp://x', smtpUrlInvitations: 'smtp://inv' })
+    expect(parseMailConfig(smtp, prodEnv).providers[0]!.smtpUrlInvitations).toBeUndefined()
+    expect(() => parseMailConfig(two, prodEnv)).toThrow(/MAIL_X_INV_URL/)
+    expect(() => parseMailConfig({ providers: [file('scaleway', { smtpUrlEnvInvitations: 'X' })] }, devEnv)).toThrow(MailConfigError)
   })
   it('throws for a missing or empty env variable, naming it but not other values', () => {
     for (const env of [{ NODE_ENV: 'production' }, { ...prodEnv, MAIL_X_URL: ' ' }]) {
@@ -375,6 +408,7 @@ describe('readMailConfig sources', () => {
     const prod = readMailConfig({
       MAIL_CONFIG: 'config/mail.json', NODE_ENV: 'production',
       MAIL_SCALEWAY_SMTP_URL: 'smtps://u:p@a.example:465', MAIL_UBERSPACE_SMTP_URL: 'smtps://u:p@b.example:465',
+      MAIL_UBERSPACE_INVITATIONS_SMTP_URL: 'smtps://u2:p2@b.example:465',
     })
     expect(prod.nodeEnv).toBe('production')
     expect(prod.providers.map(p => [p.name, p.type, p.budget])).toEqual([
@@ -382,5 +416,6 @@ describe('readMailConfig sources', () => {
       ['uberspace', 'smtp', { perHour: 60 }],
     ])
     expect(prod.providers[0]).toMatchObject({ fromCodes: 'login@fest-plan.eu', fromInvitations: 'einladung@fest-plan.eu' })
+    expect(prod.providers[1]).toMatchObject({ fromCodes: 'login@fest-plan.eu', fromInvitations: 'einladung@fest-plan.eu' })
   })
 })

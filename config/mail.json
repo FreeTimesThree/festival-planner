@@ -12,6 +12,7 @@
       "name": "uberspace",
       "type": "smtp",
       "smtpUrlEnv": "MAIL_UBERSPACE_SMTP_URL",
+      "smtpUrlEnvInvitations": "MAIL_UBERSPACE_INVITATIONS_SMTP_URL",
       "budget": { "perHour": 60 },
       "from": { "codes": "login@fest-plan.eu", "invitations": "einladung@fest-plan.eu" }
     }

@@ -142,7 +142,7 @@ export function createMailRouter(deps: MailRouterDeps): MailRouter {
 /** Only these environments may write mails to disk or console. */
 const LOCAL_ENVS = ['development', 'test']
 
-/** Builds the adapter of one configured provider; `smtpTransports` injects transports by provider name (tests). */
+/** Builds the adapter of one configured provider; `smtpTransports` injects transports by provider name, `<name>:invitations` for the invitation login (tests). */
 export function createProviderMailer(
   provider: MailProviderConfig,
   nodeEnv: string,
@@ -159,11 +159,22 @@ export function createProviderMailer(
       return createFileMailer(provider.fileDir)
     case MAIL_TRANSPORT.CONSOLE:
       return createConsoleMailer()
-    case MAIL_TRANSPORT.SMTP:
+    case MAIL_TRANSPORT.SMTP: {
       if (!provider.smtpUrl || !provider.fromCodes) {
         throw new MailConfigError(`Mail provider ${provider.name}: SMTP URL and sender are required for smtp`)
       }
-      return createSmtpMailer({ url: provider.smtpUrl, from: provider.fromCodes, transport: smtpTransports[provider.name] })
+      const codes = createSmtpMailer({ url: provider.smtpUrl, from: provider.fromCodes, transport: smtpTransports[provider.name] })
+      if (!provider.smtpUrlInvitations || !provider.fromInvitations) {
+        return codes
+      }
+      // Separate mailboxes per sender address: each kind logs in with its own account.
+      const invitations = createSmtpMailer({
+        url: provider.smtpUrlInvitations,
+        from: provider.fromInvitations,
+        transport: smtpTransports[`${provider.name}:invitations`],
+      })
+      return { send: (message, options) => (options.sender === MAIL_SENDER.INVITATIONS ? invitations : codes).send(message, options) }
+    }
     default:
       throw new MailConfigError(`Mail provider ${provider.name}: unknown type`)
   }

@@ -12,6 +12,8 @@ export type MailProviderConfig = {
   name: string
   type: MailTransportKind
   smtpUrl?: string
+  /** Own SMTP login for invitation mails; absent means `smtpUrl` serves both kinds. */
+  smtpUrlInvitations?: string
   /** Directory for `file` providers. */
   fileDir?: string
   budget: MailProviderBudget
@@ -47,10 +49,14 @@ type Env = Record<string, string | undefined>
 
 export const DEFAULT_MAIL_CONFIG_PATH = 'config/mail.json'
 
+const envName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must be an environment variable name')
+
 const providerSchema = z.strictObject({
   name: z.string().regex(/^[a-z][a-z0-9_]*$/, 'must match [a-z][a-z0-9_]*'),
   type: z.enum([MAIL_TRANSPORT.SMTP, MAIL_TRANSPORT.FILE]),
-  smtpUrlEnv: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'must be an environment variable name').optional(),
+  smtpUrlEnv: envName.optional(),
+  /** Optional second SMTP login for invitation mails (a provider whose sender addresses are separate mailboxes). */
+  smtpUrlEnvInvitations: envName.optional(),
   dir: z.string().min(1).optional(),
   budget: z.strictObject({
     perSecond: z.number().int().positive().optional(),
@@ -118,8 +124,18 @@ export function parseMailConfig(json: unknown, env: Env, source = DEFAULT_MAIL_C
         throw new MailConfigError(`${where}: from.codes or from.invitations is required for type smtp`)
       }
       provider.smtpUrl = url
+      if (p.smtpUrlEnvInvitations) {
+        const invitationsUrl = env[p.smtpUrlEnvInvitations]?.trim()
+        if (!invitationsUrl) {
+          throw new MailConfigError(`${where}: environment variable ${p.smtpUrlEnvInvitations} is not set or empty`)
+        }
+        provider.smtpUrlInvitations = invitationsUrl
+      }
     }
     else {
+      if (p.smtpUrlEnvInvitations) {
+        throw new MailConfigError(`${where}: smtpUrlEnvInvitations is only allowed for type smtp`)
+      }
       provider.fileDir = p.dir ?? `${DEFAULT_MAIL_FILE_DIR}/${p.name}`
     }
     return provider
