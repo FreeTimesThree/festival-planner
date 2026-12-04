@@ -9,6 +9,9 @@ const eventApi = useEventApi()
 const eventId = String(route.params.eventId)
 const { data: event } = await useAsyncData(`team-event-${eventId}`, () => eventApi.get(eventId))
 const { data: members, error, refresh } = await useAsyncData(`members-${eventId}`, () => memberApi.list(eventId))
+
+const { person } = useSession()
+const nameDialog = useNameDialog()
 </script>
 
 <template>
@@ -25,6 +28,21 @@ const { data: members, error, refresh } = await useAsyncData(`members-${eventId}
       {{ $t(errorMessageKey((error?.data as { code?: string } | undefined)?.code)) }}
     </p>
     <template v-else>
+      <p
+        v-if="person && !person.name"
+        class="name-note"
+        data-test="name-note"
+      >
+        {{ $t('profile.teamNote') }}
+        <button
+          type="button"
+          class="link"
+          data-test="name-note-open"
+          @click="nameDialog.show()"
+        >
+          {{ $t('profile.myName') }}
+        </button>
+      </p>
       <MemberAddForm
         :event-id="eventId"
         :start-open="members.length <= 1"
@@ -53,6 +71,23 @@ const { data: members, error, refresh } = await useAsyncData(`members-${eventId}
   .wide {
     padding-inline: var(--spacing-lg);
   }
+}
+
+.name-note {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.link {
+  min-height: var(--tap-target);
+  padding: 0 var(--spacing-sm);
+  font: inherit;
+  color: var(--color-primary-strong);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .error {

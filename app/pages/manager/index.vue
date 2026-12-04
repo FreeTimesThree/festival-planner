@@ -1,10 +1,29 @@
 <script setup lang="ts">
 import type { Locale } from '#shared/domain'
 import { errorMessageKey } from '~/utils/error-message-key'
+import { markNameOffered, shouldOfferName, wasNameOffered } from '~/utils/name-offer'
 
 const eventApi = useEventApi()
 const { locale } = useI18n()
 const { data: events, error } = await useAsyncData('my-events', () => eventApi.listOwn())
+
+// One-time offer to an owner without a name; remembered per person in this browser (storage may be missing).
+const { person } = useSession()
+const nameDialog = useNameDialog()
+onMounted(() => {
+  if (!person.value || !events.value) {
+    return
+  }
+  const offer = shouldOfferName({
+    name: person.value.name,
+    isOwner: events.value.some(event => event.isOwner),
+    alreadyOffered: wasNameOffered(person.value.id),
+  })
+  if (offer) {
+    markNameOffered(person.value.id)
+    nameDialog.show()
+  }
+})
 </script>
 
 <template>

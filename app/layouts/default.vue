@@ -17,6 +17,7 @@ async function onSignOut() {
       :event-id="eventId"
       :event-name="eventName"
       :area="area"
+      :name-missing="person !== null && !person.name"
       @sign-out="onSignOut"
     />
     <div class="layout-content">

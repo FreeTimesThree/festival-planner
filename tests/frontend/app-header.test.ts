@@ -1,13 +1,25 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { ref } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
 import AppHeader from '~/components/AppHeader.vue'
 
+const nameOpen = ref(false)
+vi.stubGlobal('useNameDialog', () => ({
+  open: nameOpen,
+  show: () => {
+    nameOpen.value = true
+  },
+  hide: () => {
+    nameOpen.value = false
+  },
+}))
+const NameDialog = { template: '<div data-test="name-dialog" />' }
 const NuxtLink = { props: ['to'], template: '<a :href="to"><slot /></a>' }
 
-function render(props: { signedIn: boolean, eventId?: string | null, eventName?: string | null, area?: 'manager' | 'helper' }) {
+function render(props: { signedIn: boolean, eventId?: string | null, eventName?: string | null, area?: 'manager' | 'helper', nameMissing?: boolean }) {
   return mount(AppHeader, {
     props: { eventId: null, eventName: null, ...props },
-    global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink } },
+    global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink, NameDialog } },
   })
 }
 
@@ -49,5 +61,15 @@ describe('AppHeader', () => {
     expect(links.map(a => a.attributes('href'))).toEqual(['/helper/events/e1', '/helper/events/e1/shifts'])
     expect(links.map(a => a.text())).toEqual(['nav.myShifts', 'nav.shifts'])
     expect(wrapper.text()).toContain('Bike Fest')
+  })
+
+  it('opens the name form from the profile menu and hints while the name is missing', async () => {
+    nameOpen.value = false
+    const wrapper = render({ signedIn: true, nameMissing: true })
+    await wrapper.get('[data-test="profile-button"]').trigger('click')
+    expect(wrapper.get('[data-test="name-missing"]').text()).toBe('profile.nameMissing')
+    expect(wrapper.find('[data-test="name-dialog"]').exists()).toBe(false)
+    await wrapper.get('[data-test="my-name"]').trigger('click')
+    expect(wrapper.find('[data-test="name-dialog"]').exists()).toBe(true)
   })
 })

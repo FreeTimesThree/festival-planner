@@ -207,6 +207,22 @@
     "editNamed": "Station {name} bearbeiten",
     "deleteNamed": "Station {name} löschen"
   },
+  "profile": {
+    "myName": "Mein Name",
+    "nameMissing": "Name fehlt",
+    "nameForm": {
+      "title": "Mein Name",
+      "label": "Name",
+      "hint": "Du kannst auch einen Spitznamen nehmen, andere Helfer in deiner Schicht sehen ihn.",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "error": {
+        "nameRequired": "Bitte gib einen Namen ein.",
+        "nameTooLong": "Der Name ist zu lang (höchstens 100 Zeichen)."
+      }
+    },
+    "teamNote": "Du hast noch keinen Namen eingetragen. Andere im Team sehen dann nur deine E-Mail-Adresse."
+  },
   "members": {
     "title": "Team",
     "empty": "Noch keine Mitglieder.",

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import NameDialog from '~/components/NameDialog.vue'
 import { helperMenu } from '~/utils/helper-menu'
 import { managerMenu } from '~/utils/manager-menu'
 
@@ -9,6 +10,8 @@ const props = defineProps<{
   eventName: string | null
   /** Which menu to show; the layout derives it from the route path. */
   area?: 'manager' | 'helper'
+  /** The signed-in person has no name yet (shows a hint at the profile entry). */
+  nameMissing?: boolean
 }>()
 
 const emit = defineEmits<{ signOut: [] }>()
@@ -18,6 +21,12 @@ const entries = computed(() =>
 )
 const menuOpen = ref(false)
 const profileOpen = ref(false)
+const nameDialog = useNameDialog()
+
+function onMyName() {
+  profileOpen.value = false
+  nameDialog.show()
+}
 
 function onSignOut() {
   profileOpen.value = false
@@ -147,12 +156,29 @@ function onSignOut() {
       <button
         type="button"
         class="tap"
+        data-test="my-name"
+        @click="onMyName"
+      >
+        {{ $t('profile.myName') }}
+        <span
+          v-if="nameMissing"
+          class="name-missing text-sm"
+          data-test="name-missing"
+        >{{ $t('profile.nameMissing') }}</span>
+      </button>
+      <button
+        type="button"
+        class="tap"
         data-test="sign-out"
         @click="onSignOut"
       >
         {{ $t('auth.signOut') }}
       </button>
     </div>
+    <NameDialog
+      v-if="signedIn && nameDialog.open.value"
+      @closed="nameDialog.hide()"
+    />
   </header>
 </template>
 
@@ -232,6 +258,11 @@ function onSignOut() {
 
 .dropdown .tap {
   justify-content: flex-start;
+}
+
+.name-missing {
+  margin-left: var(--spacing-sm);
+  color: var(--color-danger);
 }
 
 .profile-dropdown {

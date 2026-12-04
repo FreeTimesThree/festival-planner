@@ -207,6 +207,22 @@
     "editNamed": "Edit station {name}",
     "deleteNamed": "Delete station {name}"
   },
+  "profile": {
+    "myName": "My name",
+    "nameMissing": "name missing",
+    "nameForm": {
+      "title": "My name",
+      "label": "Name",
+      "hint": "You can also use a nickname, other helpers on your shift can see it.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "error": {
+        "nameRequired": "Please enter a name.",
+        "nameTooLong": "The name is too long (at most 100 characters)."
+      }
+    },
+    "teamNote": "You have not entered a name yet. Other team members then only see your email address."
+  },
   "members": {
     "title": "Team",
     "empty": "There are no members yet.",
