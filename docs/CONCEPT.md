@@ -47,7 +47,7 @@ An event has only a start and an end; everything else is stations and shifts.
 
 A **station** says where or what, a **shift** says when and how many: a station, a start, an end and a capacity.
 
-- **Station**: belongs to the event, has a name, an optional free-text location ("North entrance") and an optional description that helpers will see ("rubber boots needed"; the helper-facing display comes with the helper plan). Managers create, edit and delete stations in the station list of the event. A station with sign-ups cannot be deleted; one without is deleted with its shifts. OpenStreetMap links come later; no embedded map tiles (they would leak helper IPs).
+- **Station**: belongs to the event, has a name, an optional free-text location ("North entrance") and an optional description that helpers will see ("rubber boots needed"; helpers see it in the helper view). Managers create, edit and delete stations in the station list of the event. A station with sign-ups cannot be deleted; one without is deleted with its shifts. OpenStreetMap links come later; no embedded map tiles (they would leak helper IPs).
 - **Shift capacity**: the number of helpers a shift takes, at least 1, entered per shift (no default). It is a hard maximum, see Sign-up.
 - **"Wherever needed" helpers**: a station like "Springer" is an ordinary station with a capacity, created by managers when wanted. No special status, nothing is created automatically with the event.
 - **Delete**: a shift with sign-ups cannot be deleted (refused with a message).
@@ -100,8 +100,10 @@ Clean and functional; usability before looks.
 
 - **Mobile first, desktop for planning**: planning on the laptop, monitoring during the event on the phone. Planning screens (stations, shifts, day overview) must work well on a laptop too.
 - **Lean accessibility**: no screen reader goal. Minimums: text contrast 4.5:1 (WCAG AA), body text at least 16 px, tap targets at least 44 px (outdoors, sun, wet or gloved hands).
-- **Helper flow**: sign in, pick a day, see its shifts with their fill status, pick a shift. The start page can show "Today" and the next own shift with station and place.
-- **Fill status**: every shift shows "signed up / capacity" (for example 2/3) as text, never by colour alone; managers see it in the day overview, helpers later in the helper plan.
+- **Helper view** (built, pages under `/helper`): "My shifts / Today" shows the next shift highlighted with station, place and description, a "Running now" label while a shift runs, the other upcoming shifts by day and past ones below; each shift lists its shift mates. The shifts page has a day strip and, per station, the shifts as cards with time, fill status as text ("2/3", and "Full" for a full shift) and one action: sign up, sign out or switch. A shift that overlaps one of your own shifts is grey: "Switch" moves your sign-up when exactly one of your shifts overlaps; with two or more the page asks you to sign out of those first (the server refuses overlaps in any case). A started shift has no action. Sign out takes effect at once, without confirmation. The fill status refreshes when the page opens, after each action and when the app comes back to the foreground; there is no polling. An event in `concept` shows only the notice that it is not open yet; an `archived` event shows its data without actions.
+- **Start after login**: owners and managers of any event land on the manager area. Everyone else lands on the "My shifts" page of their event if they have exactly one event, otherwise on the list of their events. Managers also get the menu entry "My shifts" for the helper view.
+- **Names**: everyone needs a name before their first own sign-up, managers included; an alias is fine, and the name form says so. The name can be changed any time under "My name" in the profile menu, which also shows a hint while no name is set. Shift mates see each other's names only within a shift they share, and only once they are signed up themselves; people without a name show as "Helper without name". Email addresses of other people are never shown to helpers. Managers may still assign people without a name.
+- **Fill status**: every shift shows "signed up / capacity" (for example 2/3) as text, never by colour alone; managers see it in the day overview, helpers in the helper view.
 - **Date and time**: one central component for date, time and date-time. 24-hour format in both languages, no AM/PM.
 - **Look ("Terra")**: warm and earthy, soft shapes, no pure hues. Colours are raw and semantic CSS variables in `app/assets/css/base`: cream background `#faf6f0`, forest green `#4a7c59` as primary (darker `#3b6347` for links and text on cream), amber `#705c30` as accent, warm dark grey text `#2e3230`, corners 12 px, very soft shadows. System font for now; headings carry no style by default and get their look from `.h1` to `.h6` or the text size utilities (`.text-xl`); the design hints name Literata and Nunito Sans, which would have to be shipped from our own server (no external font hosts). The pictures in `docs/design` are rough hints for layout and mood, not specifications; this concept wins where they differ.
 - **Terms in the UI** (code, docs and diagrams keep the internal names): shift is "shift" in English and "Schicht" in German; station is "station" and "Station". There is no term for a special helper type: managers may create a station named "Springer" like any other. Menus, buttons, mails and messages use these words.
@@ -125,7 +127,7 @@ Passwordless via email address, which is the identity.
 - **Public pages**: landing page, login, code entry, imprint, privacy notice and the licenses page are reachable without a session; every other page and API route needs one.
 - **Session**: server-side, 30 days from the last interaction (timestamp updated at most hourly), but at most 90 days after the sign-in; a received push is not an interaction. Then the helper requests a new code.
 - **Managers can end single sessions** (e.g. lost phone).
-- **Names**: managers enter only emails; helpers enter their name at first login (until then the address is shown).
+- **Names**: managers enter only emails. Everyone else enters a name before their first own sign-up (see Helper view under UI and UX).
 - **No OAuth/OpenID Connect**: it would route every login through third parties, not everyone has such an account, and an own identity provider only pays off with several apps.
 - **Later**: passkeys as optional second method (they add a `credential` table, so several methods per person are possible then).
 
@@ -147,6 +149,7 @@ Login codes go out at once; invitations (and later mail) go through a queue that
 
 Personal data is deleted automatically after archiving; only people who explicitly consent stay in an owner's pool.
 
+- **Names in shifts**: names are visible to the people on the same shift, only for shifts the viewer is signed up for. The privacy notice must say so.
 - **Deletion period**: after the owner archives, all personal data (sign-ups, messages, sessions, helper data) is deleted after a fixed period (proposal: 30 days). Only anonymous statistics remain (shifts, helpers, fill level).
 - **Helpers can delete their account** any time.
 - **Pool with consent**: checkbox "ask me again next year" in profile and invitation mail, off by default. Only consenting people stay with email and name; the owner can "invite last year's helpers" (invitation has an opt-out link). Withdrawal deletes the entry immediately; maximum 24 months after the last event.
@@ -239,7 +242,7 @@ Undecided. Figures from search results and third-party sites (November 2026), no
 - [x] **Background jobs**: decided: a separate worker process as a second service next to the app (built for the mail queue and its retention; a systemd user unit, see [Architecture](./ARCHITECTURE.md)). The other jobs (purge of codes and sessions) still run in the app process.
 - [ ] **Mail relay**: SPF/DKIM/DMARC records are set (DMARC at `p=none`) and verified: SPF, DKIM and DMARC pass and align with `fest-plan.eu` on both routes, via Uberspace (received at Strato, inbox) and via Scaleway (received at Outlook, inbox, `compauth=pass`). Still open: delivery tests at Gmail and GMX/web.de; a check whether Scaleway treats invitation mails (for example to last year's helpers) as promotional, which may force those onto another route (the router supports that by configuration); tightening DMARC to `quarantine` after a few weeks without problems.
 - [ ] **Hosting decision** (Uberspace vs. Hetzner VPS, see Hosting options) after the spike. **PostgreSQL on Uberspace**: check version and access, watch the Uberspace changelog for `btree_gist` (announced, not yet available), and the RAM/CPU limits Node and the database share.
-- [ ] **Privacy**: clarify pool responsibility and the beta privacy policy with a GDPR-savvy person.
+- [ ] **Privacy**: clarify pool responsibility and the beta privacy policy with a GDPR-savvy person. The privacy notice must also say that names are visible to shift mates.
 - [ ] **404 and error page**: the page for an unknown route should keep the app frame (at least the header, so people can navigate back or sign in) and say in plain German and English what happened; not built yet, to do together with the public pages (step 10) at the latest.
 
 Order of implementation:
@@ -249,7 +252,7 @@ Order of implementation:
 3. Manager area: event, stations, shifts: done (stations, day view with shift dialog, event overview)
 4. Team page: list of members, add managers and helpers by address (also a pasted list of many addresses), login release; no mail yet: done
 5. Mail: router over several providers, queue with priorities (login codes first), invitations: done (see [Mail](#mail)); deliverability checks open, see Open points
-6. Helper area: pick shift, sign up, fill status, day overview; manager interventions and change log (a read-only change log view for managers is its own item, see `docs/FEEDBACK.md` 11)
+6. Helper area: pick shift, sign up, fill status, day overview: done (helper view, see UI and UX). Still open and separate: manager interventions in the UI, the "not signed up" list and the read-only change log view (`docs/FEEDBACK.md` 11)
 7. Platform admin screens: owner allowlist, list of all events (name, dates, status, owner, no content); still to decide: whether an admin may join an event and how that is logged
 8. Reminder mails (5 and 1 day before a shift), team mail
 9. Messaging, inbox, web push (check Web Push on a few real iPhones and Android devices early, it decides whether a wrapper is needed)

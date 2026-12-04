@@ -61,6 +61,30 @@ When you add people to an event that is open for helpers ("ongoing"), each new p
 
 The event starts at 00:00 of its first day and ends at 24:00 of its last day, unless the organiser enters times. All times are shown in the event's time zone (Europe/Berlin), 24-hour clock.
 
+## Helpers: your shifts
+
+Sign in and open the event. There are two pages:
+
+- **My shifts / Today** shows your next shift, highlighted, with station, place, description and the people on the same shift. A shift that is running now is marked "Running now". Your other shifts follow by day; past ones are at the bottom.
+- **Shifts** shows all shifts of the event. Pick a day at the top; each station is a section, and its shifts are cards with time and fill status.
+
+What you can do:
+- **Sign up**: press "Sign up" on a shift with free places. A full shift takes nobody more.
+- **Sign out**: press "Sign out" on one of your shifts. It takes effect at once, without a question. You can do this until the shift starts.
+- **Switch**: a shift that overlaps one of your own shifts is grey. "Switch" moves your sign-up to it, if exactly one of your shifts overlaps. If two or more overlap, sign out of those first.
+- Two of your shifts cannot overlap. A shift that ends at 11:00 and one that starts at 11:00 are fine.
+
+What the signs mean:
+- **Fill status** as text: "2/3" means two of three places are taken; "Full" means no place is left.
+- **Grey** means the shift overlaps one of your shifts. The text always tells you the same, colour is never the only signal.
+- A shift that has started has no action any more.
+
+**Your name**: before your first sign-up you enter a name. An alias is fine. The other people on your shift see this name, not your email address. People without a name show as "Helper without name". You can change the name any time under "My name" in the profile menu.
+
+The numbers refresh when you open the page, after each change and when you come back to the app.
+
+If the event is not open for helpers yet, the page only says so. After the event is archived, you can still see your shifts, but not change them.
+
 ## Where to find what (manager area)
 
 | Menu | Use it to |

@@ -6,13 +6,13 @@ Collected from discussions and tests. Each item has a status (open, planned, don
 |---|---|---|
 | 1 | Event saved: Edit secondary, primary button to Days and shifts | done (primary button leads to Stations, then Days and shifts) |
 | 2 | Order: stations before shifts | done (UX guidance, not enforced) |
-| 3 | Helper view: grey out other stations after a choice | planned: shift-model (helper plan) |
-| 4 | Helper view: all shifts full | planned: shift-model (helper plan) |
+| 3 | Helper view: grey out other stations after a choice | done (overlapping shifts grey, switch or sign-out hint) |
+| 4 | Helper view: all shifts full | done (fill status as text per shift, "Full" for full shifts) |
 | 5 | Floater: maximum per shift | obsolete (shift model) |
 | 6 | Helpers who cannot do a whole shift | open (discussion) |
 | 7 | Team area: mail to helpers | open |
 | 8 | Copy a shift or a day | open |
-| 9 | Helper API and UI | open |
+| 9 | Helper API and UI | done (`/api/helper` routes and the helper view, see `docs/CONCEPT.md`) |
 | 10 | Reminder mails (5 and 1 day before a shift) | open |
 | 12 | Nickname suggestion button in the name form | open (idea) |
 
@@ -27,13 +27,11 @@ Added in late Nov 2026.
 - Status: planned (`.plans/shift-model`). Guided by UX, not enforced: the flow is event, stations, shifts, open; the primary button after saving leads to the stations, then to the shifts (this also answers item 1).
 
 ## 3. Helper view: show that a station is already chosen
-- Status: planned, becomes part of the helper plan on shifts (not built yet).
+- Status: done. Overlapping shifts are grey and stay clickable: "Switch" moves the sign-up when exactly one own shift overlaps, with two or more the hint to sign out first.
 - Idea: after a helper has signed up for a shift, the overlapping shifts are greyed out, with a way to change or withdraw.
-- Open: grey out but still clickable (switch = move), or disabled with "withdraw first"?
 
 ## 4. Helper view: all shifts full
-- Status: planned, becomes part of the helper plan on shifts (not built yet).
-- The view shows the fill status ("3/3") of every shift and says so when everything is full. There is no floater fallback any more (item 5).
+- Status: done. The helper view shows the fill status ("3/3") of every shift and says so when everything is full. There is no floater fallback any more (item 5).
 
 ## 5. Floater: maximum number per shift
 - Status: obsolete (shift model): the floater is a normal station with a capacity per shift, so the maximum exists by design. Historical question was an unlimited built-in floater station.
@@ -57,6 +55,7 @@ Options to discuss:
 
 ## 9. Helper API and UI
 - Own plan after the shift model: list shifts with fill status, sign up, change, withdraw (server-checked until the shift start), station description shown to helpers.
+- Status: done (helper view: "My shifts / Today" and the shifts page, see `docs/CONCEPT.md`, UI and UX).
 
 ## 10. Reminder mails
 - Own plan: mail 5 and 1 day before a shift, through the job queue (Uberspace limit 60 mails/hour).

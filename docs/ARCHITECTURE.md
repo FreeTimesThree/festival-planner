@@ -9,7 +9,7 @@ server/
   api/
     auth/       public: request code, verify code, sign out
     me/         any session: profile, own sessions, push devices, pool consent
-    helper/events/[eventId]/...    any member: view shifts, sign up/out, inbox
+    helper/events/[eventId]/...    any member: view shifts, sign up, switch, sign out
     manager/events/[eventId]/...   manager: event, stations, shifts, reassign, messages
     owner/events/[eventId]/...     owner: status, archive, delete, helper pool
     platform/...                   platform admin: allowlist
@@ -44,6 +44,8 @@ Routes are thin; business logic lives in services; the path prefix decides who m
   - `manager/events/[eventId]/stations`: `GET`, `POST`; `stations/[stationId]`: `PATCH`, `DELETE`.
   - `manager/events/[eventId]/shifts`: `GET`, `POST`; `shifts/[shiftId]`: `PATCH`, `DELETE`.
   - `manager/events/[eventId]/members`: `GET` (rows with sign-up count, login status and invitation status `none|queued|sent|failed`), `POST` (`{ addresses, role }`, per-address result `added`, `promoted` or `already_member`); `members/[personId]`: `PATCH` (role), `DELETE` (helper only; deletes the member's sign-ups and logs them); `members/[personId]/login-status`: `GET`; `.../login-release`: `POST`; `.../invitation`: `POST` (sends the invitation again, only in `ongoing` events, at most once a minute per person; 409 `invitation_not_allowed`, 429 with `Retry-After`).
+- **Helper routes** (`helper/events/[eventId]/...`, any member, own sign-ups only): `plan`: `GET` (event, stations, shifts with fill counts, `mine` and `mates` for own shifts; for `concept` only the event); `assignments`: `POST` (`{ shiftId }`, sign up); `assignments/[shiftId]`: `DELETE` (sign out); `assignments/[shiftId]/move`: `POST` (`{ toShiftId }`, switch). The writing routes answer the new fill status of the touched shifts. Domain-state conflicts answer 409 with a `code` in the body (`overlap`, `shift_full`, `shift_started`, `name_required`, ...); all codes are in the registry `ERROR_CODE` in `shared/domain/error-code.ts`. Unknown or foreign ids get the neutral 403.
+- **Name check for self sign-up**: `signUp` and `changeShift` in the assignments service refuse a person without a name (`NameRequiredError`, 409 `name_required`), checked right after the membership check. Managers assigning people are not checked.
 - **Lock from shift start** applies only to the helper path; `manager/` can always change things. The server checks the shift start time, not the UI.
 
 ![Layer model of the application](./images/architecture_layers.svg)
