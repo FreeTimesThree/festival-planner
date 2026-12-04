@@ -3,6 +3,7 @@ import type { Router } from 'h3'
 import { createEvent, createMember, createPerson } from './factories'
 import type { createHttpHarness } from './http'
 import type { createTestDb } from './db'
+import helperPlanGet from '../../server/api/helper/events/[eventId]/plan.get'
 import shiftsGet from '../../server/api/manager/events/[eventId]/shifts/index.get'
 import shiftsPost from '../../server/api/manager/events/[eventId]/shifts/index.post'
 import shiftPatch from '../../server/api/manager/events/[eventId]/shifts/[shiftId]/index.patch'
@@ -28,6 +29,11 @@ export function planningRoutes(router: Router) {
   router.post(`${base}/stations`, stationsPost)
   router.patch(`${base}/stations/:stationId`, stationPatch)
   router.delete(`${base}/stations/:stationId`, stationDelete)
+}
+
+/** Read routes of the helper view. */
+export function helperRoutes(router: Router) {
+  router.get('/api/helper/events/:eventId/plan', helperPlanGet)
 }
 
 /** An event with an owner, a manager and a helper, a second event with its own manager, and a stranger. */

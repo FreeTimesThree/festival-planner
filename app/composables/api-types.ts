@@ -94,3 +94,21 @@ export type ShiftUpdateInput = ShiftUpdateBody
 
 export type StationCreateInput = StationInput
 export type StationUpdateInput = Partial<StationInput>
+
+/** Another helper on one of the caller's shifts: id and name only, never an email address. */
+export interface HelperMateDto {
+  shiftId: string
+  personId: string
+  name: string | null
+}
+
+/** Helper view of one event (mirrors `helperPlanResponse` in server/utils/helper-response.ts). Concept: `event` only. */
+export interface HelperPlanDto {
+  event: EventDto
+  stations: StationDto[]
+  shifts: ShiftDto[]
+  /** Ids of the shifts the caller is signed up for. */
+  mine: string[]
+  /** Shift mates, only for shifts in `mine`, never the caller. */
+  mates: HelperMateDto[]
+}
