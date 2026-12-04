@@ -303,6 +303,18 @@
     "mates": "Mit Dir",
     "mateUnnamed": "Helfer ohne Namen",
     "overlapDetails": "Kollision: {station}, {time}",
-    "archivedNote": "Dieses Event ist archiviert. Du kannst es nur ansehen."
+    "archivedNote": "Dieses Event ist archiviert. Du kannst es nur ansehen.",
+    "myShifts": "Meine Schichten",
+    "nextShift": "Nächste Schicht",
+    "runningShift": "Läuft gerade",
+    "upcomingShifts": "Kommende Schichten",
+    "pastShifts": "Vergangene Schichten",
+    "noSignups": "Du hast Dich noch für keine Schicht eingetragen.",
+    "toShifts": "Alle Schichten ansehen",
+    "showDay": "Diesen Tag ansehen",
+    "noName": "Wir kennen Deinen Namen noch nicht. Andere Helfer in Deinen Schichten sehen ihn.",
+    "setName": "Namen eintragen",
+    "noEvents": "Du bist noch bei keinem Event dabei. Bitte die Organisatoren, Dich einzuladen.",
+    "yourEvents": "Deine Events"
   }
 }

@@ -303,6 +303,18 @@
     "mates": "With you",
     "mateUnnamed": "Helper without name",
     "overlapDetails": "Conflict: {station}, {time}",
-    "archivedNote": "This event is archived. You can only look at it."
+    "archivedNote": "This event is archived. You can only look at it.",
+    "myShifts": "My shifts",
+    "nextShift": "Next shift",
+    "runningShift": "Running now",
+    "upcomingShifts": "Upcoming shifts",
+    "pastShifts": "Past shifts",
+    "noSignups": "You have not signed up for any shift yet.",
+    "toShifts": "Show all shifts",
+    "showDay": "Show this day",
+    "noName": "We do not know your name yet. Other helpers on your shifts see it.",
+    "setName": "Enter name",
+    "noEvents": "You are not part of any event yet. Ask the organisers to invite you.",
+    "yourEvents": "Your events"
   }
 }

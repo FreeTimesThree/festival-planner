@@ -6,6 +6,7 @@ import type { HelperPlanError } from '~/utils/helper-plan-state'
 import { buildDays, defaultDayIndex } from '~/utils/day-overview'
 import { conflictLabel } from '~/utils/helper-day-view'
 import { errorMessageKey } from '~/utils/error-message-key'
+import { dayIndexForQuery } from '~/utils/helper-start'
 
 const route = useRoute()
 const eventId = String(route.params.eventId)
@@ -20,7 +21,8 @@ const shownError = ref<HelperPlanError | null>(null)
 const busy = ref(false)
 
 const days = computed(() => (plan.value ? buildDays(plan.value.event, plan.value.shifts) : []))
-const selected = computed(() => picked.value ?? (plan.value ? defaultDayIndex(days.value, new Date(), plan.value.event.timezone) : 0))
+const queryIndex = computed(() => dayIndexForQuery(days.value, route.query.day))
+const selected = computed(() => picked.value ?? queryIndex.value ?? (plan.value ? defaultDayIndex(days.value, new Date(), plan.value.event.timezone) : 0))
 const conflict = computed(() => (shownError.value?.conflict && plan.value ? conflictLabel(shownError.value.conflict, plan.value.event.timezone) : null))
 
 function select(index: number) {

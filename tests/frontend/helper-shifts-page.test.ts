@@ -35,7 +35,8 @@ const move = vi.fn()
 const person = ref<{ name: string | null } | null>({ name: 'Anna' })
 const shown = vi.fn()
 
-vi.stubGlobal('useRoute', () => ({ params: { eventId: 'e1' } }))
+const routeQuery = ref<Record<string, string>>({})
+vi.stubGlobal('useRoute', () => ({ params: { eventId: 'e1' }, query: routeQuery.value }))
 vi.stubGlobal('useI18n', () => ({ locale: ref('de') }))
 vi.stubGlobal('useHelperPlan', () => ({ plan, loading: ref(false), error: planError, reload: vi.fn(), signUp, signOut, move, dispose: vi.fn() }))
 vi.stubGlobal('useSession', () => ({ person }))
@@ -52,6 +53,7 @@ beforeEach(() => {
   move.mockReset().mockResolvedValue(true)
   shown.mockReset()
   planError.value = null
+  routeQuery.value = {}
   person.value = { name: 'Anna' }
   plan.value = makePlan()
 })
@@ -145,6 +147,13 @@ describe('helper shifts page', () => {
     expect(w.get('[data-test="conflict"]').text()).toContain('09:00–11:00')
     await w.findAll('[data-test="strip-day"]')[1]!.trigger('click')
     expect(w.find('[data-test="action-error"]').exists()).toBe(false)
+  })
+
+  it('starts on the day named by ?day= and ignores an unknown value', () => {
+    routeQuery.value = { day: '2026-07-11' }
+    expect(render().findAll('[data-test="strip-day"]')[1]!.attributes('aria-current')).toBeTruthy()
+    routeQuery.value = { day: '2030-01-01' }
+    expect(render().find('[data-shift="a"]').exists()).toBe(true)
   })
 
   it('shows only the notice for a concept event', () => {

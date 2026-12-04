@@ -3,7 +3,7 @@ import type { Locale } from '#shared/domain'
 import type { EventDto } from '~/composables/api-types'
 import { eventDateRange, eventMeta, eventRoleKey } from '~/utils/event-list'
 
-defineProps<{ events: EventDto[], locale: Locale }>()
+withDefaults(defineProps<{ events: EventDto[], locale: Locale, area?: 'manager' | 'helper' }>(), { area: 'manager' })
 </script>
 
 <template>
@@ -12,7 +12,7 @@ defineProps<{ events: EventDto[], locale: Locale }>()
     class="text-muted"
     data-test="empty"
   >
-    {{ $t('events.empty') }}
+    {{ $t(area === 'helper' ? 'helper.noEvents' : 'events.empty') }}
   </p>
   <ul
     v-else
@@ -25,13 +25,15 @@ defineProps<{ events: EventDto[], locale: Locale }>()
       data-test="event"
     >
       <NuxtLink
-        :to="`/manager/events/${encodeURIComponent(event.id)}`"
+        :to="`/${area}/events/${encodeURIComponent(event.id)}`"
         class="name"
       >
         {{ event.name }}
       </NuxtLink>
       <span class="meta">
-        {{ eventMeta(eventDateRange(event, locale), $t(`events.status.${event.status}`), $t(`events.role.${eventRoleKey(event)}`)) }}
+        {{ area === 'helper'
+          ? eventMeta(eventDateRange(event, locale), $t(`events.status.${event.status}`))
+          : eventMeta(eventDateRange(event, locale), $t(`events.status.${event.status}`), $t(`events.role.${eventRoleKey(event)}`)) }}
       </span>
     </li>
   </ul>
