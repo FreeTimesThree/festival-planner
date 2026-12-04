@@ -4,6 +4,9 @@ import { createEvent, createMember, createPerson } from './factories'
 import type { createHttpHarness } from './http'
 import type { createTestDb } from './db'
 import helperPlanGet from '../../server/api/helper/events/[eventId]/plan.get'
+import helperSignUp from '../../server/api/helper/events/[eventId]/assignments/index.post'
+import helperWithdraw from '../../server/api/helper/events/[eventId]/assignments/[shiftId]/index.delete'
+import helperMove from '../../server/api/helper/events/[eventId]/assignments/[shiftId]/move.post'
 import shiftsGet from '../../server/api/manager/events/[eventId]/shifts/index.get'
 import shiftsPost from '../../server/api/manager/events/[eventId]/shifts/index.post'
 import shiftPatch from '../../server/api/manager/events/[eventId]/shifts/[shiftId]/index.patch'
@@ -31,9 +34,12 @@ export function planningRoutes(router: Router) {
   router.delete(`${base}/stations/:stationId`, stationDelete)
 }
 
-/** Read routes of the helper view. */
+/** Routes of the helper view: plan, sign-up, sign-out and switch. */
 export function helperRoutes(router: Router) {
   router.get('/api/helper/events/:eventId/plan', helperPlanGet)
+  router.post('/api/helper/events/:eventId/assignments', helperSignUp)
+  router.delete('/api/helper/events/:eventId/assignments/:shiftId', helperWithdraw)
+  router.post('/api/helper/events/:eventId/assignments/:shiftId/move', helperMove)
 }
 
 /** An event with an owner, a manager and a helper, a second event with its own manager, and a stranger. */

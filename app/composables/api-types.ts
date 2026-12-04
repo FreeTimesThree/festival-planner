@@ -112,3 +112,15 @@ export interface HelperPlanDto {
   /** Shift mates, only for shifts in `mine`, never the caller. */
   mates: HelperMateDto[]
 }
+
+/** Fill status of one shift after a helper change. */
+export interface HelperCountDto {
+  shiftId: string
+  capacity: number
+  count: number
+}
+
+/** Answer of helper sign-up, sign-out and switch (mirrors `helperCountsResponse` in server/utils/helper-assignment-response.ts). */
+export interface HelperCountsDto {
+  counts: HelperCountDto[]
+}
