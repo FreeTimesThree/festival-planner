@@ -16,6 +16,7 @@ import {
   AlreadySignedUpError,
   EventNotOngoingError,
   NotManagerError,
+  NameRequiredError,
   NotMemberError,
   NotSignedUpError,
   OverlapError,
@@ -133,6 +134,7 @@ export function toHttpError(err: unknown): HttpErrorResponse {
     err instanceof ShiftStartedError
     || err instanceof AlreadySignedUpError
     || err instanceof NotSignedUpError
+    || err instanceof NameRequiredError
     || err instanceof EventNotOngoingError
   ) {
     return { status: 409, headers: {}, body: { code: err.code } }

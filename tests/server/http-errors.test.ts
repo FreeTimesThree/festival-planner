@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AlreadySignedUpError,
   EventNotOngoingError,
+  NameRequiredError,
   NotManagerError,
   NotMemberError,
   NotSignedUpError,
@@ -40,6 +41,7 @@ describe('assignment errors to HTTP', () => {
       [new AlreadySignedUpError('s1'), 'already_signed_up'],
       [new NotSignedUpError(), 'not_signed_up'],
       [new EventNotOngoingError('archived'), 'event_not_ongoing'],
+      [new NameRequiredError(), 'name_required'],
     ]
     for (const [err, code] of cases) {
       const res = toHttpError(err)

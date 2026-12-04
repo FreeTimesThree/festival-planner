@@ -44,6 +44,40 @@ export async function getMembership(tx: DbOrTx, eventId: string, personId: strin
   return row ?? null
 }
 
+/** True when the person has a non-blank display name. */
+export async function personHasName(tx: DbOrTx, personId: string): Promise<boolean> {
+  const [row] = await tx.select({ name: person.name }).from(person).where(eq(person.id, personId))
+  return (row?.name?.trim() ?? '') !== ''
+}
+
+export interface ShiftMateRow { shiftId: string, personId: string, name: string | null }
+
+/** The people signed up for the given shifts of the event except `exceptPersonId`; only id and name, by name then id. */
+export async function selectShiftMates(
+  tx: DbOrTx,
+  eventId: string,
+  exceptPersonId: string,
+  shiftIds: readonly string[],
+): Promise<ShiftMateRow[]> {
+  if (shiftIds.length === 0) {
+    return []
+  }
+  const rows = await tx.select({ shiftId: assignment.shiftId, personId: assignment.personId, name: person.name })
+    .from(assignment)
+    .innerJoin(person, eq(person.id, assignment.personId))
+    .where(and(
+      eq(assignment.eventId, eventId),
+      inArray(assignment.shiftId, [...new Set(shiftIds)]),
+      ne(assignment.personId, exceptPersonId),
+    ))
+  return rows
+    .map(r => ({ shiftId: r.shiftId, personId: r.personId, name: r.name?.trim() ? r.name : null }))
+    .sort((a, b) =>
+      a.shiftId.localeCompare(b.shiftId)
+      || (a.name ?? '').localeCompare(b.name ?? '')
+      || a.personId.localeCompare(b.personId))
+}
+
 /**
  * Reads the shift of the event. With `lock: 'key share'` the row is read `FOR KEY SHARE`: it conflicts only
  * with the `FOR UPDATE` of `updateShift`/`deleteShift` (shifts module), so a time or capacity change and an

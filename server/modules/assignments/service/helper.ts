@@ -13,6 +13,7 @@ import {
   moveAssignment,
   removeAssignment,
   requireMembership,
+  requireName,
   requireShift,
   type AssignmentResult,
   type ServiceDeps,
@@ -27,6 +28,7 @@ export async function signUp(deps: ServiceDeps, input: SignUpInput): Promise<Ass
   return deps.db.transaction(async (tx) => {
     await loadOngoingEvent(tx, eventId)
     await requireMembership(tx, eventId, personId)
+    await requireName(tx, personId)
     assertHelperMayChange(deps.clock(), await requireShift(tx, eventId, shiftId))
 
     const ctx = await lockForChange(tx, { eventId, personId, shiftIds: [shiftId] })
@@ -52,6 +54,7 @@ export async function changeShift(deps: ServiceDeps, input: ChangeShiftInput): P
   return deps.db.transaction(async (tx) => {
     await loadOngoingEvent(tx, eventId)
     await requireMembership(tx, eventId, personId)
+    await requireName(tx, personId)
     const now = deps.clock()
     assertHelperMayChange(now, await requireShift(tx, eventId, fromShiftId))
     assertHelperMayChange(now, await requireShift(tx, eventId, toShiftId))

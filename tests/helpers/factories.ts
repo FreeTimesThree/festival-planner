@@ -56,9 +56,14 @@ export async function createMembership(db: Db, overrides: Pick<typeof membership
 }
 
 /** Creates a person and a membership in the event; flags default to false. Returns the person. */
-export async function createMember(db: Db, eventRef: { id: string }, flags: { isManager?: boolean, isOwner?: boolean } = {}) {
-  const member = await createPerson(db)
-  await createMembership(db, { eventId: eventRef.id, personId: member.id, ...flags })
+export async function createMember(
+  db: Db,
+  eventRef: { id: string },
+  flags: { isManager?: boolean, isOwner?: boolean, name?: string | null } = {},
+) {
+  const { name = `Member ${randomUUID().slice(0, 8)}`, ...membershipFlags } = flags
+  const member = await createPerson(db, { name })
+  await createMembership(db, { eventId: eventRef.id, personId: member.id, ...membershipFlags })
   return member
 }
 

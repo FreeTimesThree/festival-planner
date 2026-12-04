@@ -39,7 +39,7 @@ function addresses(n: number): string[] {
 async function eventWithOwner(status: (typeof EVENT_STATUS)[keyof typeof EVENT_STATUS] = EVENT_STATUS.ONGOING) {
   const event = await createEvent(db, { status })
   await createMembership(db, { eventId: event.id, personId: event.ownerId, isManager: true, isOwner: true })
-  const manager = await createMember(db, event, { isManager: true })
+  const manager = await createMember(db, event, { isManager: true, name: null })
   return { event, owner: event.ownerId, manager }
 }
 

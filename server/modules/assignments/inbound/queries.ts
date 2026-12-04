@@ -7,5 +7,6 @@ export {
   listAssignmentsForPerson,
   listAssignmentsForShift,
   listConflictsForShiftTimeChange,
+  listShiftMates,
 } from '../service/queries'
-export type { PersonAssignmentRow, ShiftAssignmentRow, ShiftTimeChangeConflict } from '../service/queries'
+export type { PersonAssignmentRow, ShiftMateRow, ShiftAssignmentRow, ShiftTimeChangeConflict } from '../service/queries'

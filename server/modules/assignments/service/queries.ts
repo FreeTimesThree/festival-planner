@@ -9,9 +9,10 @@ import {
   findConflictsForShiftTimeChange,
   listForPerson,
   listForShift,
+  selectShiftMates,
 } from '../outbound'
 
-export type { PersonAssignmentRow, ShiftAssignmentRow, ShiftTimeChangeConflict } from '../outbound'
+export type { PersonAssignmentRow, ShiftMateRow, ShiftAssignmentRow, ShiftTimeChangeConflict } from '../outbound'
 
 export const countAssignmentsForEvent = (tx: DbOrTx, eventId: string) => countForEvent(tx, eventId)
 export const countAssignmentsForStation = (tx: DbOrTx, stationId: string) => countForStation(tx, stationId)
@@ -30,3 +31,10 @@ export const listAssignmentsForPerson = (tx: DbOrTx, eventId: string, personId: 
 
 /** Other shifts of signed-up helpers that a new time range of `shiftId` would overlap. */
 export const listConflictsForShiftTimeChange = findConflictsForShiftTimeChange
+
+/**
+ * The other people signed up for the given shifts (the caller passes only shifts the person holds): id and
+ * name only, never the person themselves, no email. Grouped by shift, then name, then person id.
+ */
+export const listShiftMates = (tx: DbOrTx, eventId: string, personId: string, shiftIds: readonly string[]) =>
+  selectShiftMates(tx, eventId, personId, shiftIds)

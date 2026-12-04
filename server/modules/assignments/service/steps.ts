@@ -16,6 +16,7 @@ import {
   helperMayChange,
   isFull,
   isManager,
+  NameRequiredError,
   NotManagerError,
   NotMemberError,
   OverlapError,
@@ -34,6 +35,7 @@ import {
   insertLog,
   lockPerson,
   lockShifts,
+  personHasName,
   updateAssignmentShift,
   type AssignmentRow,
   type MembershipRow,
@@ -76,6 +78,13 @@ export async function requireMembership(tx: Tx, eventId: string, personId: strin
     throw new NotMemberError()
   }
   return membership
+}
+
+/** Self sign-up rule: the person needs a display name. */
+export async function requireName(tx: Tx, personId: string): Promise<void> {
+  if (!(await personHasName(tx, personId))) {
+    throw new NameRequiredError()
+  }
 }
 
 /** Manager rule: the actor's own membership is loaded here; it must carry the manager or owner flag. */

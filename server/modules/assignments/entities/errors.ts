@@ -92,3 +92,13 @@ export class ShiftNotFoundError extends Error {
     this.name = 'ShiftNotFoundError'
   }
 }
+
+/** Self sign-up needs a display name (an alias is fine) so shift mates can see who is there. */
+export class NameRequiredError extends Error {
+  readonly code = ERROR_CODE.NAME_REQUIRED
+
+  constructor() {
+    super('A name is required')
+    this.name = 'NameRequiredError'
+  }
+}
