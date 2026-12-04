@@ -49,7 +49,7 @@ export interface ApiClient {
   post: <T>(path: string, body?: unknown) => Promise<T>
   put: <T>(path: string, body?: unknown) => Promise<T>
   patch: <T>(path: string, body?: unknown) => Promise<T>
-  remove: (path: string) => Promise<void>
+  remove: <T = void>(path: string) => Promise<T>
 }
 
 /**
@@ -75,8 +75,6 @@ export function useApiClient(): ApiClient {
     post: (path, body) => call(HTTP_METHOD.POST, path, body),
     put: (path, body) => call(HTTP_METHOD.PUT, path, body),
     patch: (path, body) => call(HTTP_METHOD.PATCH, path, body),
-    remove: async (path) => {
-      await call(HTTP_METHOD.DELETE, path)
-    },
+    remove: path => call(HTTP_METHOD.DELETE, path),
   }
 }
