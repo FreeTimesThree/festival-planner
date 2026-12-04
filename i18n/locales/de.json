@@ -17,7 +17,9 @@
     "overview": "Übersicht",
     "stations": "Stationen",
     "daysAndShifts": "Tage und Schichten",
-    "team": "Team"
+    "team": "Team",
+    "myShifts": "Meine Schichten",
+    "shifts": "Schichten"
   },
   "auth": {
     "login": "Anmelden",

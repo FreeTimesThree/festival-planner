@@ -21,5 +21,6 @@ export function managerMenu(eventId: string | null, eventName: string | null = n
     { labelKey: 'nav.stations', to: `${base}/stations` },
     { labelKey: 'nav.daysAndShifts', to: `${base}/days` },
     { labelKey: 'nav.team', to: `${base}/team` },
+    { labelKey: 'nav.myShifts', to: `/helper/events/${encodeURIComponent(eventId)}` },
   ]
 }

@@ -4,7 +4,7 @@ import AppHeader from '~/components/AppHeader.vue'
 
 const NuxtLink = { props: ['to'], template: '<a :href="to"><slot /></a>' }
 
-function render(props: { signedIn: boolean, eventId?: string | null, eventName?: string | null }) {
+function render(props: { signedIn: boolean, eventId?: string | null, eventName?: string | null, area?: 'manager' | 'helper' }) {
   return mount(AppHeader, {
     props: { eventId: null, eventName: null, ...props },
     global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink } },
@@ -37,8 +37,17 @@ describe('AppHeader', () => {
       '/manager/events/e1/stations',
       '/manager/events/e1/days',
       '/manager/events/e1/team',
+      '/helper/events/e1',
     ])
     expect(links[0]!.text()).toBe('nav.home')
     expect(links[1]!.text()).toBe('Bike Fest')
+  })
+
+  it('shows the helper menu in the helper area', () => {
+    const wrapper = render({ signedIn: true, eventId: 'e1', eventName: 'Bike Fest', area: 'helper' })
+    const links = wrapper.get('.desktop-nav').findAll('a')
+    expect(links.map(a => a.attributes('href'))).toEqual(['/helper/events/e1', '/helper/events/e1/shifts'])
+    expect(links.map(a => a.text())).toEqual(['nav.myShifts', 'nav.shifts'])
+    expect(wrapper.text()).toContain('Bike Fest')
   })
 })

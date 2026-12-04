@@ -17,7 +17,9 @@
     "overview": "Overview",
     "stations": "Stations",
     "daysAndShifts": "Days and shifts",
-    "team": "Team"
+    "team": "Team",
+    "myShifts": "My shifts",
+    "shifts": "Shifts"
   },
   "auth": {
     "login": "Sign in",

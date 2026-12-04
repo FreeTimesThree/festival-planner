@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { helperMenu } from '~/utils/helper-menu'
 import { managerMenu } from '~/utils/manager-menu'
 
 const props = defineProps<{
   signedIn: boolean
   eventId: string | null
   eventName: string | null
+  /** Which menu to show; the layout derives it from the route path. */
+  area?: 'manager' | 'helper'
 }>()
 
 const emit = defineEmits<{ signOut: [] }>()
 
-const entries = computed(() => managerMenu(props.eventId, props.eventName))
+const entries = computed(() =>
+  props.area === 'helper' ? helperMenu(props.eventId, props.eventName) : managerMenu(props.eventId, props.eventName),
+)
 const menuOpen = ref(false)
 const profileOpen = ref(false)
 

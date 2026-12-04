@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const { person, signOut } = useSession()
 const { eventId, eventName } = useOpenEvent()
+const route = useRoute()
+const area = computed(() => (isHelperPath(route.path) ? 'helper' : 'manager'))
 
 async function onSignOut() {
   await signOut()
@@ -14,6 +16,7 @@ async function onSignOut() {
       :signed-in="person !== null"
       :event-id="eventId"
       :event-name="eventName"
+      :area="area"
       @sign-out="onSignOut"
     />
     <div class="layout-content">
