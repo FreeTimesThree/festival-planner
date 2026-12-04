@@ -1,21 +1,24 @@
 import { computed, ref } from 'vue'
-import { personNameSchema } from '#shared/schemas'
 import { errorMessageKey } from './error-message-key'
 
-/** i18n keys of the name form errors; the schema issue messages map to them. */
-const ERROR_KEYS: Record<string, string> = {
-  'person.nameRequired': 'profile.nameForm.error.nameRequired',
-  'person.nameTooLong': 'profile.nameForm.error.nameTooLong',
-}
+/** Longest name; mirrors `personNameSchema` in `shared/schemas/person.ts`. */
+const NAME_MAX_LENGTH = 100
 
-/** Trims the name and checks it with `personNameSchema`; `errorKey` is an i18n key, null when valid. */
+/**
+ * Trims the name and checks it; `errorKey` is an i18n key, null when valid. The rules mirror `personNameSchema`
+ * (`#shared/schemas`), which is not imported here: its Zod build puts `http://[${e}]` and json-schema.org URLs into
+ * the bundle, which `pnpm check:build` rejects. `tests/frontend/name-form.test.ts` compares this function with the
+ * schema on sample inputs; the server validates for real.
+ */
 export function validatePersonName(raw: string): { value: string, errorKey: string | null } {
-  const result = personNameSchema.safeParse(raw)
-  if (result.success) {
-    return { value: result.data, errorKey: null }
+  const value = raw.trim()
+  if (value === '') {
+    return { value, errorKey: 'profile.nameForm.error.nameRequired' }
   }
-  const message = result.error.issues[0]?.message ?? ''
-  return { value: raw.trim(), errorKey: ERROR_KEYS[message] ?? ERROR_KEYS['person.nameRequired']! }
+  if (value.length > NAME_MAX_LENGTH) {
+    return { value, errorKey: 'profile.nameForm.error.nameTooLong' }
+  }
+  return { value, errorKey: null }
 }
 
 export interface NameFormOptions {

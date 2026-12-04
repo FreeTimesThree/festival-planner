@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import NameForm from '~/components/NameForm.vue'
+import { personNameSchema } from '#shared/schemas'
 import { validatePersonName } from '~/utils/name-form'
 import { shouldOfferName } from '~/utils/name-offer'
 
@@ -30,6 +31,17 @@ describe('validatePersonName', () => {
   it('refuses 101 characters and accepts 100', () => {
     expect(validatePersonName('a'.repeat(101)).errorKey).toBe('profile.nameForm.error.nameTooLong')
     expect(validatePersonName('a'.repeat(100)).errorKey).toBeNull()
+  })
+  it('agrees with personNameSchema on sample inputs (the form mirrors the schema without importing it)', () => {
+    const samples = ['', ' ', '   ', 'a', ' Anna ', 'Anna Schmidt', 'a'.repeat(100), ' ' + 'a'.repeat(100) + ' ', 'a'.repeat(101), 'ä'.repeat(100), '\t\n']
+    for (const raw of samples) {
+      const result = validatePersonName(raw)
+      const parsed = personNameSchema.safeParse(raw)
+      expect(result.errorKey === null, JSON.stringify(raw)).toBe(parsed.success)
+      if (parsed.success) {
+        expect(result.value).toBe(parsed.data)
+      }
+    }
   })
 })
 
