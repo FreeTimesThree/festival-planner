@@ -1,3 +1,4 @@
+import { ERROR_CODE } from '#shared/domain'
 /** Another shift of a helper who is signed up for the changed shift (overlap with the helper's other shift). */
 export interface ShiftOverlapConflict {
   shiftId: string
@@ -10,7 +11,7 @@ export interface ShiftOverlapConflict {
 export interface ShiftTimeChangeConflict { personId: string, conflict: ShiftOverlapConflict }
 
 export class ShiftNotFoundError extends Error {
-  readonly code = 'shift_not_found'
+  readonly code = ERROR_CODE.SHIFT_NOT_FOUND
 
   constructor(readonly shiftId: string) {
     super(`Shift not found in this event: ${shiftId}`)
@@ -20,7 +21,7 @@ export class ShiftNotFoundError extends Error {
 
 /** Unknown station id, or a station of another event. */
 export class ShiftStationNotFoundError extends Error {
-  readonly code = 'station_not_found'
+  readonly code = ERROR_CODE.STATION_NOT_FOUND
 
   constructor(readonly stationId: string) {
     super(`Station not found in this event: ${stationId}`)
@@ -29,7 +30,7 @@ export class ShiftStationNotFoundError extends Error {
 }
 
 export class ShiftChangeConflictError extends Error {
-  readonly code = 'shift_change_conflict'
+  readonly code = ERROR_CODE.SHIFT_CHANGE_CONFLICT
 
   constructor(readonly conflicts: ShiftTimeChangeConflict[]) {
     super(`Time change would create ${conflicts.length} overlap(s) for signed-up helpers`)
@@ -38,7 +39,7 @@ export class ShiftChangeConflictError extends Error {
 }
 
 export class ShiftHasAssignmentsError extends Error {
-  readonly code = 'shift_has_assignments'
+  readonly code = ERROR_CODE.SHIFT_HAS_ASSIGNMENTS
 
   constructor(readonly count: number) {
     super(`Shift still has ${count} assignment(s)`)
@@ -47,7 +48,7 @@ export class ShiftHasAssignmentsError extends Error {
 }
 
 export class ShiftCapacityBelowAssignmentsError extends Error {
-  readonly code = 'shift_capacity_below_assignments'
+  readonly code = ERROR_CODE.SHIFT_CAPACITY_BELOW_ASSIGNMENTS
 
   constructor(readonly count: number, readonly capacity: number) {
     super(`Capacity ${capacity} is below the ${count} current assignment(s)`)

@@ -1,6 +1,6 @@
 // Pure membership rules of an event: what an add or a role change does to the flags, who may be removed.
 // Error messages carry no address or name (ids and counts only).
-import { ADD_MEMBER_RESULT, MAX_MEMBERS_PER_REQUEST, MEMBER_ROLE } from '#shared/domain'
+import { ERROR_CODE, ADD_MEMBER_RESULT, MAX_MEMBERS_PER_REQUEST, MEMBER_ROLE } from '#shared/domain'
 import type { AddMemberResult, MemberRole } from '#shared/domain'
 import { normalizeAddress } from '#shared/schemas/address'
 
@@ -8,7 +8,7 @@ export interface MemberFlags { isManager: boolean, isOwner: boolean }
 
 /** Unknown person id, or a person who is not a member of this event (same denial for both). */
 export class MemberNotFoundError extends Error {
-  readonly code = 'member_not_found'
+  readonly code = ERROR_CODE.MEMBER_NOT_FOUND
 
   constructor() {
     super('Member not found in this event')
@@ -18,7 +18,7 @@ export class MemberNotFoundError extends Error {
 
 /** The owner's membership is never changed or removed here. */
 export class OwnerProtectedError extends Error {
-  readonly code = 'owner_protected'
+  readonly code = ERROR_CODE.OWNER_PROTECTED
 
   constructor() {
     super('The owner of the event cannot be changed or removed')
@@ -28,7 +28,7 @@ export class OwnerProtectedError extends Error {
 
 /** A manager is first set back to helper (`setMemberRole`), only then can the membership end. */
 export class MemberIsManagerError extends Error {
-  readonly code = 'member_is_manager'
+  readonly code = ERROR_CODE.MEMBER_IS_MANAGER
 
   constructor() {
     super('Withdraw the manager role before removing the member')
@@ -37,7 +37,7 @@ export class MemberIsManagerError extends Error {
 }
 
 export class TooManyMembersError extends Error {
-  readonly code = 'too_many_members'
+  readonly code = ERROR_CODE.TOO_MANY_MEMBERS
 
   constructor(readonly count: number, readonly max: number = MAX_MEMBERS_PER_REQUEST) {
     super(`Too many addresses in one request (${count}, at most ${max})`)
@@ -47,7 +47,7 @@ export class TooManyMembersError extends Error {
 
 /** At least one entry is not a valid address; `positions` are the 0-based indexes in the raw input. */
 export class InvalidAddressError extends Error {
-  readonly code = 'invalid_address'
+  readonly code = ERROR_CODE.INVALID_ADDRESS
 
   constructor(readonly positions: number[]) {
     super(`Invalid address at ${positions.length} position(s)`)

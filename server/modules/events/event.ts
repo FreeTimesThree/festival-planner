@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '../../database'
 import { event } from '../../database/schema'
-import { EVENT_STATUS } from '#shared/domain'
+import { ERROR_CODE, EVENT_STATUS } from '#shared/domain'
 import { instantToLocal } from '#shared/time'
 
 export type Event = typeof event.$inferSelect
 
 export class EventNotFoundError extends Error {
-  readonly code = 'event_not_found'
+  readonly code = ERROR_CODE.EVENT_NOT_FOUND
 
   constructor(readonly eventId: string) {
     super(`Event not found: ${eventId}`)
@@ -16,7 +16,7 @@ export class EventNotFoundError extends Error {
 }
 
 export class EventArchivedError extends Error {
-  readonly code = 'event_archived'
+  readonly code = ERROR_CODE.EVENT_ARCHIVED
 
   constructor(readonly eventId: string) {
     super(`Event is archived and cannot be changed: ${eventId}`)
@@ -25,7 +25,7 @@ export class EventArchivedError extends Error {
 }
 
 export class EventStartInPastError extends Error {
-  readonly code = 'event_start_in_past'
+  readonly code = ERROR_CODE.EVENT_START_IN_PAST
 
   constructor() {
     super('The first day of the event lies in the past')
@@ -34,7 +34,7 @@ export class EventStartInPastError extends Error {
 }
 
 export class EventHasAssignmentsError extends Error {
-  readonly code = 'event_has_assignments'
+  readonly code = ERROR_CODE.EVENT_HAS_ASSIGNMENTS
 
   constructor(readonly count: number) {
     super(`Event still has ${count} assignment(s)`)

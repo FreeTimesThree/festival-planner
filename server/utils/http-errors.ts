@@ -21,6 +21,7 @@ import {
   ShiftStationNotFoundError,
 } from '#modules/shifts'
 import { StationHasAssignmentsError, StationNotFoundError } from '#modules/stations'
+import { ERROR_CODE } from '#shared/domain'
 import { ValidationError } from '#shared/errors'
 
 export interface HttpErrorResponse {
@@ -32,33 +33,33 @@ export interface HttpErrorResponse {
 /** Single mapping from thrown errors to HTTP. Unknown errors give a bare 500 and only their class/code is logged. */
 export function toHttpError(err: unknown): HttpErrorResponse {
   if (err instanceof ValidationError) {
-    return { status: 400, headers: {}, body: { code: 'validation_error', issues: err.issues } }
+    return { status: 400, headers: {}, body: { code: ERROR_CODE.VALIDATION_ERROR, issues: err.issues } }
   }
   if (err instanceof UnauthenticatedError) {
-    return { status: 401, headers: {}, body: { code: 'unauthenticated' } }
+    return { status: 401, headers: {}, body: { code: ERROR_CODE.UNAUTHENTICATED } }
   }
   if (err instanceof InvalidCodeError) {
-    return { status: 401, headers: {}, body: { code: 'invalid_code' } }
+    return { status: 401, headers: {}, body: { code: ERROR_CODE.INVALID_CODE } }
   }
   if (err instanceof ForbiddenError) {
-    return { status: 403, headers: {}, body: { code: 'forbidden' } }
+    return { status: 403, headers: {}, body: { code: ERROR_CODE.FORBIDDEN } }
   }
   // An unknown event looks like "not a member": no hint whether it exists.
   if (err instanceof EventNotFoundError) {
-    return { status: 403, headers: {}, body: { code: 'forbidden' } }
+    return { status: 403, headers: {}, body: { code: ERROR_CODE.FORBIDDEN } }
   }
   if (err instanceof EventStartInPastError) {
-    return { status: 400, headers: {}, body: { code: 'event_start_in_past' } }
+    return { status: 400, headers: {}, body: { code: ERROR_CODE.EVENT_START_IN_PAST } }
   }
   if (err instanceof EventArchivedError) {
-    return { status: 409, headers: {}, body: { code: 'event_archived' } }
+    return { status: 409, headers: {}, body: { code: ERROR_CODE.EVENT_ARCHIVED } }
   }
   if (err instanceof EventHasAssignmentsError) {
-    return { status: 409, headers: {}, body: { code: 'event_has_assignments' } }
+    return { status: 409, headers: {}, body: { code: ERROR_CODE.EVENT_HAS_ASSIGNMENTS } }
   }
   // Unknown, malformed or foreign person id: the same denial as an unknown event (and as the login routes).
   if (err instanceof MemberNotFoundError) {
-    return { status: 403, headers: {}, body: { code: 'forbidden' } }
+    return { status: 403, headers: {}, body: { code: ERROR_CODE.FORBIDDEN } }
   }
   if (err instanceof OwnerProtectedError || err instanceof MemberIsManagerError) {
     return { status: 409, headers: {}, body: { code: err.code } }
@@ -72,7 +73,7 @@ export function toHttpError(err: unknown): HttpErrorResponse {
     return {
       status: 429,
       headers: { 'Retry-After': String(seconds) },
-      body: { code: 'too_many_requests', retryAt: err.retryAt.toISOString() },
+      body: { code: ERROR_CODE.TOO_MANY_REQUESTS, retryAt: err.retryAt.toISOString() },
     }
   }
   if (err instanceof TooManyMembersError) {
@@ -89,7 +90,7 @@ export function toHttpError(err: unknown): HttpErrorResponse {
     || err instanceof ShiftStationNotFoundError
     || err instanceof StationNotFoundError
   ) {
-    return { status: 404, headers: {}, body: { code: 'not_found' } }
+    return { status: 404, headers: {}, body: { code: ERROR_CODE.NOT_FOUND } }
   }
   if (err instanceof ShiftChangeConflictError) {
     return { status: 409, headers: {}, body: { code: err.code, conflictCount: err.conflicts.length } }
@@ -105,7 +106,7 @@ export function toHttpError(err: unknown): HttpErrorResponse {
       status: 429,
       // Deliberately coarse: the minimum pause, never the exact wait (which would say which limit was hit).
       headers: { 'Retry-After': String(Math.ceil(IDENTITY_LIMITS.minPauseMs / 1000)) },
-      body: { code: 'too_many_requests' },
+      body: { code: ERROR_CODE.TOO_MANY_REQUESTS },
     }
   }
   // No message text: it may contain personal data. The first stack frame holds only a function and file
@@ -113,5 +114,5 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   const code = typeof (err as { code?: unknown })?.code === 'string' ? (err as { code: string }).code : undefined
   const at = err instanceof Error ? err.stack?.split('\n')[1]?.trim() : undefined
   console.error('Unhandled error', { class: err instanceof Error ? err.constructor.name : typeof err, code, at })
-  return { status: 500, headers: {}, body: { code: 'internal_error' } }
+  return { status: 500, headers: {}, body: { code: ERROR_CODE.INTERNAL_ERROR } }
 }
