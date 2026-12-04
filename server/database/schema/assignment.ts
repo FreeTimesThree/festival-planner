@@ -1,7 +1,7 @@
-import { foreignKey, index, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
-import { person } from './person'
-import { shift } from './shift'
+import { foreignKey, index, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { person } from './person';
+import { shift } from './shift';
 
 // The station comes from the shift. No range column for overlap checks yet:
 // it comes with the exclusion constraint once `btree_gist` exists.
@@ -20,4 +20,4 @@ export const assignment = pgTable('assignment', {
   }).onDelete('cascade'),
   index('assignment_event_id_shift_id_idx').on(t.eventId, t.shiftId),
   index('assignment_event_id_person_id_idx').on(t.eventId, t.personId),
-])
+]);

@@ -1,6 +1,6 @@
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
-import { person } from './person'
+import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { person } from './person';
 
 // Server-side login sessions (only the token hash is stored).
 // Deliberately no IP, user agent or device label (privacy).
@@ -10,4 +10,4 @@ export const session = pgTable('session', {
   tokenHash: text('token_hash').notNull().unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
   lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().default(sql`now()`),
-}, t => [index('session_person_id_idx').on(t.personId)])
+}, t => [index('session_person_id_idx').on(t.personId)]);

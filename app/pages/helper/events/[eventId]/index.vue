@@ -1,29 +1,29 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { EVENT_STATUS, type Locale } from '#shared/domain'
-import type { ShiftDto } from '~/composables/api-types'
-import type { HelperPlanError } from '~/utils/helper-plan-state'
-import { dayHeading, fillStatus, shiftTimes } from '~/utils/day-overview'
-import { conflictLabel } from '~/utils/helper-day-view'
-import { groupOwnShifts, shiftCardState } from '~/utils/helper-plan'
-import { shiftDayLink } from '~/utils/helper-start'
-import { errorMessageKey } from '~/utils/error-message-key'
+import { computed, ref } from 'vue';
+import { EVENT_STATUS, type Locale } from '#shared/domain';
+import type { ShiftDto } from '~/composables/api-types';
+import type { HelperPlanError } from '~/utils/helper-plan-state';
+import { dayHeading, fillStatus, shiftTimes } from '~/utils/day-overview';
+import { conflictLabel } from '~/utils/helper-day-view';
+import { groupOwnShifts, shiftCardState } from '~/utils/helper-plan';
+import { shiftDayLink } from '~/utils/helper-start';
+import { errorMessageKey } from '~/utils/error-message-key';
 
-const route = useRoute()
-const eventId = String(route.params.eventId)
-const helperPlan = useHelperPlan(eventId)
-const { plan } = helperPlan
-const { person } = useSession()
-const nameDialog = useNameDialog()
-const { locale } = useI18n()
+const route = useRoute();
+const eventId = String(route.params.eventId);
+const helperPlan = useHelperPlan(eventId);
+const { plan } = helperPlan;
+const { person } = useSession();
+const nameDialog = useNameDialog();
+const { locale } = useI18n();
 
-const shownError = ref<HelperPlanError | null>(null)
-const busy = ref(false)
+const shownError = ref<HelperPlanError | null>(null);
+const busy = ref(false);
 
-const zone = computed(() => plan.value?.event.timezone ?? 'Europe/Berlin')
-const groups = computed(() => (plan.value ? groupOwnShifts(plan.value.shifts, plan.value.mine, new Date(), zone.value) : { upcoming: [], past: [] }))
-const conflict = computed(() => (shownError.value?.conflict && plan.value ? conflictLabel(shownError.value.conflict, zone.value) : null))
-const missingName = computed(() => !!person.value && !person.value.name)
+const zone = computed(() => plan.value?.event.timezone ?? 'Europe/Berlin');
+const groups = computed(() => (plan.value ? groupOwnShifts(plan.value.shifts, plan.value.mine, new Date(), zone.value) : { upcoming: [], past: [] }));
+const conflict = computed(() => (shownError.value?.conflict && plan.value ? conflictLabel(shownError.value.conflict, zone.value) : null));
+const missingName = computed(() => !!person.value && !person.value.name);
 
 interface ShiftView {
   shift: ShiftDto
@@ -38,10 +38,10 @@ interface ShiftView {
 }
 
 function view(shift: ShiftDto): ShiftView {
-  const p = plan.value!
-  const now = new Date()
-  const station = p.stations.find(s => s.id === shift.stationId)
-  const state = shiftCardState(shift, { mine: p.mine, shifts: p.shifts, now, eventStatus: p.event.status })
+  const p = plan.value!;
+  const now = new Date();
+  const station = p.stations.find(s => s.id === shift.stationId);
+  const state = shiftCardState(shift, { mine: p.mine, shifts: p.shifts, now, eventStatus: p.event.status });
   return {
     shift,
     station: station?.name ?? '',
@@ -52,26 +52,26 @@ function view(shift: ShiftDto): ShiftView {
     mates: p.mates.filter(m => m.shiftId === shift.id).map(m => m.name),
     running: state.started && new Date(shift.endsAt).getTime() > now.getTime(),
     canSignOut: state.action === 'signOut',
-  }
+  };
 }
 
-const heading = (date: string) => dayHeading(date, zone.value, locale.value as Locale)
+const heading = (date: string) => dayHeading(date, zone.value, locale.value as Locale);
 
 async function signOut(shiftId: string): Promise<void> {
-  shownError.value = null
-  busy.value = true
+  shownError.value = null;
+  busy.value = true;
   try {
-    await helperPlan.signOut(shiftId)
+    await helperPlan.signOut(shiftId);
   }
   finally {
-    busy.value = false
+    busy.value = false;
   }
-  const error = helperPlan.error.value
+  const error = helperPlan.error.value;
   if (error?.code === 'name_required') {
-    nameDialog.show(() => signOut(shiftId))
-    return
+    nameDialog.show(() => signOut(shiftId));
+    return;
   }
-  shownError.value = error
+  shownError.value = error;
 }
 </script>
 

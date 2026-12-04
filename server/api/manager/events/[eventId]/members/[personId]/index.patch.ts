@@ -1,7 +1,7 @@
-import { getRouterParam } from 'h3'
-import { setMemberRole } from '#modules/events'
-import { memberRoleInputSchema } from '#shared/schemas'
-import { defineManagerHandler } from '../../../../../../utils/handlers'
+import { getRouterParam } from 'h3';
+import { setMemberRole } from '#modules/events';
+import { memberRoleInputSchema } from '#shared/schemas';
+import { defineManagerHandler } from '../../../../../../utils/handlers';
 
 // A malformed, unknown or foreign `personId` is answered 403 like every other denial (checked in the service).
 export default defineManagerHandler({ body: memberRoleInputSchema }, async ctx =>
@@ -10,4 +10,4 @@ export default defineManagerHandler({ body: memberRoleInputSchema }, async ctx =
     personId: getRouterParam(ctx.event, 'personId') ?? '',
     role: ctx.body.role,
   }),
-)
+);

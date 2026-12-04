@@ -1,36 +1,36 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import DayOverview from '~/components/DayOverview.vue'
-import ShiftDialog from '~/components/ShiftDialog.vue'
-import { errorMessageKey } from '~/utils/error-message-key'
+import { ref } from 'vue';
+import DayOverview from '~/components/DayOverview.vue';
+import ShiftDialog from '~/components/ShiftDialog.vue';
+import { errorMessageKey } from '~/utils/error-message-key';
 
-const route = useRoute()
-const eventApi = useEventApi()
-const shiftApi = useShiftApi()
-const stationApi = useStationApi()
-const eventId = String(route.params.eventId)
-const { data: event, error } = await useAsyncData(`days-event-${eventId}`, () => eventApi.get(eventId))
-const { data: shifts, error: shiftsError, refresh: refreshShifts } = await useAsyncData(`days-shifts-${eventId}`, () => shiftApi.list(eventId))
-const { data: stations, error: stationsError, refresh: refreshStations } = await useAsyncData(`days-stations-${eventId}`, () => stationApi.list(eventId))
-const failed = computed(() => error.value ?? shiftsError.value ?? stationsError.value)
+const route = useRoute();
+const eventApi = useEventApi();
+const shiftApi = useShiftApi();
+const stationApi = useStationApi();
+const eventId = String(route.params.eventId);
+const { data: event, error } = await useAsyncData(`days-event-${eventId}`, () => eventApi.get(eventId));
+const { data: shifts, error: shiftsError, refresh: refreshShifts } = await useAsyncData(`days-shifts-${eventId}`, () => shiftApi.list(eventId));
+const { data: stations, error: stationsError, refresh: refreshStations } = await useAsyncData(`days-stations-${eventId}`, () => stationApi.list(eventId));
+const failed = computed(() => error.value ?? shiftsError.value ?? stationsError.value);
 
 /** The open dialog: a new shift on `day` (optionally for one station) or the shift to edit. Null while closed. */
-const dialog = ref<{ day: string, stationId?: string, startTime?: string, shift?: NonNullable<typeof shifts.value>[number] } | null>(null)
+const dialog = ref<{ day: string, stationId?: string, startTime?: string, shift?: NonNullable<typeof shifts.value>[number] } | null>(null);
 
 function onAdd(day: string, stationId?: string, startTime?: string) {
-  dialog.value = { day, stationId, startTime }
+  dialog.value = { day, stationId, startTime };
 }
 
 function onEdit(shiftId: string) {
-  const shift = shifts.value?.find(s => s.id === shiftId)
+  const shift = shifts.value?.find(s => s.id === shiftId);
   if (shift && event.value) {
-    dialog.value = { day: shift.startsAt.slice(0, 10), shift }
+    dialog.value = { day: shift.startsAt.slice(0, 10), shift };
   }
 }
 
 async function onSaved() {
-  dialog.value = null
-  await Promise.all([refreshShifts(), refreshStations()])
+  dialog.value = null;
+  await Promise.all([refreshShifts(), refreshStations()]);
 }
 </script>
 

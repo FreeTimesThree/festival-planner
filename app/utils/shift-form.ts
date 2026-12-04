@@ -1,8 +1,8 @@
-import { computed, reactive, ref, watch } from 'vue'
-import { isInstantInRange } from '#shared/domain'
-import { instantToLocal, localToInstant } from '#shared/time'
-import type { ShiftDto, ShiftInput, ShiftUpdateInput } from '~/composables/api-types'
-import { errorMessageKey } from './error-message-key'
+import { computed, reactive, ref, watch } from 'vue';
+import { isInstantInRange } from '#shared/domain';
+import { instantToLocal, localToInstant } from '#shared/time';
+import type { ShiftDto, ShiftInput, ShiftUpdateInput } from '~/composables/api-types';
+import { errorMessageKey } from './error-message-key';
 
 export interface ShiftFormValues {
   /** Id of the station of the shift; fixed in edit mode. */
@@ -19,7 +19,7 @@ export interface ShiftFormValues {
   capacity: string
 }
 
-export type ShiftFormField = 'stationId' | 'date' | 'startTime' | 'endDate' | 'endTime' | 'capacity'
+export type ShiftFormField = 'stationId' | 'date' | 'startTime' | 'endDate' | 'endTime' | 'capacity';
 
 export interface ShiftFormResult {
   /** The request body, set only when everything is valid. */
@@ -28,30 +28,30 @@ export interface ShiftFormResult {
   errors: Partial<Record<ShiftFormField, string>>
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-const CAPACITY_MAX = 1000
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CAPACITY_MAX = 1000;
 
 function toInstant(date: string, time: string, zone: string): Date | null {
   if (!DATE.test(date)) {
-    return null
+    return null;
   }
   try {
-    const instant = localToInstant(date, time, zone)
-    return isInstantInRange(instant) ? instant : null
+    const instant = localToInstant(date, time, zone);
+    return isInstantInRange(instant) ? instant : null;
   }
   catch {
-    return null
+    return null;
   }
 }
 
 /** Capacity from the text of the number field: a whole number from 1 to 1000, else null. */
 export function parseCapacity(text: string | number): number | null {
-  const raw = String(text).trim()
+  const raw = String(text).trim();
   if (!/^-?\d+$/.test(raw)) {
-    return null
+    return null;
   }
-  const value = Number(raw)
-  return value >= 1 && value <= CAPACITY_MAX ? value : null
+  const value = Number(raw);
+  return value >= 1 && value <= CAPACITY_MAX ? value : null;
 }
 
 /**
@@ -60,53 +60,53 @@ export function parseCapacity(text: string | number): number | null {
  * `tests/frontend/shifts.test.ts` compares this function with the schema on sample inputs; the server validates for real.
  */
 export function validateShiftForm(values: ShiftFormValues, zone: string): ShiftFormResult {
-  const errors: ShiftFormResult['errors'] = {}
+  const errors: ShiftFormResult['errors'] = {};
   if (values.stationId === '') {
-    errors.stationId = 'stationRequired'
+    errors.stationId = 'stationRequired';
   }
-  const endDate = values.endDate === '' ? values.date : values.endDate
-  const startsAt = toInstant(values.date, values.startTime || '00:00', zone)
-  const endsAt = toInstant(endDate, values.endTime || '24:00', zone)
+  const endDate = values.endDate === '' ? values.date : values.endDate;
+  const startsAt = toInstant(values.date, values.startTime || '00:00', zone);
+  const endsAt = toInstant(endDate, values.endTime || '24:00', zone);
   if (!DATE.test(values.date)) {
-    errors.date = 'dateTimeInvalid'
+    errors.date = 'dateTimeInvalid';
   }
   else if (!startsAt) {
-    errors.startTime = 'dateTimeInvalid'
+    errors.startTime = 'dateTimeInvalid';
   }
   if (!DATE.test(endDate)) {
-    errors.endDate = 'dateTimeInvalid'
+    errors.endDate = 'dateTimeInvalid';
   }
   else if (!endsAt) {
-    errors.endTime = 'dateTimeInvalid'
+    errors.endTime = 'dateTimeInvalid';
   }
   if (startsAt && endsAt && endsAt.getTime() <= startsAt.getTime()) {
-    errors.endTime = 'endBeforeStart'
+    errors.endTime = 'endBeforeStart';
   }
-  const capacity = parseCapacity(values.capacity)
+  const capacity = parseCapacity(values.capacity);
   if (capacity === null) {
-    errors.capacity = 'capacityInvalid'
+    errors.capacity = 'capacityInvalid';
   }
   if (Object.keys(errors).length > 0 || !startsAt || !endsAt || capacity === null) {
-    return { input: null, errors }
+    return { input: null, errors };
   }
-  return { input: { stationId: values.stationId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), capacity }, errors }
+  return { input: { stationId: values.stationId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), capacity }, errors };
 }
 
 /** Date, end date and times of a stored shift in the zone; an end at 00:00 reads `24:00` of the day before. */
 export function shiftLocalTimes(shift: Pick<ShiftDto, 'startsAt' | 'endsAt'>, zone: string):
 { date: string, startTime: string, endDate: string, endTime: string } {
-  const start = instantToLocal(new Date(shift.startsAt), zone)
-  const end = instantToLocal(new Date(shift.endsAt), zone)
+  const start = instantToLocal(new Date(shift.startsAt), zone);
+  const end = instantToLocal(new Date(shift.endsAt), zone);
   if (end.time === '00:00') {
-    const lastDay = instantToLocal(new Date(new Date(shift.endsAt).getTime() - 1), zone)
-    return { date: start.date, startTime: start.time, endDate: lastDay.date, endTime: '24:00' }
+    const lastDay = instantToLocal(new Date(new Date(shift.endsAt).getTime() - 1), zone);
+    return { date: start.date, startTime: start.time, endDate: lastDay.date, endTime: '24:00' };
   }
-  return { date: start.date, startTime: start.time, endDate: end.date, endTime: end.time }
+  return { date: start.date, startTime: start.time, endDate: end.date, endTime: end.time };
 }
 
 /** Form values of a stored shift (edit mode): `24:00` becomes the empty end time. */
 export function shiftToFormValues(shift: ShiftDto, zone: string): ShiftFormValues {
-  const t = shiftLocalTimes(shift, zone)
+  const t = shiftLocalTimes(shift, zone);
   return {
     stationId: shift.stationId,
     date: t.date,
@@ -114,12 +114,12 @@ export function shiftToFormValues(shift: ShiftDto, zone: string): ShiftFormValue
     endDate: t.endDate,
     endTime: t.endTime === '24:00' ? '' : t.endTime,
     capacity: String(shift.capacity),
-  }
+  };
 }
 
 /** Prefilled values of "add shift" on a day: `startTime` (default 00:00) to 24:00 of the same day, capacity 1. */
 export function newShiftValues(day: string, stationId = '', startTime = '00:00'): ShiftFormValues {
-  return { stationId, date: day, startTime, endDate: day, endTime: '', capacity: '1' }
+  return { stationId, date: day, startTime, endDate: day, endTime: '', capacity: '1' };
 }
 
 export interface ShiftFormApi {
@@ -142,96 +142,96 @@ export interface ShiftFormOptions {
   api: ShiftFormApi
 }
 
-const errorKeyOf = (err: unknown) => errorMessageKey((err as { code?: unknown } | null)?.code as string | undefined)
+const errorKeyOf = (err: unknown) => errorMessageKey((err as { code?: unknown } | null)?.code as string | undefined);
 /** Number of sign-ups named by a refusal (`count` in the error body), or null. */
 const errorCountOf = (err: unknown): number | null => {
-  const count = (err as { body?: { count?: unknown } } | null)?.body?.count
-  return typeof count === 'number' ? count : null
-}
+  const count = (err as { body?: { count?: unknown } } | null)?.body?.count;
+  return typeof count === 'number' ? count : null;
+};
 
 /** State and actions of the shift dialog (create, edit, delete). */
 export function createShiftForm(options: ShiftFormOptions) {
-  const { eventId, zone, api, shift } = options
-  const values = reactive<ShiftFormValues>(shift ? shiftToFormValues(shift, zone) : newShiftValues(options.day, options.stationId, options.startTime))
-  const busy = ref(false)
+  const { eventId, zone, api, shift } = options;
+  const values = reactive<ShiftFormValues>(shift ? shiftToFormValues(shift, zone) : newShiftValues(options.day, options.stationId, options.startTime));
+  const busy = ref(false);
   /** i18n key of the failed action, or null. */
-  const errorKey = ref<string | null>(null)
+  const errorKey = ref<string | null>(null);
   /** Sign-ups named by the failed action (capacity below sign-ups, delete with sign-ups), or null. */
-  const errorCount = ref<number | null>(null)
+  const errorCount = ref<number | null>(null);
 
-  const result = computed(() => validateShiftForm(values, zone))
-  const canSave = computed(() => result.value.input !== null && !busy.value)
+  const result = computed(() => validateShiftForm(values, zone));
+  const canSave = computed(() => result.value.input !== null && !busy.value);
   /** Errors worth showing: an unchosen station and an empty date stay silent (the save button is disabled meanwhile). */
   const shownErrors = computed(() => {
-    const shown = { ...result.value.errors }
-    delete shown.stationId
+    const shown = { ...result.value.errors };
+    delete shown.stationId;
     if (!values.date) {
-      delete shown.date
+      delete shown.date;
     }
-    return shown
-  })
+    return shown;
+  });
 
   /** The end lies on another day than the start (checkbox). Off: the end date is the start date. */
-  const endsOtherDay = ref(shift ? values.endDate !== values.date : false)
+  const endsOtherDay = ref(shift ? values.endDate !== values.date : false);
 
   // The end date follows the start date while the checkbox is off; with it on, an end date equal to the start follows too.
   watch(() => values.date, (date, previous) => {
     if (!endsOtherDay.value || values.endDate === '' || values.endDate === previous) {
-      values.endDate = date
+      values.endDate = date;
     }
-  }, { flush: 'sync' })
+  }, { flush: 'sync' });
   watch(endsOtherDay, (on) => {
     if (!on) {
-      values.endDate = values.date
+      values.endDate = values.date;
     }
-  }, { flush: 'sync' })
+  }, { flush: 'sync' });
 
   /** Resolves to the saved shift, or null when the save was refused or failed (`errorKey` says why). */
   async function save(): Promise<ShiftDto | null> {
-    const input = result.value.input
+    const input = result.value.input;
     if (!input || busy.value) {
-      return null
+      return null;
     }
-    busy.value = true
-    errorKey.value = null
-    errorCount.value = null
+    busy.value = true;
+    errorKey.value = null;
+    errorCount.value = null;
     try {
       if (shift) {
-        return await api.update(eventId, shift.id, { startsAt: input.startsAt, endsAt: input.endsAt, capacity: input.capacity })
+        return await api.update(eventId, shift.id, { startsAt: input.startsAt, endsAt: input.endsAt, capacity: input.capacity });
       }
-      return await api.create(eventId, input)
+      return await api.create(eventId, input);
     }
     catch (err) {
-      errorKey.value = errorKeyOf(err)
-      errorCount.value = errorCountOf(err)
-      return null
+      errorKey.value = errorKeyOf(err);
+      errorCount.value = errorCountOf(err);
+      return null;
     }
     finally {
-      busy.value = false
+      busy.value = false;
     }
   }
 
   /** Deletes the shift in edit mode; false when refused (`errorKey` says why). */
   async function remove(): Promise<boolean> {
     if (!shift || busy.value) {
-      return false
+      return false;
     }
-    busy.value = true
-    errorKey.value = null
-    errorCount.value = null
+    busy.value = true;
+    errorKey.value = null;
+    errorCount.value = null;
     try {
-      await api.remove(eventId, shift.id)
-      return true
+      await api.remove(eventId, shift.id);
+      return true;
     }
     catch (err) {
-      errorKey.value = errorKeyOf(err)
-      errorCount.value = errorCountOf(err)
-      return false
+      errorKey.value = errorKeyOf(err);
+      errorCount.value = errorCountOf(err);
+      return false;
     }
     finally {
-      busy.value = false
+      busy.value = false;
     }
   }
 
-  return { values, endsOtherDay, busy, errorKey, errorCount, canSave, shownErrors, save, remove }
+  return { values, endsOtherDay, busy, errorKey, errorCount, canSave, shownErrors, save, remove };
 }

@@ -1,16 +1,16 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto';
 import {
   ABUSE_THRESHOLDS, createAbuseSignals, createRateLimiter, formatSignalsSummary, IDENTITY_LIMITS, purgeExpired, realSleep,
   type AbuseSignals, type IdentityDeps,
-} from '#modules/identity'
-import { countLoginMailsSince, createMailRouterFromConfig } from '#modules/messaging'
-import type pg from 'pg'
-import { createDb } from '../database'
-import { createPool } from '../database/client'
-import { readDatabaseConfig } from '../database/config'
-import { createPoolStats, type PoolCounters } from '../database/pool-stats'
-import { createProxyWarningDetector, type ProxyWarningDetector } from './client-ip'
-import { readAuthConfig, type AuthConfig } from './auth-config'
+} from '#modules/identity';
+import { countLoginMailsSince, createMailRouterFromConfig } from '#modules/messaging';
+import type pg from 'pg';
+import { createDb } from '../database';
+import { createPool } from '../database/client';
+import { readDatabaseConfig } from '../database/config';
+import { createPoolStats, type PoolCounters } from '../database/pool-stats';
+import { createProxyWarningDetector, type ProxyWarningDetector } from './client-ip';
+import { readAuthConfig, type AuthConfig } from './auth-config';
 
 /** Everything the HTTP layer needs per request: the service deps and the settings that shape cookies, origin and IP handling. */
 export interface AppRuntime {
@@ -20,10 +20,10 @@ export interface AppRuntime {
   proxyWatch: ProxyWarningDetector | null
 }
 
-const PURGE_INTERVAL_MS = 60 * 60_000
-const SUMMARY_INTERVAL_MS = 60 * 60_000
-const POOL_SAMPLE_INTERVAL_MS = 1000
-const POOL_SAMPLES_PER_REPORT = 3600
+const PURGE_INTERVAL_MS = 60 * 60_000;
+const SUMMARY_INTERVAL_MS = 60 * 60_000;
+const POOL_SAMPLE_INTERVAL_MS = 1000;
+const POOL_SAMPLES_PER_REPORT = 3600;
 
 /**
  * Purges expired codes and sessions once now and then hourly, until the job model is decided.
@@ -35,10 +35,10 @@ export function startPurgeJob(
   intervalMs = PURGE_INTERVAL_MS,
 ): NodeJS.Timeout {
   const run = () => purge(deps).catch((err: unknown) => {
-    console.error('Purge of expired data failed', { class: err instanceof Error ? err.constructor.name : typeof err })
-  })
-  void run()
-  return setInterval(run, intervalMs).unref()
+    console.error('Purge of expired data failed', { class: err instanceof Error ? err.constructor.name : typeof err });
+  });
+  void run();
+  return setInterval(run, intervalMs).unref();
 }
 
 /**
@@ -51,11 +51,11 @@ export function startSignalsSummary(
   intervalMs = SUMMARY_INTERVAL_MS,
 ): NodeJS.Timeout {
   return setInterval(() => {
-    const summary = signals.summary()
+    const summary = signals.summary();
     if (Object.values(summary.counts).some(count => count > 0)) {
-      log(formatSignalsSummary(summary))
+      log(formatSignalsSummary(summary));
     }
-  }, intervalMs).unref()
+  }, intervalMs).unref();
 }
 
 /**
@@ -68,21 +68,21 @@ export function startPoolStats(
   log: { warn: (line: string) => void, info: (line: string) => void } = { warn: line => console.warn(line), info: line => console.info(line) },
   intervalMs = POOL_SAMPLE_INTERVAL_MS,
 ): NodeJS.Timeout {
-  const stats = createPoolStats({ pool, max, log })
-  let samples = 0
+  const stats = createPoolStats({ pool, max, log });
+  let samples = 0;
   return setInterval(() => {
-    stats.sample()
+    stats.sample();
     if (++samples % POOL_SAMPLES_PER_REPORT === 0) {
-      stats.report()
+      stats.report();
     }
-  }, intervalMs).unref()
+  }, intervalMs).unref();
 }
 
 /** Composition root: builds the production dependencies from the environment and starts the purge job, the hourly signals summary and the pool statistics. `pool` is injectable for tests. */
 export function buildAppRuntime(env: Record<string, string | undefined>, pool: pg.Pool = createPool(env)): AppRuntime {
-  const config = readAuthConfig(env)
-  const clock = () => new Date()
-  const db = createDb(pool)
+  const config = readAuthConfig(env);
+  const clock = () => new Date();
+  const db = createDb(pool);
   const deps: IdentityDeps = {
     db,
     clock,
@@ -95,29 +95,29 @@ export function buildAppRuntime(env: Record<string, string | undefined>, pool: p
     baseUrl: config.baseUrl,
     random: n => new Uint8Array(randomBytes(n)),
     sleep: realSleep,
-  }
-  startPurgeJob(deps)
-  startSignalsSummary(deps.signals)
-  startPoolStats(pool, readDatabaseConfig(env).poolMax)
+  };
+  startPurgeJob(deps);
+  startSignalsSummary(deps.signals);
+  startPoolStats(pool, readDatabaseConfig(env).poolMax);
   return {
     deps,
     config: { baseUrl: config.baseUrl, secureCookies: config.secureCookies, trustProxy: config.trustProxy },
     proxyWatch: config.mail.nodeEnv === 'production'
       ? createProxyWarningDetector({ trustProxy: config.trustProxy, log: message => console.warn(message) })
       : null,
-  }
+  };
 }
 
-let runtime: AppRuntime | null = null
+let runtime: AppRuntime | null = null;
 
 /** Memoised runtime; the one place where production dependencies are created. */
 export function getAppRuntime(): AppRuntime {
-  return (runtime ??= buildAppRuntime(process.env))
+  return (runtime ??= buildAppRuntime(process.env));
 }
 
-export const getAppDeps = (): IdentityDeps => getAppRuntime().deps
+export const getAppDeps = (): IdentityDeps => getAppRuntime().deps;
 
 /** The single injection point for tests: replaces the runtime (null restores lazy production setup). */
 export function setAppRuntimeForTests(replacement: AppRuntime | null): void {
-  runtime = replacement
+  runtime = replacement;
 }

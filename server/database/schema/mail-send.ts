@@ -1,7 +1,7 @@
-import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
-import { MAIL_SEND_OUTCOME, type MailSendOutcome } from '#shared/domain/mail-send-outcome'
-import { objectValues } from '#shared/types'
+import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { MAIL_SEND_OUTCOME, type MailSendOutcome } from '#shared/domain/mail-send-outcome';
+import { objectValues } from '#shared/types';
 
 // One row per provider attempt, used to count the send budgets per provider and window.
 // Deliberately without address and text: this table is kept for days, not for the retention of the queue.
@@ -14,4 +14,4 @@ export const mailSend = pgTable('mail_send', {
 }, t => [
   check('mail_send_outcome_valid', sql`${t.outcome} IN (${sql.join(objectValues(MAIL_SEND_OUTCOME).map(v => sql.raw(`'${v}'`)), sql`, `)})`),
   index('mail_send_provider_attempted_at_idx').on(t.provider, t.attemptedAt),
-])
+]);

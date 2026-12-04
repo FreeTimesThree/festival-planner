@@ -1,13 +1,13 @@
-import boundaries from 'eslint-plugin-boundaries'
+import boundaries from 'eslint-plugin-boundaries';
 
-const LAYERS = ['inbound', 'service', 'entities', 'outbound']
+const LAYERS = ['inbound', 'service', 'entities', 'outbound'];
 
 // Policy helper: files of one element type may import the given element types of the same module.
 function sameModule(from, ...to) {
   return {
     from: { element: { types: from } },
     allow: { to: { element: { types: to, captured: { module: '{{ from.captured.module }}' } } } },
-  }
+  };
 }
 
 /**
@@ -50,5 +50,5 @@ export function boundariesConfig(root = 'server/modules', tsconfig = './eslint.t
         ],
       }],
     },
-  }
+  };
 }

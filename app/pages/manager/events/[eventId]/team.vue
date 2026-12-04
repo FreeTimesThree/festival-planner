@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import MemberAddForm from '~/components/MemberAddForm.vue'
-import TeamList from '~/components/TeamList.vue'
-import { errorMessageKey } from '~/utils/error-message-key'
+import MemberAddForm from '~/components/MemberAddForm.vue';
+import TeamList from '~/components/TeamList.vue';
+import { errorMessageKey } from '~/utils/error-message-key';
 
-const route = useRoute()
-const memberApi = useMemberApi()
-const eventApi = useEventApi()
-const eventId = String(route.params.eventId)
-const { data: event } = await useAsyncData(`team-event-${eventId}`, () => eventApi.get(eventId))
-const { data: members, error, refresh } = await useAsyncData(`members-${eventId}`, () => memberApi.list(eventId))
+const route = useRoute();
+const memberApi = useMemberApi();
+const eventApi = useEventApi();
+const eventId = String(route.params.eventId);
+const { data: event } = await useAsyncData(`team-event-${eventId}`, () => eventApi.get(eventId));
+const { data: members, error, refresh } = await useAsyncData(`members-${eventId}`, () => memberApi.list(eventId));
 
-const { person } = useSession()
-const nameDialog = useNameDialog()
+const { person } = useSession();
+const nameDialog = useNameDialog();
 </script>
 
 <template>

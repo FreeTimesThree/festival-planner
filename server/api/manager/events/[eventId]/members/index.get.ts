@@ -5,13 +5,13 @@
 // about 2 ms) plus in-memory limiter lookups. The per-person service (`getLoginStatus`) costs four queries
 // per row, about 220 ms for 200 rows, which is why the list does not call it. The per-person `login-status`
 // route stays for the single-row view.
-import { getLoginStatuses } from '#modules/identity'
-import { listMembers } from '#modules/events'
-import { defineManagerHandler } from '../../../../../utils/handlers'
+import { getLoginStatuses } from '#modules/identity';
+import { listMembers } from '#modules/events';
+import { defineManagerHandler } from '../../../../../utils/handlers';
 
 export default defineManagerHandler(async (ctx) => {
-  const members = await listMembers(ctx.deps, ctx.eventId)
-  const statuses = await getLoginStatuses(ctx.deps, members.map(m => m.address))
+  const members = await listMembers(ctx.deps, ctx.eventId);
+  const statuses = await getLoginStatuses(ctx.deps, members.map(m => m.address));
   return members.map(m => ({
     personId: m.personId,
     name: m.name,
@@ -21,5 +21,5 @@ export default defineManagerHandler(async (ctx) => {
     assignmentCount: m.assignmentCount,
     loginStatus: statuses.get(m.address),
     invitationStatus: m.invitationState ?? 'none',
-  }))
-})
+  }));
+});

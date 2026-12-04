@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Locale } from '#shared/domain'
-import DayStrip from '~/components/DayStrip.vue'
-import HelperShiftCard from '~/components/HelperShiftCard.vue'
-import type { HelperPlanDto } from '~/composables/api-types'
-import { buildDays, dayHeading, dayStrip, phaseLabelKey } from '~/utils/day-overview'
-import { helperDayView } from '~/utils/helper-day-view'
+import { computed } from 'vue';
+import type { Locale } from '#shared/domain';
+import DayStrip from '~/components/DayStrip.vue';
+import HelperShiftCard from '~/components/HelperShiftCard.vue';
+import type { HelperPlanDto } from '~/composables/api-types';
+import { buildDays, dayHeading, dayStrip, phaseLabelKey } from '~/utils/day-overview';
+import { helperDayView } from '~/utils/helper-day-view';
 
 // Strip of the event days plus the stations and shift cards of the selected day. The page owns data, selection and actions.
-const props = defineProps<{ plan: HelperPlanDto, selected: number, busy: boolean }>()
-const emit = defineEmits<{ select: [index: number], signUp: [shiftId: string], signOut: [shiftId: string], switch: [fromShiftId: string, toShiftId: string] }>()
+const props = defineProps<{ plan: HelperPlanDto, selected: number, busy: boolean }>();
+const emit = defineEmits<{ select: [index: number], signUp: [shiftId: string], signOut: [shiftId: string], switch: [fromShiftId: string, toShiftId: string] }>();
 
-const { locale } = useI18n()
-const days = computed(() => buildDays(props.plan.event, props.plan.shifts))
-const index = computed(() => Math.min(props.selected, days.value.length - 1))
-const day = computed(() => days.value[index.value])
-const stations = computed(() => (day.value ? helperDayView(props.plan, day.value.date, new Date()) : []))
+const { locale } = useI18n();
+const days = computed(() => buildDays(props.plan.event, props.plan.shifts));
+const index = computed(() => Math.min(props.selected, days.value.length - 1));
+const day = computed(() => days.value[index.value]);
+const stations = computed(() => (day.value ? helperDayView(props.plan, day.value.date, new Date()) : []));
 </script>
 
 <template>

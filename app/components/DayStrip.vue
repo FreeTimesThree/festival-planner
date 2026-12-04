@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-import type { DayStripEntry } from '~/utils/day-overview'
+import { nextTick, ref, watch } from 'vue';
+import type { DayStripEntry } from '~/utils/day-overview';
 
 // Horizontally scrolling strip of day pills; the hosting component owns the selection.
-const props = defineProps<{ entries: DayStripEntry[], selected: number }>()
-const emit = defineEmits<{ select: [index: number] }>()
+const props = defineProps<{ entries: DayStripEntry[], selected: number }>();
+const emit = defineEmits<{ select: [index: number] }>();
 
-const stripEl = ref<HTMLElement | null>(null)
+const stripEl = ref<HTMLElement | null>(null);
 // Keep the selected entry visible in the horizontally scrolling strip
 watch(() => props.selected, async () => {
-  await nextTick()
-  stripEl.value?.querySelector('[aria-current="date"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
-}, { flush: 'post' })
+  await nextTick();
+  stripEl.value?.querySelector('[aria-current="date"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+}, { flush: 'post' });
 </script>
 
 <template>

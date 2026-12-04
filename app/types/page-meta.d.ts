@@ -5,4 +5,4 @@ declare module 'nuxt/app' {
   }
 }
 
-export {}
+export {};

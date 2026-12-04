@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod';
 
 export const stationInputSchema = z.object({
   name: z
@@ -18,7 +18,7 @@ export const stationInputSchema = z.object({
     .max(2000, { error: 'station.descriptionTooLong' })
     .optional()
     .transform(value => (value ? value : undefined)),
-})
+});
 
-export type StationInput = z.input<typeof stationInputSchema>
-export type StationOutput = z.output<typeof stationInputSchema>
+export type StationInput = z.input<typeof stationInputSchema>;
+export type StationOutput = z.output<typeof stationInputSchema>;

@@ -1,7 +1,7 @@
-import type { z } from 'zod'
-import type { AddMemberResult, EventStatus, Locale } from '#shared/domain'
-import type { EventInput, ShiftInput as ShiftBody, ShiftUpdateInput as ShiftUpdateBody, StationInput, eventStatusInputSchema } from '#shared/schemas'
-import type { Phase } from '#shared/time'
+import type { z } from 'zod';
+import type { AddMemberResult, EventStatus, Locale } from '#shared/domain';
+import type { EventInput, ShiftInput as ShiftBody, ShiftUpdateInput as ShiftUpdateBody, StationInput, eventStatusInputSchema } from '#shared/schemas';
+import type { Phase } from '#shared/time';
 
 // Response shapes of the me, manager and owner routes (mirrors server/utils/event-response.ts and planning-response.ts).
 // Written by hand: the server utils cannot be imported from the app, so a change there must be mirrored here.
@@ -38,10 +38,10 @@ export interface StationDto {
 }
 
 /** Login status of a member as the manager sees it (mirrors `LOGIN_STATUS` of the identity module). */
-export type MemberLoginStatus = 'ok' | 'code_locked' | 'rate_limited' | 'mail_capped'
+export type MemberLoginStatus = 'ok' | 'code_locked' | 'rate_limited' | 'mail_capped';
 
 /** `none`: no invitation (concept event, owner, or added before invitations existed). */
-export type MemberInvitationStatus = 'none' | 'queued' | 'sent' | 'failed'
+export type MemberInvitationStatus = 'none' | 'queued' | 'sent' | 'failed';
 
 /** One row of `GET /api/manager/events/:eventId/members`. */
 export interface MemberDto {
@@ -85,15 +85,15 @@ export interface ProfileDto {
 
 // Request shapes are derived from the shared Zod input schemas, so forms and server validate the same rules.
 
-export type EventCreateInput = EventInput
-export type EventUpdateInput = Partial<EventInput>
-export type EventStatusInput = z.input<typeof eventStatusInputSchema>
+export type EventCreateInput = EventInput;
+export type EventUpdateInput = Partial<EventInput>;
+export type EventStatusInput = z.input<typeof eventStatusInputSchema>;
 
-export type ShiftInput = ShiftBody
-export type ShiftUpdateInput = ShiftUpdateBody
+export type ShiftInput = ShiftBody;
+export type ShiftUpdateInput = ShiftUpdateBody;
 
-export type StationCreateInput = StationInput
-export type StationUpdateInput = Partial<StationInput>
+export type StationCreateInput = StationInput;
+export type StationUpdateInput = Partial<StationInput>;
 
 /** Another helper on one of the caller's shifts: id and name only, never an email address. */
 export interface HelperMateDto {

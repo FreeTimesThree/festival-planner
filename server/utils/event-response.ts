@@ -1,4 +1,4 @@
-import type { Event } from '#modules/events'
+import type { Event } from '#modules/events';
 
 /** What the screens need of an event, plus the caller's own flags. No owner id, no other person's data. */
 export function eventResponse(row: Event, flags: { isManager: boolean, isOwner: boolean }) {
@@ -13,5 +13,5 @@ export function eventResponse(row: Event, flags: { isManager: boolean, isOwner: 
     defaultLocale: row.defaultLocale,
     isManager: flags.isManager,
     isOwner: flags.isOwner,
-  }
+  };
 }

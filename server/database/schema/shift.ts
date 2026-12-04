@@ -1,7 +1,7 @@
-import { check, foreignKey, index, integer, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
-import { event } from './event'
-import { station } from './station'
+import { check, foreignKey, index, integer, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { event } from './event';
+import { station } from './station';
 
 // A shift is a station, a time range and a capacity. The `uuidv7()` default needs PostgreSQL 18.
 // Shifts of one station may overlap. No range column yet: it comes with the exclusion constraint once `btree_gist` exists.
@@ -23,4 +23,4 @@ export const shift = pgTable('shift', {
   }).onDelete('cascade'),
   index('shift_event_id_station_id_idx').on(t.eventId, t.stationId),
   index('shift_event_id_starts_at_idx').on(t.eventId, t.startsAt),
-])
+]);

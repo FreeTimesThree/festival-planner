@@ -1,24 +1,24 @@
-import { and, count, desc, eq } from 'drizzle-orm'
-import type { Database } from '../../database'
-import { assignment, event, membership } from '../../database/schema'
-import { ForbiddenError, isOwnerAllowlisted } from '#modules/identity'
-import { EVENT_STATUS } from '#shared/domain'
-import { DEFAULT_ZONE } from '#shared/time'
-import type { EventStatus } from '#shared/domain'
-import { parseOrThrow } from '#shared/errors'
-import { eventInputSchema, eventStatusInputSchema } from '#shared/schemas'
-import { assertEventWritable, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError, isStartInPast, loadEventForUpdate } from './event'
-import type { Event } from './event'
-import { queueInvitations } from './service/invitations'
-import type { InvitationDeps } from './service/invitations'
+import { and, count, desc, eq } from 'drizzle-orm';
+import type { Database } from '../../database';
+import { assignment, event, membership } from '../../database/schema';
+import { ForbiddenError, isOwnerAllowlisted } from '#modules/identity';
+import { EVENT_STATUS } from '#shared/domain';
+import { DEFAULT_ZONE } from '#shared/time';
+import type { EventStatus } from '#shared/domain';
+import { parseOrThrow } from '#shared/errors';
+import { eventInputSchema, eventStatusInputSchema } from '#shared/schemas';
+import { assertEventWritable, EventHasAssignmentsError, EventNotFoundError, EventStartInPastError, isStartInPast, loadEventForUpdate } from './event';
+import type { Event } from './event';
+import { queueInvitations } from './service/invitations';
+import type { InvitationDeps } from './service/invitations';
 
 interface Deps { db: Database }
 
-type DateInput = Date | string
+type DateInput = Date | string;
 
-export type EventForMember = Event & { isManager: boolean, isOwner: boolean }
+export type EventForMember = Event & { isManager: boolean, isOwner: boolean };
 
-const toIso = (value: DateInput) => (value instanceof Date ? value.toISOString() : value)
+const toIso = (value: DateInput) => (value instanceof Date ? value.toISOString() : value);
 
 /**
  * Creates the event, and the owner's membership in one transaction.
@@ -35,23 +35,23 @@ export async function createEvent(
     endsAt: toIso(input.endsAt),
     locales: input.locales,
     defaultLocale: input.defaultLocale,
-  })
+  });
   if (input.now && isStartInPast(data.startsAt, input.now, DEFAULT_ZONE)) {
-    throw new EventStartInPastError()
+    throw new EventStartInPastError();
   }
   return deps.db.transaction(async (tx) => {
     if (!(await isOwnerAllowlisted(tx, input.personId))) {
-      throw new ForbiddenError()
+      throw new ForbiddenError();
     }
-    const [created] = await tx.insert(event).values({ ownerId: input.personId, ...data }).returning()
+    const [created] = await tx.insert(event).values({ ownerId: input.personId, ...data }).returning();
     await tx.insert(membership).values({
       eventId: created!.id,
       personId: input.personId,
       isManager: true,
       isOwner: true,
-    })
-    return created!
-  })
+    });
+    return created!;
+  });
 }
 
 export async function updateEvent(
@@ -68,8 +68,8 @@ export async function updateEvent(
   },
 ): Promise<Event> {
   return deps.db.transaction(async (tx) => {
-    const current = await loadEventForUpdate(tx, input.eventId)
-    assertEventWritable(current)
+    const current = await loadEventForUpdate(tx, input.eventId);
+    assertEventWritable(current);
     // merge with the stored row so a partial change is validated as a whole
     const data = parseOrThrow(eventInputSchema, {
       name: input.name ?? current.name,
@@ -77,13 +77,13 @@ export async function updateEvent(
       endsAt: input.endsAt !== undefined ? toIso(input.endsAt) : current.endsAt.toISOString(),
       locales: input.locales ?? current.locales,
       defaultLocale: input.defaultLocale ?? current.defaultLocale,
-    })
+    });
     if (input.now && data.startsAt.getTime() !== current.startsAt.getTime() && isStartInPast(data.startsAt, input.now, current.timezone)) {
-      throw new EventStartInPastError()
+      throw new EventStartInPastError();
     }
-    const [row] = await tx.update(event).set(data).where(eq(event.id, current.id)).returning()
-    return row!
-  })
+    const [row] = await tx.update(event).set(data).where(eq(event.id, current.id)).returning();
+    return row!;
+  });
 }
 
 /**
@@ -94,24 +94,24 @@ export async function setEventStatus(
   deps: InvitationDeps,
   input: { eventId: string, status: string },
 ): Promise<Event> {
-  const status: EventStatus = parseOrThrow(eventStatusInputSchema, input.status)
+  const status: EventStatus = parseOrThrow(eventStatusInputSchema, input.status);
   return deps.db.transaction(async (tx) => {
-    const current = await loadEventForUpdate(tx, input.eventId)
-    assertEventWritable(current)
+    const current = await loadEventForUpdate(tx, input.eventId);
+    assertEventWritable(current);
     if (current.status === status) {
-      return current
+      return current;
     }
     if (status === EVENT_STATUS.CONCEPT) {
-      const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, current.id))
-      const assignments = row?.n ?? 0
+      const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, current.id));
+      const assignments = row?.n ?? 0;
       if (assignments > 0) {
-        throw new EventHasAssignmentsError(assignments)
+        throw new EventHasAssignmentsError(assignments);
       }
     }
-    const [row] = await tx.update(event).set({ status }).where(eq(event.id, current.id)).returning()
-    await queueInvitations(tx, deps, row!)
-    return row!
-  })
+    const [row] = await tx.update(event).set({ status }).where(eq(event.id, current.id)).returning();
+    await queueInvitations(tx, deps, row!);
+    return row!;
+  });
 }
 
 /** The events the person is a member of, newest start first. */
@@ -121,8 +121,8 @@ export async function listEventsForPerson(deps: Deps, personId: string): Promise
     .from(membership)
     .innerJoin(event, eq(event.id, membership.eventId))
     .where(eq(membership.personId, personId))
-    .orderBy(desc(event.startsAt), desc(event.id))
-  return rows.map(r => ({ ...r.event, isManager: r.isManager, isOwner: r.isOwner }))
+    .orderBy(desc(event.startsAt), desc(event.id));
+  return rows.map(r => ({ ...r.event, isManager: r.isManager, isOwner: r.isOwner }));
 }
 
 /** Unknown event and "not a member" look the same (`EventNotFoundError`), so nothing leaks. */
@@ -135,9 +135,9 @@ export async function getEventForMember(
     .from(membership)
     .innerJoin(event, eq(event.id, membership.eventId))
     .where(and(eq(membership.eventId, input.eventId), eq(membership.personId, input.personId)))
-    .limit(1)
+    .limit(1);
   if (!row) {
-    throw new EventNotFoundError(input.eventId)
+    throw new EventNotFoundError(input.eventId);
   }
-  return { ...row.event, isManager: row.isManager, isOwner: row.isOwner }
+  return { ...row.event, isManager: row.isManager, isOwner: row.isOwner };
 }

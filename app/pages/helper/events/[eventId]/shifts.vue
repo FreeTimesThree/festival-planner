@@ -1,67 +1,67 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { EVENT_STATUS } from '#shared/domain'
-import HelperDayView from '~/components/HelperDayView.vue'
-import type { HelperPlanError } from '~/utils/helper-plan-state'
-import { buildDays, defaultDayIndex } from '~/utils/day-overview'
-import { conflictLabel } from '~/utils/helper-day-view'
-import { errorMessageKey } from '~/utils/error-message-key'
-import { dayIndexForQuery } from '~/utils/helper-start'
+import { computed, ref } from 'vue';
+import { EVENT_STATUS } from '#shared/domain';
+import HelperDayView from '~/components/HelperDayView.vue';
+import type { HelperPlanError } from '~/utils/helper-plan-state';
+import { buildDays, defaultDayIndex } from '~/utils/day-overview';
+import { conflictLabel } from '~/utils/helper-day-view';
+import { errorMessageKey } from '~/utils/error-message-key';
+import { dayIndexForQuery } from '~/utils/helper-start';
 
-const route = useRoute()
-const eventId = String(route.params.eventId)
-const helperPlan = useHelperPlan(eventId)
-const { plan } = helperPlan
-const { person } = useSession()
-const nameDialog = useNameDialog()
+const route = useRoute();
+const eventId = String(route.params.eventId);
+const helperPlan = useHelperPlan(eventId);
+const { plan } = helperPlan;
+const { person } = useSession();
+const nameDialog = useNameDialog();
 
-const picked = ref<number | null>(null)
+const picked = ref<number | null>(null);
 /** Error of the last action; cleared on a new action or another day, so an old error never lingers. */
-const shownError = ref<HelperPlanError | null>(null)
-const busy = ref(false)
+const shownError = ref<HelperPlanError | null>(null);
+const busy = ref(false);
 
-const days = computed(() => (plan.value ? buildDays(plan.value.event, plan.value.shifts) : []))
-const queryIndex = computed(() => dayIndexForQuery(days.value, route.query.day))
-const selected = computed(() => picked.value ?? queryIndex.value ?? (plan.value ? defaultDayIndex(days.value, new Date(), plan.value.event.timezone) : 0))
-const conflict = computed(() => (shownError.value?.conflict && plan.value ? conflictLabel(shownError.value.conflict, plan.value.event.timezone) : null))
+const days = computed(() => (plan.value ? buildDays(plan.value.event, plan.value.shifts) : []));
+const queryIndex = computed(() => dayIndexForQuery(days.value, route.query.day));
+const selected = computed(() => picked.value ?? queryIndex.value ?? (plan.value ? defaultDayIndex(days.value, new Date(), plan.value.event.timezone) : 0));
+const conflict = computed(() => (shownError.value?.conflict && plan.value ? conflictLabel(shownError.value.conflict, plan.value.event.timezone) : null));
 
 function select(index: number) {
-  shownError.value = null
-  picked.value = index
+  shownError.value = null;
+  picked.value = index;
 }
 
 async function run(action: () => Promise<boolean>, retry: () => Promise<void>) {
-  shownError.value = null
-  busy.value = true
+  shownError.value = null;
+  busy.value = true;
   try {
-    await action()
+    await action();
   }
   finally {
-    busy.value = false
+    busy.value = false;
   }
-  const error = helperPlan.error.value
+  const error = helperPlan.error.value;
   if (error?.code === 'name_required') {
     // Missing or stale name: ask for it, then repeat the action
-    nameDialog.show(retry)
-    return
+    nameDialog.show(retry);
+    return;
   }
-  shownError.value = error
+  shownError.value = error;
 }
 
 async function signUp(shiftId: string): Promise<void> {
   if (!person.value?.name) {
-    nameDialog.show(() => signUp(shiftId))
-    return
+    nameDialog.show(() => signUp(shiftId));
+    return;
   }
-  await run(() => helperPlan.signUp(shiftId), () => signUp(shiftId))
+  await run(() => helperPlan.signUp(shiftId), () => signUp(shiftId));
 }
 
 async function signOut(shiftId: string): Promise<void> {
-  await run(() => helperPlan.signOut(shiftId), () => signOut(shiftId))
+  await run(() => helperPlan.signOut(shiftId), () => signOut(shiftId));
 }
 
 async function move(from: string, to: string): Promise<void> {
-  await run(() => helperPlan.move(from, to), () => move(from, to))
+  await run(() => helperPlan.move(from, to), () => move(from, to));
 }
 </script>
 

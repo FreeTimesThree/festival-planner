@@ -1,5 +1,5 @@
-import { check, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
+import { check, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // One-time login codes sent by email. Only an HMAC hash of the code is stored, never the code itself.
 // The address is deliberately not a foreign key: the person may not exist yet.
@@ -17,4 +17,4 @@ export const loginCode = pgTable('login_code', {
   index('login_code_address_created_at_idx').on(t.address, t.createdAt),
   check('login_code_address_lowercase', sql`${t.address} = lower(${t.address})`),
   check('login_code_attempts_nonnegative', sql`${t.attempts} >= 0`),
-])
+]);

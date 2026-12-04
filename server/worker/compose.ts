@@ -1,6 +1,6 @@
-import { recordInvitationResult } from '#modules/events'
-import { MAIL_OUTBOX_KIND } from '#modules/messaging'
-import type { OutboxResultHook } from '#modules/messaging'
+import { recordInvitationResult } from '#modules/events';
+import { MAIL_OUTBOX_KIND } from '#modules/messaging';
+import type { OutboxResultHook } from '#modules/messaging';
 
 /**
  * Wires the outbox result hook of the worker: the final result of an invitation mail sets the state of its
@@ -9,7 +9,7 @@ import type { OutboxResultHook } from '#modules/messaging'
 export function createResultHook(): OutboxResultHook {
   return async (tx, row, outcome) => {
     if (row.kind === MAIL_OUTBOX_KIND.INVITATION) {
-      await recordInvitationResult(tx, row.id, outcome)
+      await recordInvitationResult(tx, row.id, outcome);
     }
-  }
+  };
 }

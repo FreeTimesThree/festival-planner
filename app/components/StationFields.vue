@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { StationDetailsErrors } from '~/utils/station-form'
+import type { StationDetailsErrors } from '~/utils/station-form';
 
 // Name, place and description of a station. Used by the station form.
 // The hosting form owns the values (`v-model:name` and so on) and the checks (`station-form.ts`).
-defineProps<{ errors: StationDetailsErrors }>()
-const name = defineModel<string>('name', { required: true })
-const location = defineModel<string>('location', { required: true })
-const description = defineModel<string>('description', { required: true })
+defineProps<{ errors: StationDetailsErrors }>();
+const name = defineModel<string>('name', { required: true });
+const location = defineModel<string>('location', { required: true });
+const description = defineModel<string>('description', { required: true });
 </script>
 
 <template>

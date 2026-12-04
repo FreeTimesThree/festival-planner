@@ -1,35 +1,35 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import NameForm from '~/components/NameForm.vue'
-import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control'
+import { onMounted, ref } from 'vue';
+import NameForm from '~/components/NameForm.vue';
+import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control';
 
 // Dialog around the name form. The host mounts it (`v-if`) and unmounts it on `closed`.
-const emit = defineEmits<{ closed: [] }>()
+const emit = defineEmits<{ closed: [] }>();
 
-const { person } = useSession()
-const nameDialog = useNameDialog()
-const dialog = ref<HTMLDialogElement | null>(null)
-let finished = false
+const { person } = useSession();
+const nameDialog = useNameDialog();
+const dialog = ref<HTMLDialogElement | null>(null);
+let finished = false;
 
-onMounted(() => openDialog(dialog.value))
+onMounted(() => openDialog(dialog.value));
 
 function finish() {
   if (finished) {
-    return
+    return;
   }
-  finished = true
-  emit('closed')
-  closeDialog(dialog.value)
+  finished = true;
+  emit('closed');
+  closeDialog(dialog.value);
 }
 
 function onSaved() {
-  nameDialog.saved()
-  finish()
+  nameDialog.saved();
+  finish();
 }
 
 function onBackdrop(e: MouseEvent) {
   if (isBackdropClick(e)) {
-    finish()
+    finish();
   }
 }
 </script>

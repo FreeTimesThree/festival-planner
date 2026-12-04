@@ -1,5 +1,5 @@
-import { ref } from 'vue'
-import type { HelperCountsDto, HelperPlanDto } from '~/composables/api-types'
+import { ref } from 'vue';
+import type { HelperCountsDto, HelperPlanDto } from '~/composables/api-types';
 
 /** The API calls the state needs; `useHelperApi()` satisfies it. */
 export interface HelperPlanApi {
@@ -30,12 +30,12 @@ export interface HelperPlanError {
 }
 
 function toError(err: unknown): HelperPlanError {
-  const { code, body } = (err ?? {}) as { code?: unknown, body?: { conflict?: HelperOverlapConflict } }
-  const error: HelperPlanError = { code: typeof code === 'string' ? code : 'request_failed' }
+  const { code, body } = (err ?? {}) as { code?: unknown, body?: { conflict?: HelperOverlapConflict } };
+  const error: HelperPlanError = { code: typeof code === 'string' ? code : 'request_failed' };
   if (error.code === 'overlap' && body?.conflict) {
-    error.conflict = body.conflict
+    error.conflict = body.conflict;
   }
-  return error
+  return error;
 }
 
 /**
@@ -45,83 +45,83 @@ function toError(err: unknown): HelperPlanError {
  * reload is remembered and runs once after it.
  */
 export function createHelperPlan(api: HelperPlanApi, eventId: string, env: HelperPlanEnv) {
-  const plan = ref<HelperPlanDto | null>(null)
-  const loading = ref(false)
-  const error = ref<HelperPlanError | null>(null)
-  let reloading: Promise<void> | null = null
-  let again = false
-  let disposed = false
+  const plan = ref<HelperPlanDto | null>(null);
+  const loading = ref(false);
+  const error = ref<HelperPlanError | null>(null);
+  let reloading: Promise<void> | null = null;
+  let again = false;
+  let disposed = false;
 
   function applyCounts(result: HelperCountsDto): void {
-    const current = plan.value
+    const current = plan.value;
     if (!current) {
-      return
+      return;
     }
-    const byShift = new Map(result.counts.map(c => [c.shiftId, c]))
+    const byShift = new Map(result.counts.map(c => [c.shiftId, c]));
     plan.value = {
       ...current,
       shifts: current.shifts.map((s) => {
-        const c = byShift.get(s.id)
-        return c ? { ...s, count: c.count } : s
+        const c = byShift.get(s.id);
+        return c ? { ...s, count: c.count } : s;
       }),
-    }
+    };
   }
 
   async function runReload(): Promise<void> {
     do {
-      again = false
-      loading.value = true
+      again = false;
+      loading.value = true;
       try {
-        const next = await api.plan(eventId)
+        const next = await api.plan(eventId);
         if (!disposed) {
-          plan.value = next
+          plan.value = next;
         }
       }
       catch (err) {
         if (!disposed) {
-          error.value = toError(err)
+          error.value = toError(err);
         }
       }
       finally {
-        loading.value = false
+        loading.value = false;
       }
-    } while (again && !disposed)
+    } while (again && !disposed);
   }
 
   /** Reloads the plan; concurrent calls share one run (plus one follow-up run when asked during it). */
   function reload(): Promise<void> {
     if (reloading) {
-      again = true
-      return reloading
+      again = true;
+      return reloading;
     }
     reloading = runReload().finally(() => {
-      reloading = null
-    })
-    return reloading
+      reloading = null;
+    });
+    return reloading;
   }
 
   async function act(call: () => Promise<HelperCountsDto>): Promise<boolean> {
-    error.value = null
-    let ok = false
+    error.value = null;
+    let ok = false;
     try {
-      applyCounts(await call())
-      ok = true
+      applyCounts(await call());
+      ok = true;
     }
     catch (err) {
-      error.value = toError(err)
+      error.value = toError(err);
     }
     // A failed reload must not hide the action error, so reload keeps its own error only when none is set.
-    const kept = error.value
-    await reload()
+    const kept = error.value;
+    await reload();
     if (kept) {
-      error.value = kept
+      error.value = kept;
     }
-    return ok
+    return ok;
   }
 
   const stopListening = env.listen(() => {
-    void reload()
-  })
+    void reload();
+  });
 
   return {
     plan,
@@ -133,8 +133,8 @@ export function createHelperPlan(api: HelperPlanApi, eventId: string, env: Helpe
     move: (fromShiftId: string, toShiftId: string) => act(() => api.move(eventId, fromShiftId, toShiftId)),
     /** Removes the visibility listener. */
     dispose: () => {
-      disposed = true
-      stopListening()
+      disposed = true;
+      stopListening();
     },
-  }
+  };
 }

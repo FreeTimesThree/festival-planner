@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import NameDialog from '~/components/NameDialog.vue'
-import { helperMenu } from '~/utils/helper-menu'
-import { managerMenu } from '~/utils/manager-menu'
+import { computed, ref } from 'vue';
+import NameDialog from '~/components/NameDialog.vue';
+import { helperMenu } from '~/utils/helper-menu';
+import { managerMenu } from '~/utils/manager-menu';
 
 const props = defineProps<{
   signedIn: boolean
@@ -12,25 +12,25 @@ const props = defineProps<{
   area?: 'manager' | 'helper'
   /** The signed-in person has no name yet (shows a hint at the profile entry). */
   nameMissing?: boolean
-}>()
+}>();
 
-const emit = defineEmits<{ signOut: [] }>()
+const emit = defineEmits<{ signOut: [] }>();
 
 const entries = computed(() =>
   props.area === 'helper' ? helperMenu(props.eventId, props.eventName) : managerMenu(props.eventId, props.eventName),
-)
-const menuOpen = ref(false)
-const profileOpen = ref(false)
-const nameDialog = useNameDialog()
+);
+const menuOpen = ref(false);
+const profileOpen = ref(false);
+const nameDialog = useNameDialog();
 
 function onMyName() {
-  profileOpen.value = false
-  nameDialog.show()
+  profileOpen.value = false;
+  nameDialog.show();
 }
 
 function onSignOut() {
-  profileOpen.value = false
-  emit('signOut')
+  profileOpen.value = false;
+  emit('signOut');
 }
 </script>
 

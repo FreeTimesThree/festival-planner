@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import type { EventDto, ShiftDto, StationDto } from '~/composables/api-types'
-import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control'
-import { createShiftForm } from '~/utils/shift-form'
+import { onMounted, ref } from 'vue';
+import type { EventDto, ShiftDto, StationDto } from '~/composables/api-types';
+import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control';
+import { createShiftForm } from '~/utils/shift-form';
 
 // Dialog to add, edit or delete a shift. Modal on the desktop, bottom sheet on the phone. The hosting page mounts it
 // (`v-if`) and refreshes its data on `saved`. State and decisions live in `createShiftForm` (`~/utils/shift-form`).
@@ -17,8 +17,8 @@ const props = defineProps<{
   startTime?: string
   /** Set: edit mode (update and delete); the station is fixed. */
   shift?: ShiftDto
-}>()
-const emit = defineEmits<{ saved: [shift: ShiftDto | null], cancelled: [] }>()
+}>();
+const emit = defineEmits<{ saved: [shift: ShiftDto | null], cancelled: [] }>();
 
 const flow = createShiftForm({
   eventId: props.event.id,
@@ -28,55 +28,55 @@ const flow = createShiftForm({
   startTime: props.startTime,
   shift: props.shift,
   api: useShiftApi(),
-})
-const { values, endsOtherDay } = flow
-const initialDate = values.date
+});
+const { values, endsOtherDay } = flow;
+const initialDate = values.date;
 
 // Both days are locked by default (the common case is only changing times); switching the lock back on
 // returns the start day to its initial value and the end day follows it again.
 function onAdjustDays(on: boolean) {
-  endsOtherDay.value = on
+  endsOtherDay.value = on;
   if (!on) {
-    values.date = initialDate
+    values.date = initialDate;
   }
 }
 
-const dialog = ref<HTMLDialogElement | null>(null)
-const confirmDelete = ref(false)
-let finished = false
+const dialog = ref<HTMLDialogElement | null>(null);
+const confirmDelete = ref(false);
+let finished = false;
 
-onMounted(() => openDialog(dialog.value))
+onMounted(() => openDialog(dialog.value));
 
 function finish(event: 'saved' | 'cancelled', shift: ShiftDto | null = null) {
   if (finished) {
-    return
+    return;
   }
-  finished = true
+  finished = true;
   if (event === 'saved') {
-    emit('saved', shift)
+    emit('saved', shift);
   }
   else {
-    emit('cancelled')
+    emit('cancelled');
   }
-  closeDialog(dialog.value)
+  closeDialog(dialog.value);
 }
 
 async function submit() {
-  const saved = await flow.save()
+  const saved = await flow.save();
   if (saved) {
-    finish('saved', saved)
+    finish('saved', saved);
   }
 }
 
 async function remove() {
   if (await flow.remove()) {
-    finish('saved', null)
+    finish('saved', null);
   }
 }
 
 function onBackdrop(e: MouseEvent) {
   if (isBackdropClick(e)) {
-    finish('cancelled')
+    finish('cancelled');
   }
 }
 </script>

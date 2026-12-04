@@ -1,4 +1,4 @@
-import { z } from 'zod'
-import { LOCALE } from '#shared/domain'
+import { z } from 'zod';
+import { LOCALE } from '#shared/domain';
 
-export const localeSchema = z.enum(LOCALE)
+export const localeSchema = z.enum(LOCALE);

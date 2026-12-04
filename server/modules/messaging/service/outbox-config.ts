@@ -1,5 +1,5 @@
-const MINUTE = 60_000
-const DAY = 24 * 60 * MINUTE
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 export const OUTBOX_CONFIG = {
   /** A row becomes `failed` after this many failed sends. */
@@ -10,4 +10,4 @@ export const OUTBOX_CONFIG = {
   stuckAfterMs: 10 * MINUTE,
   sentRetentionMs: 7 * DAY,
   failedRetentionMs: 30 * DAY,
-} as const
+} as const;

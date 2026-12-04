@@ -1,5 +1,5 @@
-export const LOGIN_PATH = '/login'
-export const MANAGER_HOME = '/manager'
+export const LOGIN_PATH = '/login';
+export const MANAGER_HOME = '/manager';
 
 /**
  * Default-deny for pages: where to send the visitor, or null to let the route through.
@@ -8,10 +8,10 @@ export const MANAGER_HOME = '/manager'
  */
 export function guardRoute(route: { path: string, isPublic: boolean }, signedIn: boolean): string | null {
   if (!signedIn) {
-    return route.isPublic ? null : LOGIN_PATH
+    return route.isPublic ? null : LOGIN_PATH;
   }
   if (route.path === LOGIN_PATH || route.path === '/') {
-    return MANAGER_HOME
+    return MANAGER_HOME;
   }
-  return null
+  return null;
 }

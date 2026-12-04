@@ -1,12 +1,12 @@
 <script setup lang="ts">
-const { person, signOut } = useSession()
-const { eventId, eventName } = useOpenEvent()
-const route = useRoute()
-const area = computed(() => (isHelperPath(route.path) ? 'helper' : 'manager'))
+const { person, signOut } = useSession();
+const { eventId, eventName } = useOpenEvent();
+const route = useRoute();
+const area = computed(() => (isHelperPath(route.path) ? 'helper' : 'manager'));
 
 async function onSignOut() {
-  await signOut()
-  await navigateTo('/')
+  await signOut();
+  await navigateTo('/');
 }
 </script>
 

@@ -1,61 +1,61 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import type { Locale } from '#shared/domain'
-import EventForm from '~/components/EventForm.vue'
-import type { EventDto, EventStatusInput } from '~/composables/api-types'
-import { errorMessageKey } from '~/utils/error-message-key'
-import { createEventForm, eventToFormValues } from '~/utils/event-form'
-import { eventDateRange } from '~/utils/event-list'
-import { eventActions, nextStep } from '~/utils/event-overview'
+import { computed, ref } from 'vue';
+import type { Locale } from '#shared/domain';
+import EventForm from '~/components/EventForm.vue';
+import type { EventDto, EventStatusInput } from '~/composables/api-types';
+import { errorMessageKey } from '~/utils/error-message-key';
+import { createEventForm, eventToFormValues } from '~/utils/event-form';
+import { eventDateRange } from '~/utils/event-list';
+import { eventActions, nextStep } from '~/utils/event-overview';
 
-const props = withDefaults(defineProps<{ event: EventDto, hasStations?: boolean }>(), { hasStations: false })
+const props = withDefaults(defineProps<{ event: EventDto, hasStations?: boolean }>(), { hasStations: false });
 
-const api = useEventApi()
-const { locale } = useI18n()
+const api = useEventApi();
+const { locale } = useI18n();
 
-const current = ref<EventDto>(props.event)
-const editing = ref(false)
-const statusBusy = ref(false)
-const statusErrorKey = ref<string | null>(null)
+const current = ref<EventDto>(props.event);
+const editing = ref(false);
+const statusBusy = ref(false);
+const statusErrorKey = ref<string | null>(null);
 
-const actions = computed(() => eventActions(current.value))
-const next = computed(() => nextStep(current.value.id, props.hasStations))
+const actions = computed(() => eventActions(current.value));
+const next = computed(() => nextStep(current.value.id, props.hasStations));
 
 // The edit form saves through `update`; its result replaces the shown event.
-let flow = makeFlow()
+let flow = makeFlow();
 function makeFlow() {
   return createEventForm({
     create: async (input) => {
-      const saved = await api.update(current.value.id, input)
-      current.value = saved
-      return saved
+      const saved = await api.update(current.value.id, input);
+      current.value = saved;
+      return saved;
     },
-  }, eventToFormValues(current.value))
+  }, eventToFormValues(current.value));
 }
 
 function startEdit() {
-  flow = makeFlow()
-  editing.value = true
+  flow = makeFlow();
+  editing.value = true;
 }
 
 async function onSave() {
   if (await flow.save()) {
-    editing.value = false
-    await refreshNuxtData('open-event') // the header shows the event name
+    editing.value = false;
+    await refreshNuxtData('open-event'); // the header shows the event name
   }
 }
 
 async function setStatus(status: EventStatusInput) {
-  statusBusy.value = true
-  statusErrorKey.value = null
+  statusBusy.value = true;
+  statusErrorKey.value = null;
   try {
-    current.value = await api.setStatus(current.value.id, status)
+    current.value = await api.setStatus(current.value.id, status);
   }
   catch (err) {
-    statusErrorKey.value = errorMessageKey((err as { code?: unknown } | null)?.code as string | undefined)
+    statusErrorKey.value = errorMessageKey((err as { code?: unknown } | null)?.code as string | undefined);
   }
   finally {
-    statusBusy.value = false
+    statusBusy.value = false;
   }
 }
 </script>

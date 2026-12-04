@@ -1,5 +1,5 @@
-import { instantToLocal, PHASE, type Phase, type TimeRange } from '#shared/time'
-import { dayAfter, dayBefore } from './calendar-days'
+import { instantToLocal, PHASE, type Phase, type TimeRange } from '#shared/time';
+import { dayAfter, dayBefore } from './calendar-days';
 
 export interface ShiftDay<T extends TimeRange> {
   /** YYYY-MM-DD in the event zone */
@@ -15,30 +15,30 @@ export interface ShiftDay<T extends TimeRange> {
  * ending exactly at midnight does not include the following day.
  */
 export function groupShiftsByDay<T extends TimeRange>(shifts: readonly T[], event: TimeRange, zone: string): ShiftDay<T>[] {
-  const firstDay = instantToLocal(event.startsAt, zone).date
-  const end = instantToLocal(event.endsAt, zone)
-  const lastDay = end.date > firstDay && end.time === '00:00' ? dayBefore(end.date) : end.date
+  const firstDay = instantToLocal(event.startsAt, zone).date;
+  const end = instantToLocal(event.endsAt, zone);
+  const lastDay = end.date > firstDay && end.time === '00:00' ? dayBefore(end.date) : end.date;
 
-  const byDay = new Map<string, T[]>()
+  const byDay = new Map<string, T[]>();
   for (const shift of shifts) {
-    const date = instantToLocal(shift.startsAt, zone).date
-    const list = byDay.get(date)
+    const date = instantToLocal(shift.startsAt, zone).date;
+    const list = byDay.get(date);
     if (list) {
-      list.push(shift)
+      list.push(shift);
     }
     else {
-      byDay.set(date, [shift])
+      byDay.set(date, [shift]);
     }
   }
 
-  const dates = new Set(byDay.keys())
+  const dates = new Set(byDay.keys());
   for (let d = firstDay; d <= lastDay; d = dayAfter(d)) {
-    dates.add(d)
+    dates.add(d);
   }
 
   return [...dates].sort().map((date) => {
-    const phase = date < firstDay ? PHASE.SETUP : date > lastDay ? PHASE.TEARDOWN : PHASE.EVENT
-    const dayShifts = (byDay.get(date) ?? []).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
-    return { date, phase, outsideEvent: phase !== PHASE.EVENT, shifts: dayShifts }
-  })
+    const phase = date < firstDay ? PHASE.SETUP : date > lastDay ? PHASE.TEARDOWN : PHASE.EVENT;
+    const dayShifts = (byDay.get(date) ?? []).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+    return { date, phase, outsideEvent: phase !== PHASE.EVENT, shifts: dayShifts };
+  });
 }

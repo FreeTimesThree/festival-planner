@@ -7,10 +7,10 @@
 // 2. `lockForChange`: the person row `FOR UPDATE`, then the touched shift rows `FOR NO KEY UPDATE` in ascending
 //    id order (capacity: sign-ups on one shift serialize).
 // 3. `assertNoOverlap`: the person's other shifts `FOR KEY SHARE` (their times stay valid until commit).
-import type { Database, Tx } from '../../../database'
-import { getEvent, type Event } from '#modules/events'
-import { EVENT_STATUS } from '#shared/domain'
-import type { AssignmentAction } from '#shared/domain'
+import type { Database, Tx } from '../../../database';
+import { getEvent, type Event } from '#modules/events';
+import { EVENT_STATUS } from '#shared/domain';
+import type { AssignmentAction } from '#shared/domain';
 import {
   EventNotOngoingError,
   helperMayChange,
@@ -23,7 +23,7 @@ import {
   ShiftFullError,
   ShiftNotFoundError,
   ShiftStartedError,
-} from '../entities'
+} from '../entities';
 import {
   countForShift,
   deleteAssignment,
@@ -40,7 +40,7 @@ import {
   type AssignmentRow,
   type MembershipRow,
   type ShiftRow,
-} from '../outbound'
+} from '../outbound';
 
 /** Dependencies of every service function; the clock is injectable for tests. */
 export interface ServiceDeps {
@@ -64,36 +64,36 @@ export interface AssignmentResult {
 
 // Step 1
 export async function loadOngoingEvent(tx: Tx, eventId: string): Promise<Event> {
-  const event = await getEvent(tx, eventId)
+  const event = await getEvent(tx, eventId);
   if (event.status !== EVENT_STATUS.ONGOING) {
-    throw new EventNotOngoingError(event.status)
+    throw new EventNotOngoingError(event.status);
   }
-  return event
+  return event;
 }
 
 // Step 2
 export async function requireMembership(tx: Tx, eventId: string, personId: string): Promise<MembershipRow> {
-  const membership = await getMembership(tx, eventId, personId)
+  const membership = await getMembership(tx, eventId, personId);
   if (!membership) {
-    throw new NotMemberError()
+    throw new NotMemberError();
   }
-  return membership
+  return membership;
 }
 
 /** Self sign-up rule: the person needs a display name. */
 export async function requireName(tx: Tx, personId: string): Promise<void> {
   if (!(await personHasName(tx, personId))) {
-    throw new NameRequiredError()
+    throw new NameRequiredError();
   }
 }
 
 /** Manager rule: the actor's own membership is loaded here; it must carry the manager or owner flag. */
 export async function requireManager(tx: Tx, eventId: string, actorId: string): Promise<MembershipRow> {
-  const membership = await getMembership(tx, eventId, actorId)
+  const membership = await getMembership(tx, eventId, actorId);
   if (!membership || !isManager(membership)) {
-    throw new NotManagerError()
+    throw new NotManagerError();
   }
-  return membership
+  return membership;
 }
 
 // Step 3
@@ -112,17 +112,17 @@ export async function requireManager(tx: Tx, eventId: string, actorId: string): 
  * shift s holds only its person and shifts below s. Hence no cycle.
  */
 export async function requireShift(tx: Tx, eventId: string, shiftId: string): Promise<ShiftRow> {
-  const shift = await getShift(tx, eventId, shiftId, { lock: 'key share' })
+  const shift = await getShift(tx, eventId, shiftId, { lock: 'key share' });
   if (!shift) {
-    throw new ShiftNotFoundError(shiftId)
+    throw new ShiftNotFoundError(shiftId);
   }
-  return shift
+  return shift;
 }
 
 /** Helper rule: changes only strictly before the shift start. */
 export function assertHelperMayChange(now: Date, shift: Pick<ShiftRow, 'startsAt'>): void {
   if (!helperMayChange(now, shift.startsAt)) {
-    throw new ShiftStartedError(shift.startsAt)
+    throw new ShiftStartedError(shift.startsAt);
   }
 }
 
@@ -146,25 +146,25 @@ export async function lockForChange(
   tx: Tx,
   input: { eventId: string, personId: string, shiftIds: string[] },
 ): Promise<LockedContext> {
-  await lockPerson(tx, input.personId)
-  await requireMembership(tx, input.eventId, input.personId)
-  const locked = await lockShifts(tx, input.eventId, input.shiftIds)
-  const existing = new Map<string, AssignmentRow | null>()
+  await lockPerson(tx, input.personId);
+  await requireMembership(tx, input.eventId, input.personId);
+  const locked = await lockShifts(tx, input.eventId, input.shiftIds);
+  const existing = new Map<string, AssignmentRow | null>();
   for (const shiftId of new Set(input.shiftIds)) {
-    existing.set(shiftId, await findAssignmentOfPersonInShift(tx, input.eventId, input.personId, shiftId))
+    existing.set(shiftId, await findAssignmentOfPersonInShift(tx, input.eventId, input.personId, shiftId));
   }
   return {
     locked,
     existingIn: shiftId => existing.get(shiftId) ?? null,
     shift: (shiftId) => {
-      const row = locked.find(s => s.id === shiftId)
+      const row = locked.find(s => s.id === shiftId);
       if (!row) {
         // cannot happen while `requireShift` holds its key-share lock; kept as a guard
-        throw new ShiftNotFoundError(shiftId)
+        throw new ShiftNotFoundError(shiftId);
       }
-      return row
+      return row;
     },
-  }
+  };
 }
 
 // Step 5
@@ -175,7 +175,7 @@ export async function assertNoOverlap(
   shift: ShiftRow,
   options: { excludeShiftId?: string } = {},
 ): Promise<void> {
-  const [first] = await findOverlappingAssignments(tx, shift.eventId, personId, shift, options)
+  const [first] = await findOverlappingAssignments(tx, shift.eventId, personId, shift, options);
   if (first) {
     throw new OverlapError({
       shiftId: first.shiftId,
@@ -183,15 +183,15 @@ export async function assertNoOverlap(
       stationName: first.stationName,
       startsAt: first.startsAt,
       endsAt: first.endsAt,
-    })
+    });
   }
 }
 
 /** Capacity is a hard maximum (helpers and managers); exact because the shift row is locked. */
 export async function assertNotFull(tx: Tx, shift: ShiftRow): Promise<void> {
-  const current = await countForShift(tx, shift.eventId, shift.id)
+  const current = await countForShift(tx, shift.eventId, shift.id);
   if (isFull(shift.capacity, current)) {
-    throw new ShiftFullError(shift.capacity, current)
+    throw new ShiftFullError(shift.capacity, current);
   }
 }
 
@@ -200,7 +200,7 @@ export async function addAssignment(
   tx: Tx,
   input: { shift: ShiftRow, personId: string, action: AssignmentAction, authorId: string },
 ): Promise<AssignmentRow> {
-  const row = await insertAssignment(tx, { eventId: input.shift.eventId, shiftId: input.shift.id, personId: input.personId })
+  const row = await insertAssignment(tx, { eventId: input.shift.eventId, shiftId: input.shift.id, personId: input.personId });
   await insertLog(tx, {
     eventId: row.eventId,
     shiftId: row.shiftId,
@@ -210,8 +210,8 @@ export async function addAssignment(
     previousStationId: null,
     action: input.action,
     authorId: input.authorId,
-  })
-  return row
+  });
+  return row;
 }
 
 /** Withdraw from `from` and sign up for `to` in one write (the assignment keeps its id). */
@@ -220,9 +220,9 @@ export async function moveAssignment(
   existing: AssignmentRow,
   input: { from: ShiftRow, to: ShiftRow, action: AssignmentAction, authorId: string },
 ): Promise<AssignmentRow> {
-  const row = await updateAssignmentShift(tx, existing.eventId, existing.id, input.to.id)
+  const row = await updateAssignmentShift(tx, existing.eventId, existing.id, input.to.id);
   if (!row) {
-    throw new Error(`moveAssignment: assignment ${existing.id} vanished under lock`)
+    throw new Error(`moveAssignment: assignment ${existing.id} vanished under lock`);
   }
   await insertLog(tx, {
     eventId: row.eventId,
@@ -233,8 +233,8 @@ export async function moveAssignment(
     previousStationId: input.from.stationId,
     action: input.action,
     authorId: input.authorId,
-  })
-  return row
+  });
+  return row;
 }
 
 export async function removeAssignment(
@@ -242,9 +242,9 @@ export async function removeAssignment(
   existing: AssignmentRow,
   input: { shift: ShiftRow, action: AssignmentAction, authorId: string },
 ): Promise<AssignmentRow> {
-  const deleted = await deleteAssignment(tx, existing.eventId, existing.id)
+  const deleted = await deleteAssignment(tx, existing.eventId, existing.id);
   if (!deleted) {
-    throw new Error(`removeAssignment: assignment ${existing.id} vanished under lock`)
+    throw new Error(`removeAssignment: assignment ${existing.id} vanished under lock`);
   }
   await insertLog(tx, {
     eventId: existing.eventId,
@@ -255,15 +255,15 @@ export async function removeAssignment(
     previousStationId: input.shift.stationId,
     action: input.action,
     authorId: input.authorId,
-  })
-  return existing
+  });
+  return existing;
 }
 
 // Step 7: counts after the write for every touched (locked) shift.
 export async function buildChanges(tx: Tx, locked: ShiftRow[]): Promise<ShiftCount[]> {
-  const changes: ShiftCount[] = []
+  const changes: ShiftCount[] = [];
   for (const shift of locked) {
-    changes.push({ shiftId: shift.id, capacity: shift.capacity, countAfter: await countForShift(tx, shift.eventId, shift.id) })
+    changes.push({ shiftId: shift.id, capacity: shift.capacity, countAfter: await countForShift(tx, shift.eventId, shift.id) });
   }
-  return changes
+  return changes;
 }

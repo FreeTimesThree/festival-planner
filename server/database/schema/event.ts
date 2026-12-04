@@ -1,14 +1,14 @@
-import { check, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
-import { DEFAULT_LOCALE, LOCALE, type Locale } from '#shared/domain/locale'
-import { EVENT_STATUS } from '#shared/domain/event-status'
-import type { SupportedZone } from '#shared/time/zones'
-import { DEFAULT_ZONE } from '#shared/time/zones'
-import { objectValues } from '#shared/types'
-import { person } from './person'
+import { check, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { DEFAULT_LOCALE, LOCALE, type Locale } from '#shared/domain/locale';
+import { EVENT_STATUS } from '#shared/domain/event-status';
+import type { SupportedZone } from '#shared/time/zones';
+import { DEFAULT_ZONE } from '#shared/time/zones';
+import { objectValues } from '#shared/types';
+import { person } from './person';
 
 // Note: `assignment` tables follow in task 03. The `uuidv7()` default needs PostgreSQL 18.
-export const eventStatus = pgEnum('event_status', objectValues(EVENT_STATUS))
+export const eventStatus = pgEnum('event_status', objectValues(EVENT_STATUS));
 
 export const event = pgTable('event', {
   id: uuid('id').primaryKey().default(sql`uuidv7()`),
@@ -26,4 +26,4 @@ export const event = pgTable('event', {
   check('event_locales_not_empty', sql`cardinality(${t.locales}) >= 1`),
   check('event_locales_supported', sql`${t.locales} <@ ARRAY[${sql.join(objectValues(LOCALE).map(l => sql`${sql.raw(`'${l}'`)}`), sql`, `)}]::text[]`),
   check('event_default_locale_in_locales', sql`${t.defaultLocale} = ANY(${t.locales})`),
-])
+]);

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { HelperCardView } from '~/utils/helper-day-view'
+import type { HelperCardView } from '~/utils/helper-day-view';
 
 // One shift card of the helper view. The parent owns the actions and reacts to the events.
-defineProps<{ card: HelperCardView, busy: boolean }>()
-const emit = defineEmits<{ signUp: [], signOut: [], switch: [] }>()
+defineProps<{ card: HelperCardView, busy: boolean }>();
+const emit = defineEmits<{ signUp: [], signOut: [], switch: [] }>();
 </script>
 
 <template>

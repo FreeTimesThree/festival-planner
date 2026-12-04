@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { LOCALE, type Locale } from '#shared/domain'
-import { EVENT_ZONE, type EventFormField, type EventFormValues } from '~/utils/event-form'
+import { computed } from 'vue';
+import { LOCALE, type Locale } from '#shared/domain';
+import { EVENT_ZONE, type EventFormField, type EventFormValues } from '~/utils/event-form';
 
 // The fields and buttons of the event form, shared by the create page and the overview's edit mode. State and save
 // logic live in `createEventForm` / `editEventForm` (`~/utils/event-form`).
@@ -12,12 +12,12 @@ const props = defineProps<{
   canSave: boolean
   busy: boolean
   submitLabel: string
-}>()
-const emit = defineEmits<{ submit: [], toggleLocale: [locale: Locale, on: boolean] }>()
+}>();
+const emit = defineEmits<{ submit: [], toggleLocale: [locale: Locale, on: boolean] }>();
 
 // The values object is the form flow's own reactive state; the fields write to it directly.
-const form = computed(() => props.values)
-const languages = [{ code: LOCALE.DE, label: 'Deutsch' }, { code: LOCALE.EN, label: 'English' }]
+const form = computed(() => props.values);
+const languages = [{ code: LOCALE.DE, label: 'Deutsch' }, { code: LOCALE.EN, label: 'English' }];
 </script>
 
 <template>

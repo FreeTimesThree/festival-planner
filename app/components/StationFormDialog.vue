@@ -1,47 +1,47 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import StationFields from '~/components/StationFields.vue'
-import type { StationDto } from '~/composables/api-types'
-import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control'
-import { createStationDetailsForm } from '~/utils/station-form'
+import { onMounted, ref } from 'vue';
+import StationFields from '~/components/StationFields.vue';
+import type { StationDto } from '~/composables/api-types';
+import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control';
+import { createStationDetailsForm } from '~/utils/station-form';
 
 // Dialog to create a station or to edit its name, place and description (`station` null: create).
 // The station list mounts it (`v-if`) and refreshes on `saved`. State and checks live in `createStationDetailsForm`.
-const props = defineProps<{ eventId: string, station: StationDto | null }>()
-const emit = defineEmits<{ saved: [station: StationDto], cancelled: [] }>()
+const props = defineProps<{ eventId: string, station: StationDto | null }>();
+const emit = defineEmits<{ saved: [station: StationDto], cancelled: [] }>();
 
-const flow = createStationDetailsForm({ eventId: props.eventId, station: props.station, api: useStationApi() })
-const { values } = flow
+const flow = createStationDetailsForm({ eventId: props.eventId, station: props.station, api: useStationApi() });
+const { values } = flow;
 
-const dialog = ref<HTMLDialogElement | null>(null)
-let finished = false
+const dialog = ref<HTMLDialogElement | null>(null);
+let finished = false;
 
-onMounted(() => openDialog(dialog.value))
+onMounted(() => openDialog(dialog.value));
 
 function finish(event: 'saved' | 'cancelled', station: StationDto | null = null) {
   if (finished) {
-    return
+    return;
   }
-  finished = true
+  finished = true;
   if (event === 'saved' && station) {
-    emit('saved', station)
+    emit('saved', station);
   }
   else {
-    emit('cancelled')
+    emit('cancelled');
   }
-  closeDialog(dialog.value)
+  closeDialog(dialog.value);
 }
 
 async function submit() {
-  const saved = await flow.save()
+  const saved = await flow.save();
   if (saved) {
-    finish('saved', saved)
+    finish('saved', saved);
   }
 }
 
 function onBackdrop(e: MouseEvent) {
   if (isBackdropClick(e)) {
-    finish('cancelled')
+    finish('cancelled');
   }
 }
 </script>

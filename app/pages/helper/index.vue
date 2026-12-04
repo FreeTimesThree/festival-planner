@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import type { Locale } from '#shared/domain'
-import { errorMessageKey } from '~/utils/error-message-key'
-import { helperHomeRedirect } from '~/utils/helper-start'
+import type { Locale } from '#shared/domain';
+import { errorMessageKey } from '~/utils/error-message-key';
+import { helperHomeRedirect } from '~/utils/helper-start';
 
-const eventApi = useEventApi()
-const { locale } = useI18n()
-const { data: events, error } = await useAsyncData('my-events', () => eventApi.listOwn())
+const eventApi = useEventApi();
+const { locale } = useI18n();
+const { data: events, error } = await useAsyncData('my-events', () => eventApi.listOwn());
 
 // Exactly one event: go straight to it (replace, so Back does not bounce)
-const target = helperHomeRedirect(events.value ?? [])
+const target = helperHomeRedirect(events.value ?? []);
 if (target) {
-  await navigateTo(target, { replace: true })
+  await navigateTo(target, { replace: true });
 }
 </script>
 

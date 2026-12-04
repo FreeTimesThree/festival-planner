@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { LOGIN_STEP } from '~/utils/login-flow'
+import { onMounted } from 'vue';
+import { LOGIN_STEP } from '~/utils/login-flow';
 
-definePageMeta({ public: true })
+definePageMeta({ public: true });
 
-const flow = useLoginFlow()
-const { step, address, codeDisplay, error, codeSent, busy } = flow
+const flow = useLoginFlow();
+const { step, address, codeDisplay, error, codeSent, busy } = flow;
 
 // The fragment is only available in the browser; reading it sends nothing.
-onMounted(flow.init)
+onMounted(flow.init);
 </script>
 
 <template>

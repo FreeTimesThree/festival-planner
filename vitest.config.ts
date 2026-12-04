@@ -1,20 +1,20 @@
-import { fileURLToPath } from 'node:url'
-import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vitest/config';
 
 // Same aliases as nuxt.config.ts and tests/tsconfig.json
 const alias = {
   '#shared': fileURLToPath(new URL('./shared', import.meta.url)),
   '#modules': fileURLToPath(new URL('./server/modules', import.meta.url)),
   '~': fileURLToPath(new URL('./app', import.meta.url)),
-}
+};
 
 // The whole suite runs twice, once per process time zone, so that code which
 // accidentally depends on the server time zone fails in at least one run.
 const zones = [
   { name: 'tz-utc', tz: 'UTC' },
   { name: 'tz-berlin', tz: 'Europe/Berlin' },
-]
+];
 
 export default defineConfig({
   test: {
@@ -43,4 +43,4 @@ export default defineConfig({
       },
     }],
   },
-})
+});

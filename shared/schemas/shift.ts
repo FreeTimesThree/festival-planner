@@ -1,10 +1,10 @@
-import { z } from 'zod'
-import { isInstantInRange } from '#shared/domain'
+import { z } from 'zod';
+import { isInstantInRange } from '#shared/domain';
 
 const isoDateTime = z.iso
   .datetime({ offset: true, error: 'shift.dateTimeInvalid' })
   .transform(value => new Date(value))
-  .refine(isInstantInRange, { error: 'shift.dateTimeInvalid' })
+  .refine(isInstantInRange, { error: 'shift.dateTimeInvalid' });
 
 export const shiftInputSchema = z
   .object({
@@ -22,10 +22,10 @@ export const shiftInputSchema = z
     path: ['endsAt'],
     // Only compare when both dates parsed; otherwise the field issues are reported alone.
     when: payload => payload.issues.length === 0,
-  })
+  });
 
-export type ShiftInput = z.input<typeof shiftInputSchema>
-export type ShiftOutput = z.output<typeof shiftInputSchema>
+export type ShiftInput = z.input<typeof shiftInputSchema>;
+export type ShiftOutput = z.output<typeof shiftInputSchema>;
 
 /** Partial update: the station of a shift is fixed, so a `stationId` (or any unknown field) is rejected. The merged range is validated against the stored row by the service. */
 export const shiftUpdateSchema = z
@@ -35,6 +35,6 @@ export const shiftUpdateSchema = z
     capacity: shiftInputSchema.shape.capacity,
   })
   .partial()
-  .refine(b => Object.values(b).some(v => v !== undefined), { error: 'shift.nothingToChange' })
+  .refine(b => Object.values(b).some(v => v !== undefined), { error: 'shift.nothingToChange' });
 
-export type ShiftUpdateInput = z.input<typeof shiftUpdateSchema>
+export type ShiftUpdateInput = z.input<typeof shiftUpdateSchema>;

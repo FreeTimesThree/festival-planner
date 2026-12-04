@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { createNameForm } from '~/utils/name-form'
+import { createNameForm } from '~/utils/name-form';
 
 // Form to enter or change the own name. The host closes it on `saved` and `cancelled`.
-const props = defineProps<{ name: string | null }>()
-const emit = defineEmits<{ saved: [], cancelled: [] }>()
+const props = defineProps<{ name: string | null }>();
+const emit = defineEmits<{ saved: [], cancelled: [] }>();
 
-const session = useSession()
-const profileApi = useProfileApi()
+const session = useSession();
+const profileApi = useProfileApi();
 const flow = createNameForm({
   name: props.name,
   save: profileApi.setName,
   refresh: session.refresh,
-})
+});
 
 async function submit() {
   if (await flow.submit()) {
-    emit('saved')
+    emit('saved');
   }
 }
 </script>

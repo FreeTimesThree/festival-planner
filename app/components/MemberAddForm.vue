@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { EVENT_STATUS, MEMBER_ROLE } from '#shared/domain'
-import type { EventStatus } from '#shared/domain'
-import { createMemberAddForm } from '~/utils/team-page'
+import { ref } from 'vue';
+import { EVENT_STATUS, MEMBER_ROLE } from '#shared/domain';
+import type { EventStatus } from '#shared/domain';
+import { createMemberAddForm } from '~/utils/team-page';
 
 // Add people by address: one or a pasted list, as helper or manager. The notice tells when invitations are sent, depending on the event status.
 // State and checks live in `createMemberAddForm`. The page reloads the list on `saved`.
-const props = defineProps<{ eventId: string, startOpen: boolean, eventStatus: EventStatus }>()
-const emit = defineEmits<{ saved: [] }>()
+const props = defineProps<{ eventId: string, startOpen: boolean, eventStatus: EventStatus }>();
+const emit = defineEmits<{ saved: [] }>();
 
 // The form is a disclosure: open at first only when asked (empty team), then it stays as the manager left it.
-const open = ref(props.startOpen)
+const open = ref(props.startOpen);
 
-const form = createMemberAddForm({ eventId: props.eventId, api: useMemberApi() })
+const form = createMemberAddForm({ eventId: props.eventId, api: useMemberApi() });
 
 async function submit() {
   if (await form.save()) {
-    emit('saved')
+    emit('saved');
   }
 }
 </script>

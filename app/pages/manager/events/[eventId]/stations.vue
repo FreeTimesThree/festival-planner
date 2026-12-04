@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import StationList from '~/components/StationList.vue'
-import { errorMessageKey } from '~/utils/error-message-key'
+import StationList from '~/components/StationList.vue';
+import { errorMessageKey } from '~/utils/error-message-key';
 
-const route = useRoute()
-const stationApi = useStationApi()
-const eventId = String(route.params.eventId)
-const { data: stations, error, refresh } = await useAsyncData(`stations-${eventId}`, () => stationApi.list(eventId))
+const route = useRoute();
+const stationApi = useStationApi();
+const eventId = String(route.params.eventId);
+const { data: stations, error, refresh } = await useAsyncData(`stations-${eventId}`, () => stationApi.list(eventId));
 </script>
 
 <template>

@@ -1,9 +1,9 @@
-import type { EventCreateInput, EventDto, EventStatusInput, EventUpdateInput } from './api-types'
+import type { EventCreateInput, EventDto, EventStatusInput, EventUpdateInput } from './api-types';
 
 /** Routes: `GET /api/me/events`, `POST /api/me/events`, `GET|PATCH /api/manager/events/:eventId`, `POST /api/owner/events/:eventId/status`. */
 export function useEventApi() {
-  const api = useApiClient()
-  const eventPath = (eventId: string) => `/api/manager/events/${encodeURIComponent(eventId)}`
+  const api = useApiClient();
+  const eventPath = (eventId: string) => `/api/manager/events/${encodeURIComponent(eventId)}`;
 
   return {
     /** Events the signed-in person is a member of, with their role flags. */
@@ -14,5 +14,5 @@ export function useEventApi() {
     update: (eventId: string, input: EventUpdateInput) => api.patch<EventDto>(eventPath(eventId), input),
     setStatus: (eventId: string, status: EventStatusInput) =>
       api.post<EventDto>(`/api/owner/events/${encodeURIComponent(eventId)}/status`, { status }),
-  }
+  };
 }

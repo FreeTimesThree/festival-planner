@@ -1,12 +1,12 @@
-import { and, asc, count, eq, gt, inArray, lt, ne } from 'drizzle-orm'
-import type { DbOrTx } from '../../../database'
-import { assignment, assignmentLog, membership, person, shift, station } from '../../../database/schema'
-import { rangesOverlap, type TimeRange } from '#shared/time'
+import { and, asc, count, eq, gt, inArray, lt, ne } from 'drizzle-orm';
+import type { DbOrTx } from '../../../database';
+import { assignment, assignmentLog, membership, person, shift, station } from '../../../database/schema';
+import { rangesOverlap, type TimeRange } from '#shared/time';
 
-export type AssignmentRow = typeof assignment.$inferSelect
-export type AssignmentLogEntry = typeof assignmentLog.$inferInsert
-export type ShiftRow = typeof shift.$inferSelect
-export type MembershipRow = typeof membership.$inferSelect
+export type AssignmentRow = typeof assignment.$inferSelect;
+export type AssignmentLogEntry = typeof assignmentLog.$inferInsert;
+export type ShiftRow = typeof shift.$inferSelect;
+export type MembershipRow = typeof membership.$inferSelect;
 
 export interface OverlappingAssignment {
   assignmentId: string
@@ -19,7 +19,7 @@ export interface OverlappingAssignment {
 
 /** Serializes all changes of one person: `SELECT id FROM person WHERE id = $1 FOR UPDATE`. */
 export async function lockPerson(tx: DbOrTx, personId: string): Promise<void> {
-  await tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for('update')
+  await tx.select({ id: person.id }).from(person).where(eq(person.id, personId)).for('update');
 }
 
 /**
@@ -30,24 +30,24 @@ export async function lockPerson(tx: DbOrTx, personId: string): Promise<void> {
  */
 export async function lockShifts(tx: DbOrTx, eventId: string, shiftIds: readonly string[]): Promise<ShiftRow[]> {
   if (shiftIds.length === 0) {
-    return []
+    return [];
   }
   return tx.select().from(shift)
     .where(and(eq(shift.eventId, eventId), inArray(shift.id, [...new Set(shiftIds)])))
     .orderBy(asc(shift.id))
-    .for('no key update')
+    .for('no key update');
 }
 
 export async function getMembership(tx: DbOrTx, eventId: string, personId: string): Promise<MembershipRow | null> {
   const [row] = await tx.select().from(membership)
-    .where(and(eq(membership.eventId, eventId), eq(membership.personId, personId)))
-  return row ?? null
+    .where(and(eq(membership.eventId, eventId), eq(membership.personId, personId)));
+  return row ?? null;
 }
 
 /** True when the person has a non-blank display name. */
 export async function personHasName(tx: DbOrTx, personId: string): Promise<boolean> {
-  const [row] = await tx.select({ name: person.name }).from(person).where(eq(person.id, personId))
-  return (row?.name?.trim() ?? '') !== ''
+  const [row] = await tx.select({ name: person.name }).from(person).where(eq(person.id, personId));
+  return (row?.name?.trim() ?? '') !== '';
 }
 
 export interface ShiftMateRow { shiftId: string, personId: string, name: string | null }
@@ -60,7 +60,7 @@ export async function selectShiftMates(
   shiftIds: readonly string[],
 ): Promise<ShiftMateRow[]> {
   if (shiftIds.length === 0) {
-    return []
+    return [];
   }
   const rows = await tx.select({ shiftId: assignment.shiftId, personId: assignment.personId, name: person.name })
     .from(assignment)
@@ -69,13 +69,13 @@ export async function selectShiftMates(
       eq(assignment.eventId, eventId),
       inArray(assignment.shiftId, [...new Set(shiftIds)]),
       ne(assignment.personId, exceptPersonId),
-    ))
+    ));
   return rows
     .map(r => ({ shiftId: r.shiftId, personId: r.personId, name: r.name?.trim() ? r.name : null }))
     .sort((a, b) =>
       a.shiftId.localeCompare(b.shiftId)
       || (a.name ?? '').localeCompare(b.name ?? '')
-      || a.personId.localeCompare(b.personId))
+      || a.personId.localeCompare(b.personId));
 }
 
 /**
@@ -90,9 +90,9 @@ export async function getShift(
   shiftId: string,
   options: { lock?: 'key share' } = {},
 ): Promise<ShiftRow | null> {
-  const query = tx.select().from(shift).where(and(eq(shift.eventId, eventId), eq(shift.id, shiftId)))
-  const [row] = options.lock ? await query.for(options.lock) : await query
-  return row ?? null
+  const query = tx.select().from(shift).where(and(eq(shift.eventId, eventId), eq(shift.id, shiftId)));
+  const [row] = options.lock ? await query.for(options.lock) : await query;
+  return row ?? null;
 }
 
 export async function findAssignmentOfPersonInShift(
@@ -105,8 +105,8 @@ export async function findAssignmentOfPersonInShift(
     eq(assignment.eventId, eventId),
     eq(assignment.personId, personId),
     eq(assignment.shiftId, shiftId),
-  ))
-  return row ?? null
+  ));
+  return row ?? null;
 }
 
 /**
@@ -143,27 +143,27 @@ export async function findOverlappingAssignments(
       options.excludeShiftId ? ne(assignment.shiftId, options.excludeShiftId) : undefined,
     ))
     .orderBy(asc(shift.id))
-    .for('key share', { of: shift })
+    .for('key share', { of: shift });
   return rows
     .filter(r => rangesOverlap(range, r))
-    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.shiftId.localeCompare(b.shiftId))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.shiftId.localeCompare(b.shiftId));
 }
 
 export async function countForShift(tx: DbOrTx, eventId: string, shiftId: string): Promise<number> {
   const [row] = await tx.select({ n: count() }).from(assignment)
-    .where(and(eq(assignment.eventId, eventId), eq(assignment.shiftId, shiftId)))
-  return row?.n ?? 0
+    .where(and(eq(assignment.eventId, eventId), eq(assignment.shiftId, shiftId)));
+  return row?.n ?? 0;
 }
 
 export async function insertAssignment(
   tx: DbOrTx,
   values: Pick<typeof assignment.$inferInsert, 'eventId' | 'shiftId' | 'personId'>,
 ): Promise<AssignmentRow> {
-  const [row] = await tx.insert(assignment).values(values).returning()
+  const [row] = await tx.insert(assignment).values(values).returning();
   if (!row) {
-    throw new Error('insertAssignment returned no row')
+    throw new Error('insertAssignment returned no row');
   }
-  return row
+  return row;
 }
 
 export async function updateAssignmentShift(
@@ -174,31 +174,31 @@ export async function updateAssignmentShift(
 ): Promise<AssignmentRow | null> {
   const [row] = await tx.update(assignment).set({ shiftId })
     .where(and(eq(assignment.eventId, eventId), eq(assignment.id, assignmentId)))
-    .returning()
-  return row ?? null
+    .returning();
+  return row ?? null;
 }
 
 /** Returns true when a row was deleted. */
 export async function deleteAssignment(tx: DbOrTx, eventId: string, assignmentId: string): Promise<boolean> {
   const rows = await tx.delete(assignment)
     .where(and(eq(assignment.eventId, eventId), eq(assignment.id, assignmentId)))
-    .returning({ id: assignment.id })
-  return rows.length > 0
+    .returning({ id: assignment.id });
+  return rows.length > 0;
 }
 
 export async function insertLog(tx: DbOrTx, entry: AssignmentLogEntry): Promise<typeof assignmentLog.$inferSelect> {
-  const [row] = await tx.insert(assignmentLog).values(entry).returning()
+  const [row] = await tx.insert(assignmentLog).values(entry).returning();
   if (!row) {
-    throw new Error('insertLog returned no row')
+    throw new Error('insertLog returned no row');
   }
-  return row
+  return row;
 }
 
 /** All assignments of one person in the event, ascending shift id. */
 export async function selectForPerson(tx: DbOrTx, eventId: string, personId: string): Promise<AssignmentRow[]> {
   return tx.select().from(assignment)
     .where(and(eq(assignment.eventId, eventId), eq(assignment.personId, personId)))
-    .orderBy(asc(assignment.shiftId))
+    .orderBy(asc(assignment.shiftId));
 }
 
 /** Assignment count per person of the event, one grouped query (people without assignments are missing). */
@@ -206,20 +206,20 @@ export async function countByPerson(tx: DbOrTx, eventId: string): Promise<Map<st
   const rows = await tx.select({ personId: assignment.personId, n: count() })
     .from(assignment)
     .where(eq(assignment.eventId, eventId))
-    .groupBy(assignment.personId)
-  return new Map(rows.map(r => [r.personId, r.n]))
+    .groupBy(assignment.personId);
+  return new Map(rows.map(r => [r.personId, r.n]));
 }
 
 export async function countForEvent(tx: DbOrTx, eventId: string): Promise<number> {
-  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, eventId))
-  return row?.n ?? 0
+  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.eventId, eventId));
+  return row?.n ?? 0;
 }
 
 export async function countForStation(tx: DbOrTx, stationId: string): Promise<number> {
   const [row] = await tx.select({ n: count() }).from(assignment)
     .innerJoin(shift, and(eq(shift.eventId, assignment.eventId), eq(shift.id, assignment.shiftId)))
-    .where(eq(shift.stationId, stationId))
-  return row?.n ?? 0
+    .where(eq(shift.stationId, stationId));
+  return row?.n ?? 0;
 }
 
 /** Assignment count per shift of the event (shifts without assignments are missing). */
@@ -227,8 +227,8 @@ export async function countByShift(tx: DbOrTx, eventId: string): Promise<Map<str
   const rows = await tx.select({ shiftId: assignment.shiftId, n: count() })
     .from(assignment)
     .where(eq(assignment.eventId, eventId))
-    .groupBy(assignment.shiftId)
-  return new Map(rows.map(r => [r.shiftId, r.n]))
+    .groupBy(assignment.shiftId);
+  return new Map(rows.map(r => [r.shiftId, r.n]));
 }
 
 export interface ShiftAssignmentRow { assignmentId: string, personId: string, createdAt: Date }
@@ -238,7 +238,7 @@ export async function listForShift(tx: DbOrTx, eventId: string, shiftId: string)
   return tx.select({ assignmentId: assignment.id, personId: assignment.personId, createdAt: assignment.createdAt })
     .from(assignment)
     .where(and(eq(assignment.eventId, eventId), eq(assignment.shiftId, shiftId)))
-    .orderBy(asc(assignment.createdAt), asc(assignment.id))
+    .orderBy(asc(assignment.createdAt), asc(assignment.id));
 }
 
 export interface PersonAssignmentRow {
@@ -266,7 +266,7 @@ export async function listForPerson(tx: DbOrTx, eventId: string, personId: strin
     .innerJoin(shift, and(eq(shift.eventId, assignment.eventId), eq(shift.id, assignment.shiftId)))
     .innerJoin(station, and(eq(station.eventId, shift.eventId), eq(station.id, shift.stationId)))
     .where(and(eq(assignment.eventId, eventId), eq(assignment.personId, personId)))
-    .orderBy(asc(shift.startsAt), asc(shift.id))
+    .orderBy(asc(shift.startsAt), asc(shift.id));
 }
 
 /** Another shift of a helper who is signed up for the changed shift. */
@@ -286,7 +286,7 @@ export async function findConflictsForShiftTimeChange(
   newStartsAt: Date,
   newEndsAt: Date,
 ): Promise<ShiftTimeChangeConflict[]> {
-  const people = tx.select({ personId: assignment.personId }).from(assignment).where(eq(assignment.shiftId, shiftId))
+  const people = tx.select({ personId: assignment.personId }).from(assignment).where(eq(assignment.shiftId, shiftId));
   const rows = await tx.select({
     personId: assignment.personId,
     shiftId: shift.id,
@@ -304,15 +304,15 @@ export async function findConflictsForShiftTimeChange(
       inArray(assignment.personId, people),
       lt(shift.startsAt, newEndsAt),
       gt(shift.endsAt, newStartsAt),
-    ))
+    ));
   return rows.map(r => ({
     personId: r.personId,
     conflict: { shiftId: r.shiftId, stationId: r.stationId, stationName: r.stationName, startsAt: r.startsAt, endsAt: r.endsAt },
-  }))
+  }));
 }
 
 /** Number of assignments of a shift, by shift id alone (the id is unique across events). */
 export async function countForShiftId(tx: DbOrTx, shiftId: string): Promise<number> {
-  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.shiftId, shiftId))
-  return row?.n ?? 0
+  const [row] = await tx.select({ n: count() }).from(assignment).where(eq(assignment.shiftId, shiftId));
+  return row?.n ?? 0;
 }

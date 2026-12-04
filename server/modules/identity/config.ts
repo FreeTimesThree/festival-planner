@@ -1,7 +1,7 @@
-import { ABUSE_SIGNAL, type AbuseSignal } from './entities/abuse-signals'
+import { ABUSE_SIGNAL, type AbuseSignal } from './entities/abuse-signals';
 
 /** Window of the hourly request and mail-cap limits (shared by the services that check or reset them). */
-export const HOUR_MS = 60 * 60_000
+export const HOUR_MS = 60 * 60_000;
 
 /** Decided limits for login codes, rate limiting and sessions. Services take them from `deps.limits`. */
 export const IDENTITY_LIMITS = {
@@ -25,9 +25,9 @@ export const IDENTITY_LIMITS = {
   sessionMaxAgeMs: 90 * 24 * 60 * 60_000,
   sessionTouchIntervalMs: 60 * 60_000,
   codeRetentionMs: 24 * 60 * 60_000,
-} as const
+} as const;
 
-const TEN_MINUTES_MS = 10 * 60_000
+const TEN_MINUTES_MS = 10 * 60_000;
 
 /**
  * Warning thresholds for the aggregated login signals (events within the window trigger one warning).
@@ -40,7 +40,7 @@ export const ABUSE_THRESHOLDS: Record<AbuseSignal, { count: number, windowMs: nu
   [ABUSE_SIGNAL.REQUEST_LIMITED]: { count: 20, windowMs: TEN_MINUTES_MS },
   [ABUSE_SIGNAL.MAIL_CAP_REACHED]: { count: 5, windowMs: TEN_MINUTES_MS },
   [ABUSE_SIGNAL.REQUEST_ERROR]: { count: 3, windowMs: TEN_MINUTES_MS },
-}
+};
 
 /** Same keys, widened to numbers so tests can pass smaller values. */
-export type IdentityLimits = { -readonly [K in keyof typeof IDENTITY_LIMITS]: number }
+export type IdentityLimits = { -readonly [K in keyof typeof IDENTITY_LIMITS]: number };

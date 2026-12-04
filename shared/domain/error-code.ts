@@ -1,4 +1,4 @@
-import type { ObjectValues } from '#shared/types'
+import type { ObjectValues } from '#shared/types';
 
 /** Every API error code (`body.code`) and error class code in one place. The key is the upper-case form of the value. */
 export const ERROR_CODE = {
@@ -49,8 +49,8 @@ export const ERROR_CODE = {
   VALIDATION_ERROR: 'validation_error',
   NOT_FOUND: 'not_found',
   INTERNAL_ERROR: 'internal_error',
-} as const
-export type ErrorCode = ObjectValues<typeof ERROR_CODE>
+} as const;
+export type ErrorCode = ObjectValues<typeof ERROR_CODE>;
 
 /** Codes that reach a client and have a UI message (`errors.<code>`). The only place this set is kept. */
 export const CLIENT_ERROR_CODES: readonly ErrorCode[] = [
@@ -80,4 +80,4 @@ export const CLIENT_ERROR_CODES: readonly ErrorCode[] = [
   ERROR_CODE.NOT_SIGNED_UP,
   ERROR_CODE.EVENT_NOT_ONGOING,
   ERROR_CODE.NAME_REQUIRED,
-]
+];

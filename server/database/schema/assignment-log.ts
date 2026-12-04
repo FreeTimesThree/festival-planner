@@ -1,10 +1,10 @@
-import { index, pgEnum, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
-import { ASSIGNMENT_ACTION } from '#shared/domain/assignment-action'
-import { objectValues } from '#shared/types'
-import { event } from './event'
+import { index, pgEnum, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { ASSIGNMENT_ACTION } from '#shared/domain/assignment-action';
+import { objectValues } from '#shared/types';
+import { event } from './event';
 
-export const assignmentAction = pgEnum('assignment_action', objectValues(ASSIGNMENT_ACTION))
+export const assignmentAction = pgEnum('assignment_action', objectValues(ASSIGNMENT_ACTION));
 
 export const assignmentLog = pgTable('assignment_log', {
   id: uuid('id').primaryKey().default(sql`uuidv7()`),
@@ -24,4 +24,4 @@ export const assignmentLog = pgTable('assignment_log', {
 }, t => [
   index('assignment_log_event_id_shift_id_idx').on(t.eventId, t.shiftId),
   index('assignment_log_event_id_person_id_idx').on(t.eventId, t.personId),
-])
+]);

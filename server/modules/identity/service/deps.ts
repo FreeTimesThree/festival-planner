@@ -1,9 +1,9 @@
-import type { Database } from '../../../database'
-import type { Mailer } from '#modules/messaging'
-import type { IdentityLimits } from '../config'
-import type { AbuseSignals, createRateLimiter } from '../entities'
+import type { Database } from '../../../database';
+import type { Mailer } from '#modules/messaging';
+import type { IdentityLimits } from '../config';
+import type { AbuseSignals, createRateLimiter } from '../entities';
 
-export type RateLimiter = ReturnType<typeof createRateLimiter>
+export type RateLimiter = ReturnType<typeof createRateLimiter>;
 
 /** Dependencies of the identity services; later tasks may take a `Pick` of it. */
 export interface IdentityDeps {
@@ -26,4 +26,4 @@ export interface IdentityDeps {
   sleep: (ms: number) => Promise<void>
 }
 
-export const realSleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+export const realSleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));

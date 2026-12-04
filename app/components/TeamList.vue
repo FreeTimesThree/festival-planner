@@ -1,32 +1,32 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { MemberDto } from '~/composables/api-types'
-import { MEMBER_ROLE } from '#shared/domain'
-import { memberRoleLabelKey, sortMembers } from '~/utils/member-list'
-import { createTeamActions, createTeamFilter, memberActions } from '~/utils/team-page'
+import { computed } from 'vue';
+import type { MemberDto } from '~/composables/api-types';
+import { MEMBER_ROLE } from '#shared/domain';
+import { memberRoleLabelKey, sortMembers } from '~/utils/member-list';
+import { createTeamActions, createTeamFilter, memberActions } from '~/utils/team-page';
 
 // Members of the event with filter, remove, role change and login release. The page loads the rows and reloads on `refresh`.
 // State and decisions live in `createTeamActions` and `createTeamFilter`.
-const props = defineProps<{ eventId: string, members: MemberDto[] }>()
-const emit = defineEmits<{ refresh: [] }>()
+const props = defineProps<{ eventId: string, members: MemberDto[] }>();
+const emit = defineEmits<{ refresh: [] }>();
 
-const actions = createTeamActions({ eventId: props.eventId, api: useMemberApi() })
-const sorted = computed(() => sortMembers(props.members))
-const filter = createTeamFilter(() => sorted.value)
+const actions = createTeamActions({ eventId: props.eventId, api: useMemberApi() });
+const sorted = computed(() => sortMembers(props.members));
+const filter = createTeamFilter(() => sorted.value);
 // Two sections: managers (the owner included) and helpers; an empty section is hidden.
 const groups = computed(() => [
   { key: 'managers', titleKey: 'members.groups.managers', rows: filter.shown.value.filter(m => m.isManager || m.isOwner) },
   { key: 'helpers', titleKey: 'members.groups.helpers', rows: filter.shown.value.filter(m => !m.isManager && !m.isOwner) },
-].filter(g => g.rows.length > 0))
+].filter(g => g.rows.length > 0));
 
 async function done(changed: Promise<boolean>) {
   if (await changed) {
-    emit('refresh')
+    emit('refresh');
   }
 }
 
 function focusElement(vnode: { el: unknown }) {
-  (vnode.el as HTMLElement | null)?.focus()
+  (vnode.el as HTMLElement | null)?.focus();
 }
 </script>
 

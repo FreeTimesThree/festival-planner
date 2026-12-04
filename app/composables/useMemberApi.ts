@@ -1,14 +1,14 @@
-import type { MemberAddResultDto, MemberDto, MemberInvitationDto, MemberRoleChangeDto } from './api-types'
-import type { MemberRole } from '#shared/domain'
+import type { MemberAddResultDto, MemberDto, MemberInvitationDto, MemberRoleChangeDto } from './api-types';
+import type { MemberRole } from '#shared/domain';
 
 /**
  * Routes: `/api/manager/events/:eventId/members` (list, add) and `.../members/:personId` (set role, remove).
  * `remove` resolves without the `removedAssignments` count (the shared client drops the DELETE body).
  */
 export function useMemberApi() {
-  const api = useApiClient()
-  const membersPath = (eventId: string) => `/api/manager/events/${encodeURIComponent(eventId)}/members`
-  const memberPath = (eventId: string, personId: string) => `${membersPath(eventId)}/${encodeURIComponent(personId)}`
+  const api = useApiClient();
+  const membersPath = (eventId: string) => `/api/manager/events/${encodeURIComponent(eventId)}/members`;
+  const memberPath = (eventId: string, personId: string) => `${membersPath(eventId)}/${encodeURIComponent(personId)}`;
 
   return {
     list: (eventId: string) => api.get<MemberDto[]>(membersPath(eventId)),
@@ -22,5 +22,5 @@ export function useMemberApi() {
       api.post<MemberInvitationDto>(`${memberPath(eventId, personId)}/invitation`),
     /** Releases a locked login of the member (204, no body). */
     releaseLogin: (eventId: string, personId: string) => api.post<unknown>(`${memberPath(eventId, personId)}/login-release`),
-  }
+  };
 }

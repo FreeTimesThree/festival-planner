@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { StationDto } from '~/composables/api-types'
-import { fillPercent, fillStatus, layoutStationColumns, phaseLabelKey, proposedStartTime, shiftEndDateHint, shiftTimes, stationNav, stationScrollTarget, type ShiftItem, type StationNav } from '~/utils/day-overview'
-import type { ShiftDay } from '~/utils/group-shifts-by-day'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { StationDto } from '~/composables/api-types';
+import { fillPercent, fillStatus, layoutStationColumns, phaseLabelKey, proposedStartTime, shiftEndDateHint, shiftTimes, stationNav, stationScrollTarget, type ShiftItem, type StationNav } from '~/utils/day-overview';
+import type { ShiftDay } from '~/utils/group-shifts-by-day';
 
 // One day: a column per station with a shift that day, time runs down in one shared quarter-hour grid (equal times share a row).
 // Phone: one station column per track width (CSS scroll-snap); desktop (64rem): columns side by side. The page owns data and dialog.
@@ -10,42 +10,42 @@ const props = defineProps<{
   event: { id: string, timezone: string }
   day: ShiftDay<ShiftItem>
   stations: StationDto[]
-}>()
-const emit = defineEmits<{ add: [day: string, stationId?: string, startTime?: string], edit: [shiftId: string] }>()
+}>();
+const emit = defineEmits<{ add: [day: string, stationId?: string, startTime?: string], edit: [shiftId: string] }>();
 
 /** "Add shift" of a station: proposes the end of its latest shift of the day as start time. */
-const addTo = (stationId: string) => emit('add', props.day.date, stationId, proposedStartTime(props.day.shifts, stationId, props.day.date, props.event.timezone) ?? undefined)
+const addTo = (stationId: string) => emit('add', props.day.date, stationId, proposedStartTime(props.day.shifts, stationId, props.day.date, props.event.timezone) ?? undefined);
 
-const layout = computed(() => layoutStationColumns(props.day.shifts, props.stations, props.event.timezone))
+const layout = computed(() => layoutStationColumns(props.day.shifts, props.stations, props.event.timezone));
 // Grid lines: row 1 is the header, then the quarter-hour rows, then the footer. Inside a column's list (a subgrid over the
 // quarter-hour rows) the lines start at 1, so a shift at row index i starts at line i + 1.
-const footerRow = computed(() => layout.value.rows.total + 2)
-const rowTemplate = computed(() => `auto repeat(${layout.value.rows.total}, auto) auto`)
+const footerRow = computed(() => layout.value.rows.total + 2);
+const rowTemplate = computed(() => `auto repeat(${layout.value.rows.total}, auto) auto`);
 
 // Previous/next station buttons for narrow layouts where the columns do not all fit
-const trackEl = ref<HTMLElement | null>(null)
-const nav = ref<StationNav>({ visible: false, canPrevious: false, canNext: false })
+const trackEl = ref<HTMLElement | null>(null);
+const nav = ref<StationNav>({ visible: false, canPrevious: false, canNext: false });
 const updateNav = () => {
-  const el = trackEl.value
+  const el = trackEl.value;
   if (el) {
-    nav.value = stationNav(el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length)
+    nav.value = stationNav(el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length);
   }
-}
+};
 const go = (direction: -1 | 1) => {
-  const el = trackEl.value
+  const el = trackEl.value;
   if (el) {
-    el.scrollTo?.({ left: stationScrollTarget(direction, el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length), behavior: 'smooth' })
+    el.scrollTo?.({ left: stationScrollTarget(direction, el.scrollLeft, el.clientWidth, el.scrollWidth, layout.value.columns.length), behavior: 'smooth' });
   }
-}
-let observer: ResizeObserver | undefined
+};
+let observer: ResizeObserver | undefined;
 onMounted(() => {
-  updateNav()
+  updateNav();
   if (typeof ResizeObserver !== 'undefined' && trackEl.value) {
-    observer = new ResizeObserver(updateNav)
-    observer.observe(trackEl.value)
+    observer = new ResizeObserver(updateNav);
+    observer.observe(trackEl.value);
   }
-})
-onBeforeUnmount(() => observer?.disconnect())
+});
+onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>

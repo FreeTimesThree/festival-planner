@@ -1,26 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import StationFormDialog from '~/components/StationFormDialog.vue'
-import type { StationDto } from '~/composables/api-types'
-import { createStationRemoval } from '~/utils/station-form'
+import { ref } from 'vue';
+import StationFormDialog from '~/components/StationFormDialog.vue';
+import type { StationDto } from '~/composables/api-types';
+import { createStationRemoval } from '~/utils/station-form';
 
 // All stations of the event. The page loads them and refreshes on `refresh`.
 // State and decisions live in `createStationRemoval` and `createStationDetailsForm`.
-const props = defineProps<{ eventId: string, stations: StationDto[] }>()
-const emit = defineEmits<{ refresh: [] }>()
+const props = defineProps<{ eventId: string, stations: StationDto[] }>();
+const emit = defineEmits<{ refresh: [] }>();
 
-const removal = createStationRemoval({ eventId: props.eventId, api: useStationApi() })
+const removal = createStationRemoval({ eventId: props.eventId, api: useStationApi() });
 /** The open form: `station` null creates a station, a station edits it. Null while no form is open. */
-const form = ref<{ station: StationDto | null } | null>(null)
+const form = ref<{ station: StationDto | null } | null>(null);
 
 function onSaved() {
-  form.value = null
-  emit('refresh')
+  form.value = null;
+  emit('refresh');
 }
 
 async function onRemove(stationId: string) {
   if (await removal.remove(stationId)) {
-    emit('refresh')
+    emit('refresh');
   }
 }
 </script>

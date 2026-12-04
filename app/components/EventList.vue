@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { Locale } from '#shared/domain'
-import type { EventDto } from '~/composables/api-types'
-import { eventDateRange, eventMeta, eventRoleKey } from '~/utils/event-list'
+import type { Locale } from '#shared/domain';
+import type { EventDto } from '~/composables/api-types';
+import { eventDateRange, eventMeta, eventRoleKey } from '~/utils/event-list';
 
-withDefaults(defineProps<{ events: EventDto[], locale: Locale, area?: 'manager' | 'helper' }>(), { area: 'manager' })
+withDefaults(defineProps<{ events: EventDto[], locale: Locale, area?: 'manager' | 'helper' }>(), { area: 'manager' });
 </script>
 
 <template>

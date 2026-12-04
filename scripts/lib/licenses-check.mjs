@@ -1,19 +1,19 @@
-import { isSpdxAllowed } from './spdx.mjs'
+import { isSpdxAllowed } from './spdx.mjs';
 
 function collect(pnpmJson, allowlist) {
-  const violations = []
-  let total = 0
+  const violations = [];
+  let total = 0;
   for (const [license, entries] of Object.entries(pnpmJson ?? {})) {
     for (const entry of entries) {
       for (const version of entry.versions?.length ? entry.versions : ['?']) {
-        total++
+        total++;
         if (!isSpdxAllowed(license, allowlist)) {
-          violations.push({ name: entry.name, version, license })
+          violations.push({ name: entry.name, version, license });
         }
       }
     }
   }
-  return { total, violations }
+  return { total, violations };
 }
 
 /**
@@ -21,11 +21,11 @@ function collect(pnpmJson, allowlist) {
  * @returns {{ ok: boolean, failures: object[], report: { dev: object[] } }}
  */
 export function checkLicenses({ prod, dev, allowlist }) {
-  const prodResult = collect(prod, allowlist)
-  const devResult = collect(dev, allowlist)
+  const prodResult = collect(prod, allowlist);
+  const devResult = collect(dev, allowlist);
   return {
     ok: prodResult.violations.length === 0,
     failures: prodResult.violations,
     report: { dev: devResult.violations },
-  }
+  };
 }

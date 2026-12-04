@@ -3,5 +3,5 @@ export function dayNavigation(days: readonly unknown[], selectedIndex: number): 
   return {
     previous: selectedIndex > 0 ? selectedIndex - 1 : null,
     next: selectedIndex < days.length - 1 ? selectedIndex + 1 : null,
-  }
+  };
 }

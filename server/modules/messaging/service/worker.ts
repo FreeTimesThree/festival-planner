@@ -1,11 +1,11 @@
-import type { Database } from '../../../database'
-import { purgeOutbox, runQueueOnce, type OutboxResultHook } from './outbox'
-import { purgeMailSend } from './router'
-import type { MailRouter } from './router'
+import type { Database } from '../../../database';
+import { purgeOutbox, runQueueOnce, type OutboxResultHook } from './outbox';
+import { purgeMailSend } from './router';
+import type { MailRouter } from './router';
 
-export const DEFAULT_WORKER_POLL_MS = 5_000
-export const DEFAULT_WORKER_BATCH_SIZE = 20
-export const RETENTION_INTERVAL_MS = 3_600_000
+export const DEFAULT_WORKER_POLL_MS = 5_000;
+export const DEFAULT_WORKER_BATCH_SIZE = 20;
+export const RETENTION_INTERVAL_MS = 3_600_000;
 
 export type MailWorkerDeps = {
   db: Database
@@ -20,12 +20,12 @@ export type MailWorkerDeps = {
   purgeChunkSize?: number
   /** Fixed texts and counts only, never addresses. */
   log?: (line: string) => void
-}
+};
 
-export type MailWorker = { stop: () => Promise<void> }
+export type MailWorker = { stop: () => Promise<void> };
 
 function errorClass(e: unknown): string {
-  return e instanceof Error ? e.constructor.name : typeof e
+  return e instanceof Error ? e.constructor.name : typeof e;
 }
 
 /**
@@ -34,68 +34,68 @@ function errorClass(e: unknown): string {
  * The caller owns the pool and closes it after `stop()`.
  */
 export function startMailWorker(deps: MailWorkerDeps): MailWorker {
-  const clock = deps.clock ?? (() => new Date())
-  const pollMs = deps.pollMs ?? DEFAULT_WORKER_POLL_MS
-  const retentionMs = deps.retentionIntervalMs ?? RETENTION_INTERVAL_MS
-  const log = deps.log ?? (() => {})
-  let stopped = false
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let wake: (() => void) | undefined
-  let lastRetention: number | undefined
+  const clock = deps.clock ?? (() => new Date());
+  const pollMs = deps.pollMs ?? DEFAULT_WORKER_POLL_MS;
+  const retentionMs = deps.retentionIntervalMs ?? RETENTION_INTERVAL_MS;
+  const log = deps.log ?? (() => {});
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let wake: (() => void) | undefined;
+  let lastRetention: number | undefined;
 
   function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => {
-      wake = resolve
-      timer = setTimeout(resolve, ms)
-    })
+      wake = resolve;
+      timer = setTimeout(resolve, ms);
+    });
   }
 
   async function retention(): Promise<void> {
-    const now = clock()
+    const now = clock();
     if (lastRetention !== undefined && now.getTime() - lastRetention < retentionMs) {
-      return
+      return;
     }
-    lastRetention = now.getTime()
+    lastRetention = now.getTime();
     try {
-      const outbox = await purgeOutbox(deps.db, now, deps.purgeChunkSize)
-      const send = await purgeMailSend(deps.db, now, deps.purgeChunkSize)
-      log(`mail worker retention: outbox_deleted=${outbox} send_log_deleted=${send}`)
+      const outbox = await purgeOutbox(deps.db, now, deps.purgeChunkSize);
+      const send = await purgeMailSend(deps.db, now, deps.purgeChunkSize);
+      log(`mail worker retention: outbox_deleted=${outbox} send_log_deleted=${send}`);
     }
     catch (e) {
-      log(`mail worker retention failed: ${errorClass(e)}`)
+      log(`mail worker retention failed: ${errorClass(e)}`);
     }
   }
 
   async function loop(): Promise<void> {
     while (!stopped) {
-      let processed = 0
+      let processed = 0;
       try {
-        await retention()
+        await retention();
         if (!stopped) {
           processed = await runQueueOnce({
             db: deps.db, router: deps.router, clock, onResult: deps.onResult, batchSize: deps.batchSize ?? DEFAULT_WORKER_BATCH_SIZE,
-          })
+          });
           if (processed > 0) {
-            log(`mail worker processed ${processed} mails`)
+            log(`mail worker processed ${processed} mails`);
           }
         }
       }
       catch (e) {
-        log(`mail worker pass failed: ${errorClass(e)}`)
+        log(`mail worker pass failed: ${errorClass(e)}`);
       }
       if (!stopped && processed === 0) {
-        await sleep(pollMs)
+        await sleep(pollMs);
       }
     }
   }
 
-  const running = loop()
+  const running = loop();
   return {
     async stop() {
-      stopped = true
-      clearTimeout(timer)
-      wake?.()
-      await running
+      stopped = true;
+      clearTimeout(timer);
+      wake?.();
+      await running;
     },
-  }
+  };
 }

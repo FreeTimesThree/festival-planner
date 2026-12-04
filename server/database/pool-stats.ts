@@ -19,33 +19,33 @@ export function createPoolStats(options: {
   max: number
   log: { warn: (line: string) => void, info: (line: string) => void }
 }): PoolStats {
-  const { pool, max, log } = options
-  let inUseMax = 0
-  let waitingMax = 0
-  let totalMax = 0
+  const { pool, max, log } = options;
+  let inUseMax = 0;
+  let waitingMax = 0;
+  let totalMax = 0;
 
   return {
     sample() {
-      inUseMax = Math.max(inUseMax, pool.totalCount - pool.idleCount)
-      waitingMax = Math.max(waitingMax, pool.waitingCount)
-      totalMax = Math.max(totalMax, pool.totalCount)
+      inUseMax = Math.max(inUseMax, pool.totalCount - pool.idleCount);
+      waitingMax = Math.max(waitingMax, pool.waitingCount);
+      totalMax = Math.max(totalMax, pool.totalCount);
     },
     report() {
-      const line = `database pool last hour: in_use_max=${inUseMax} waiting_max=${waitingMax} total_max=${totalMax} max=${max}`
-      const queued = waitingMax > 0 || inUseMax >= max
-      const used = inUseMax > 0
-      inUseMax = 0
-      waitingMax = 0
-      totalMax = 0
+      const line = `database pool last hour: in_use_max=${inUseMax} waiting_max=${waitingMax} total_max=${totalMax} max=${max}`;
+      const queued = waitingMax > 0 || inUseMax >= max;
+      const used = inUseMax > 0;
+      inUseMax = 0;
+      waitingMax = 0;
+      totalMax = 0;
       if (!used) {
-        return
+        return;
       }
       if (queued) {
-        log.warn(line)
+        log.warn(line);
       }
       else {
-        log.info(line)
+        log.info(line);
       }
     },
-  }
+  };
 }

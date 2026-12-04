@@ -1,6 +1,6 @@
-import { desc, gte, sql } from 'drizzle-orm'
-import type { DbOrTx } from '../../../database'
-import { loginCode } from '../../../database/schema'
+import { desc, gte, sql } from 'drizzle-orm';
+import type { DbOrTx } from '../../../database';
+import { loginCode } from '../../../database/schema';
 
 export interface LoginCodeActivity {
   address: string
@@ -18,8 +18,8 @@ export async function queryLoginCodeActivity(
   tx: DbOrTx,
   params: { since: Date, maxAttempts: number, minCodes: number, limit: number },
 ): Promise<LoginCodeActivity[]> {
-  const codes = sql<number>`count(*)::int`
-  const locked = sql<number>`(count(*) filter (where ${loginCode.attempts} >= ${params.maxAttempts}))::int`
+  const codes = sql<number>`count(*)::int`;
+  const locked = sql<number>`(count(*) filter (where ${loginCode.attempts} >= ${params.maxAttempts}))::int`;
   const rows = await tx
     .select({
       address: loginCode.address,
@@ -32,6 +32,6 @@ export async function queryLoginCodeActivity(
     .groupBy(loginCode.address)
     .having(sql`${locked} > 0 or ${codes} >= ${params.minCodes}`)
     .orderBy(desc(locked), desc(codes), loginCode.address)
-    .limit(params.limit)
-  return rows
+    .limit(params.limit);
+  return rows;
 }
