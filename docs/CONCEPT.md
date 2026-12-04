@@ -240,6 +240,7 @@ Undecided. Figures from search results and third-party sites (November 2026), no
 - [ ] **Mail relay**: SPF/DKIM/DMARC records are set (DMARC at `p=none`) and verified: SPF, DKIM and DMARC pass and align with `fest-plan.eu` on both routes, via Uberspace (received at Strato, inbox) and via Scaleway (received at Outlook, inbox, `compauth=pass`). Still open: delivery tests at Gmail and GMX/web.de; a check whether Scaleway treats invitation mails (for example to last year's helpers) as promotional, which may force those onto another route (the router supports that by configuration); tightening DMARC to `quarantine` after a few weeks without problems.
 - [ ] **Hosting decision** (Uberspace vs. Hetzner VPS, see Hosting options) after the spike. **PostgreSQL on Uberspace**: check version and access, watch the Uberspace changelog for `btree_gist` (announced, not yet available), and the RAM/CPU limits Node and the database share.
 - [ ] **Privacy**: clarify pool responsibility and the beta privacy policy with a GDPR-savvy person.
+- [ ] **404 and error page**: the page for an unknown route should keep the app frame (at least the header, so people can navigate back or sign in) and say in plain German and English what happened; not built yet, to do together with the public pages (step 10) at the latest.
 
 Order of implementation:
 
