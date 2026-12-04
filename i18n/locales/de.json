@@ -95,7 +95,14 @@
     "member_is_manager": "Bitte zuerst die Manager-Rolle entziehen, dann die Person entfernen.",
     "too_many_members": "Zu viele Adressen auf einmal (höchstens 1000).",
     "invalid_address": "Mindestens eine Adresse ist ungültig.",
-    "member_not_found": "Diese Person gehört nicht zum Event."
+    "member_not_found": "Diese Person gehört nicht zum Event.",
+    "overlap": "Du hast zu dieser Zeit schon eine Schicht an einer anderen Station.",
+    "shift_full": "Diese Schicht ist leider schon voll.",
+    "shift_started": "Diese Schicht hat schon begonnen und kann nicht mehr geändert werden.",
+    "already_signed_up": "Du bist für diese Schicht schon eingetragen.",
+    "not_signed_up": "Du bist für diese Schicht nicht eingetragen.",
+    "event_not_ongoing": "Für dieses Event ist die Anmeldung nicht geöffnet.",
+    "name_required": "Bitte gib zuerst einen Namen an, ein Alias reicht."
   },
   "overview": {
     "dates": "Zeitraum",

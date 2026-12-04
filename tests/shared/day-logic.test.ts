@@ -128,6 +128,9 @@ describe('dayNavigation', () => {
 describe('errorMessageKey', () => {
   it('maps known codes and falls back to the generic key', () => {
     expect(errorMessageKey('shift_has_assignments')).toBe('errors.shift_has_assignments')
+    for (const code of ['overlap', 'shift_full', 'shift_started', 'already_signed_up', 'not_signed_up', 'event_not_ongoing', 'name_required']) {
+      expect(errorMessageKey(code)).toBe(`errors.${code}`)
+    }
     expect(errorMessageKey('something_new')).toBe(GENERIC_ERROR_KEY)
     expect(errorMessageKey(undefined)).toBe(GENERIC_ERROR_KEY)
     expect(errorMessageKey('')).toBe(GENERIC_ERROR_KEY)

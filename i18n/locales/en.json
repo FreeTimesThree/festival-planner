@@ -95,7 +95,14 @@
     "member_is_manager": "Withdraw the manager role first, then remove the person.",
     "too_many_members": "Too many addresses at once (at most 1000).",
     "invalid_address": "At least one address is invalid.",
-    "member_not_found": "This person is not a member of the event."
+    "member_not_found": "This person is not a member of the event.",
+    "overlap": "You already have a shift at another station at that time.",
+    "shift_full": "Sorry, this shift is already full.",
+    "shift_started": "This shift has already started and can no longer be changed.",
+    "already_signed_up": "You are already signed up for this shift.",
+    "not_signed_up": "You are not signed up for this shift.",
+    "event_not_ongoing": "Sign-up is not open for this event.",
+    "name_required": "Please enter a name first, an alias is fine."
   },
   "overview": {
     "dates": "Period",

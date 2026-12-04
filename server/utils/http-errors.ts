@@ -12,7 +12,17 @@ import {
   OwnerProtectedError,
   TooManyMembersError,
 } from '#modules/events'
-import { ShiftNotFoundError as AssignmentShiftNotFoundError } from '#modules/assignments'
+import {
+  AlreadySignedUpError,
+  EventNotOngoingError,
+  NotManagerError,
+  NotMemberError,
+  NotSignedUpError,
+  OverlapError,
+  ShiftFullError,
+  ShiftNotFoundError as AssignmentShiftNotFoundError,
+  ShiftStartedError,
+} from '#modules/assignments'
 import {
   ShiftCapacityBelowAssignmentsError,
   ShiftChangeConflictError,
@@ -42,6 +52,10 @@ export function toHttpError(err: unknown): HttpErrorResponse {
     return { status: 401, headers: {}, body: { code: ERROR_CODE.INVALID_CODE } }
   }
   if (err instanceof ForbiddenError) {
+    return { status: 403, headers: {}, body: { code: ERROR_CODE.FORBIDDEN } }
+  }
+  // Role and membership failures of the assignments module look like every other denial: no hint about existence or role.
+  if (err instanceof NotMemberError || err instanceof NotManagerError) {
     return { status: 403, headers: {}, body: { code: ERROR_CODE.FORBIDDEN } }
   }
   // An unknown event looks like "not a member": no hint whether it exists.
@@ -100,6 +114,28 @@ export function toHttpError(err: unknown): HttpErrorResponse {
   }
   if (err instanceof ShiftHasAssignmentsError || err instanceof StationHasAssignmentsError) {
     return { status: 409, headers: {}, body: { code: err.code, count: err.count } }
+  }
+  if (err instanceof OverlapError) {
+    const { shiftId, stationId, stationName, startsAt, endsAt } = err.conflict
+    return {
+      status: 409,
+      headers: {},
+      body: {
+        code: ERROR_CODE.OVERLAP,
+        conflict: { shiftId, stationId, stationName, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+      },
+    }
+  }
+  if (err instanceof ShiftFullError) {
+    return { status: 409, headers: {}, body: { code: ERROR_CODE.SHIFT_FULL, capacity: err.capacity, current: err.current } }
+  }
+  if (
+    err instanceof ShiftStartedError
+    || err instanceof AlreadySignedUpError
+    || err instanceof NotSignedUpError
+    || err instanceof EventNotOngoingError
+  ) {
+    return { status: 409, headers: {}, body: { code: err.code } }
   }
   if (err instanceof TooManyRequestsError) {
     return {
