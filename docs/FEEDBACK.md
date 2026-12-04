@@ -14,6 +14,7 @@ Collected from discussions and tests. Each item has a status (open, planned, don
 | 8 | Copy a shift or a day | open |
 | 9 | Helper API and UI | open |
 | 10 | Reminder mails (5 and 1 day before a shift) | open |
+| 12 | Nickname suggestion button in the name form | open (idea) |
 
 Added in late Nov 2026.
 
@@ -63,3 +64,7 @@ Options to discuss:
 ## 11. Change log view for managers
 - The assignment change log (`assignment_log`) is written, but there is no view yet. Wanted: managers of an event can read it (who changed which sign-up when, including removals with a removed member), filter by person, shift and station, paged, entries resolved to names.
 - Open: who may see it (all managers is the proposal), what happens to it at archiving and in the deletion run (personal data), whether team changes (adding, promoting, removing members) get their own log.
+
+## 12. Nickname suggestion in the name form
+- A button next to the name field fills in a random nickname (adjective plus animal, word lists in the locale files, German and English) that the person can edit; the field itself stays empty by default so real or chosen names stay the norm. Names need not be unique.
+- Left out of the helper view (`.plans/helper-view`) on purpose; a small addition once the name form exists.
