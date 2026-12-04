@@ -287,5 +287,22 @@
         "already_member": "already a member"
       }
     }
+  },
+  "helper": {
+    "loading": "Loading …",
+    "notOpen": "The event is not open yet",
+    "noShifts": "There are no shifts on this day.",
+    "mine": "Your shift",
+    "full": "Full",
+    "fillTitle": "{count} of {capacity} places taken",
+    "signUp": "Sign up",
+    "signOut": "Sign out",
+    "switch": "Switch",
+    "switchFrom": "Switch from {station}, {time}",
+    "blocked": "Sign out of the overlapping shifts first",
+    "mates": "With you",
+    "mateUnnamed": "Helper without name",
+    "overlapDetails": "Conflict: {station}, {time}",
+    "archivedNote": "This event is archived. You can only look at it."
   }
 }

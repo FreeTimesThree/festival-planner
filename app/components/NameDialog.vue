@@ -7,6 +7,7 @@ import { closeDialog, isBackdropClick, openDialog } from '~/utils/dialog-control
 const emit = defineEmits<{ closed: [] }>()
 
 const { person } = useSession()
+const nameDialog = useNameDialog()
 const dialog = ref<HTMLDialogElement | null>(null)
 let finished = false
 
@@ -19,6 +20,11 @@ function finish() {
   finished = true
   emit('closed')
   closeDialog(dialog.value)
+}
+
+function onSaved() {
+  nameDialog.saved()
+  finish()
 }
 
 function onBackdrop(e: MouseEvent) {
@@ -46,7 +52,7 @@ function onBackdrop(e: MouseEvent) {
     </h2>
     <NameForm
       :name="person?.name ?? null"
-      @saved="finish"
+      @saved="onSaved"
       @cancelled="finish"
     />
   </dialog>
