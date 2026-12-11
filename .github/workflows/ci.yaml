@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: festival
+          POSTGRES_PASSWORD: festival
+          POSTGRES_DB: festival_ci
+        # The job runs on the runner itself, so the port is published on localhost.
+        ports:
+          - 5432:5432
+        # Superuser, so the test global setup may create/drop databases.
+        options: >-
+          --health-cmd "pg_isready -U festival -d festival_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://festival:festival@localhost:5432/festival_ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Uses the pnpm version pinned in package.json "packageManager" (Node 26 does not ship Corepack).
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, typecheck, test, license check
+        run: pnpm check
+
+      - name: Build
+        run: pnpm build
+
+      - name: Check build for external URLs
+        run: pnpm check:build

@@ -10,11 +10,11 @@ salt
     ---
     "Landingpage: was es ist,"
     "warum, wie man Zugang bekommt"
-    "(Issue auf Codeberg)"
+    "(Issue auf GitHub)"
     .
     ---
     { [Impressum] | [Datenschutz] }
-    { [Lizenzen] | [Codeberg] }
+    { [Lizenzen] | [GitHub] }
     "freetimesthree software"
   }
   .
@@ -34,7 +34,7 @@ salt
 }
 legend
   Header and bottom bar are fixed (safe areas respected). The bottom bar shows only when logged in.
-  Impressum, Datenschutz, licenses and the Codeberg link sit at the end of every page, not fixed.
+  Impressum, Datenschutz, licenses and the GitHub link sit at the end of every page, not fixed.
   Edge buttons < >: 44 px wide, full height.
 end legend
 @enduml

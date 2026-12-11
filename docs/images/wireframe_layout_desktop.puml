@@ -9,10 +9,10 @@ salt
     { "<b>Festival Planner</b>" | . | . | . | . | [Login] }
     ---
     { "<b>Landingpage</b>: was es ist, warum, wie man Zugang bekommt" }
-    { "Zugang anfragen: Issue auf Codeberg eröffnen" }
+    { "Zugang anfragen: Issue auf GitHub eröffnen" }
     { "(keine E-Mail-Adresse ins Issue, sondern an die Kontaktadresse aus dem Impressum)" }
     ---
-    { [Impressum] | [Datenschutz] | [Lizenzen] | [Codeberg] | "freetimesthree software, von Dominik Schopper" }
+    { [Impressum] | [Datenschutz] | [Lizenzen] | [GitHub] | "freetimesthree software, von Dominik Schopper" }
   }
   .
   {+
@@ -23,7 +23,7 @@ salt
     { . | "Vormittag 9-13" | "Vormittag 9-13" | . }
     { . | [+ Schicht] | [+ Schicht] | . }
     ---
-    { [Impressum] | [Datenschutz] | [Lizenzen] | [Codeberg] | "freetimesthree software" }
+    { [Impressum] | [Datenschutz] | [Lizenzen] | [GitHub] | "freetimesthree software" }
   }
 }
 @enduml
