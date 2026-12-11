@@ -9,6 +9,7 @@ import { createEvent, createMember, createShift, createStation } from '../../hel
 import { MEMBER_ROLE } from '#shared/domain';
 import { NotMemberError, signUp } from '#modules/assignments';
 import { addMembers, removeMember, setMemberRole } from '#modules/events';
+import { loadEventForUpdate } from '#modules/events/event';
 
 const POOL_SIZE = 6;
 const ROUNDS = 15;
@@ -80,5 +81,25 @@ describe('concurrent member changes', () => {
       expect(await membershipOf(event.id, helper.id), `round ${round}`).toHaveLength(0);
       expect(await db.select().from(assignment).where(eq(assignment.personId, helper.id)), `round ${round}`).toHaveLength(0);
     }
+  });
+
+  // removeMember locks the event row FOR UPDATE and then asks for the person lock; a sign-up that already holds the
+  // person lock and then needs the event row (log insert, foreign key) used to deadlock with it (Postgres 40P01).
+  it('a sign-up waits for the event row before it takes the person lock', { timeout: 30_000 }, async () => {
+    const event = await createEvent(db);
+    const station = await createStation(db, { eventId: event.id });
+    const shift = await createShift(db, { eventId: event.id, stationId: station.id });
+    const helper = await createMember(db, event);
+    let signed: Promise<unknown> = Promise.resolve();
+    await db.transaction(async (tx) => {
+      await loadEventForUpdate(tx, event.id);
+      signed = signUp({ db, clock }, { eventId: event.id, shiftId: shift.id, personId: helper.id });
+      signed.catch(() => {});
+      await new Promise(resolve => setTimeout(resolve, 300));
+      // the sign-up must not hold the person lock yet, or this request would wait for it (and it for us)
+      await tx.select({ id: person.id }).from(person).where(eq(person.id, helper.id)).for('update');
+    });
+    await expect(signed).resolves.toBeDefined();
+    expect(await db.select().from(assignment).where(eq(assignment.personId, helper.id))).toHaveLength(1);
   });
 });

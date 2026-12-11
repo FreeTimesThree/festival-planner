@@ -64,6 +64,20 @@ export async function loadEventForUpdate(tx: DbOrTx, eventId: string): Promise<E
   return row;
 }
 
+/**
+ * Loads the event row with a `FOR KEY SHARE` lock, held until the transaction ends. Shared with other readers of the
+ * same kind, but it waits for (and is waited for by) the `FOR UPDATE` of `loadEventForUpdate`. A change that inserts
+ * rows with a foreign key to the event (the assignment log) takes this lock anyway at its first insert; taking it first
+ * keeps the lock order "event, then person" that `removeMember` uses, so the two cannot deadlock.
+ */
+export async function loadEventForKeyShare(tx: DbOrTx, eventId: string): Promise<Event> {
+  const [row] = await tx.select().from(event).where(eq(event.id, eventId)).limit(1).for('key share');
+  if (!row) {
+    throw new EventNotFoundError(eventId);
+  }
+  return row;
+}
+
 export function assertEventWritable(event: Pick<Event, 'id' | 'status'>): void {
   if (event.status === EVENT_STATUS.ARCHIVED) {
     throw new EventArchivedError(event.id);

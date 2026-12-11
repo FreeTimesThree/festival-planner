@@ -6,6 +6,7 @@ export {
   EventNotFoundError,
   EventStartInPastError,
   getEvent,
+  loadEventForKeyShare,
 } from './event';
 export type { Event } from './event';
 export {

@@ -8,7 +8,7 @@
 //    id order (capacity: sign-ups on one shift serialize).
 // 3. `assertNoOverlap`: the person's other shifts `FOR KEY SHARE` (their times stay valid until commit).
 import type { Database, Tx } from '../../../database';
-import { getEvent, type Event } from '#modules/events';
+import { loadEventForKeyShare, type Event } from '#modules/events';
 import { EVENT_STATUS } from '#shared/domain';
 import type { AssignmentAction } from '#shared/domain';
 import {
@@ -62,9 +62,10 @@ export interface AssignmentResult {
   changes: ShiftCount[]
 }
 
-// Step 1
+// Step 1. The event row is locked `FOR KEY SHARE` first (before the person lock of step 4): the log insert needs that
+// lock anyway, and `removeMember` holds the event row `FOR UPDATE` while it waits for the person lock.
 export async function loadOngoingEvent(tx: Tx, eventId: string): Promise<Event> {
-  const event = await getEvent(tx, eventId);
+  const event = await loadEventForKeyShare(tx, eventId);
   if (event.status !== EVENT_STATUS.ONGOING) {
     throw new EventNotOngoingError(event.status);
   }
